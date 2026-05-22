@@ -1,5 +1,12 @@
 import React from 'react';
-import { Routes, Route, useParams, NavLink } from 'react-router';
+import {
+  Routes,
+  Route,
+  useParams,
+  useLocation,
+  useResolvedPath,
+  useNavigate,
+} from 'react-router';
 import { EvalSvcErrorBoundary } from '../../shared/EvalSvcErrorBoundary';
 import { NotAuthorized } from '../../shared/NotAuthorized';
 import { TestCasesListPage } from '../TestCases/TestCasesListPage';
@@ -33,52 +40,77 @@ function EvalAdminConsoleInner({ requirePermission }: EvalAdminConsoleProps) {
 
   return (
     <div className="flex flex-col h-full min-h-0">
-      {/* Top-level tab bar — Test Cases + Settings. Active state is driven
-          by NavLink so the URL is the source of truth. */}
-      <div
-        role="tablist"
-        aria-label="Eval admin navigation"
-        className="flex items-center border-b border-gray-200 px-4 bg-white"
-      >
-        <NavLink
-          to="."
-          end
-          role="tab"
-          className={({ isActive }) =>
-            `px-4 py-3 text-sm font-medium border-b-2 -mb-px ${
-              isActive
-                ? 'text-blue-600 border-blue-600'
-                : 'text-gray-600 border-transparent hover:text-gray-900'
-            }`
-          }
-        >
-          {STRINGS.tabs.testCases}
-        </NavLink>
-        <NavLink
-          to="settings"
-          role="tab"
-          className={({ isActive }) =>
-            `px-4 py-3 text-sm font-medium border-b-2 -mb-px ${
-              isActive
-                ? 'text-blue-600 border-blue-600'
-                : 'text-gray-600 border-transparent hover:text-gray-900'
-            }`
-          }
-        >
-          {STRINGS.tabs.settings}
-        </NavLink>
-      </div>
+      <TopNav />
 
-      {/* Routed content */}
       <div className="flex-1 overflow-auto">
         <Routes>
           <Route index element={<TestCasesListPage />} />
-          <Route path="new" element={<TestCaseDetailPage testCaseId={undefined} mode="create" />} />
+          <Route
+            path="new"
+            element={<TestCaseDetailPage testCaseId={undefined} mode="create" />}
+          />
           <Route path="settings" element={<SettingsPage />} />
           <Route path=":id" element={<DetailPageWrapper />} />
         </Routes>
       </div>
     </div>
+  );
+}
+
+function TopNav() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  // Resolve the absolute path of the "settings" subroute so the active
+  // check works regardless of where the consumer mounts EvalAdminConsole.
+  const settingsResolved = useResolvedPath('settings');
+  const isSettings = location.pathname.startsWith(
+    settingsResolved.pathname,
+  );
+
+  return (
+    <div
+      role="tablist"
+      aria-label="Eval admin navigation"
+      className="flex items-center border-b border-gray-200 px-4 bg-white"
+    >
+      <TopNavTab
+        active={!isSettings}
+        onClick={() => navigate('.', { relative: 'path' })}
+      >
+        {STRINGS.tabs.testCases}
+      </TopNavTab>
+      <TopNavTab
+        active={isSettings}
+        onClick={() => navigate('settings', { relative: 'path' })}
+      >
+        {STRINGS.tabs.settings}
+      </TopNavTab>
+    </div>
+  );
+}
+
+interface TopNavTabProps {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}
+
+function TopNavTab({ active, onClick, children }: TopNavTabProps) {
+  return (
+    <button
+      role="tab"
+      type="button"
+      aria-selected={active}
+      onClick={onClick}
+      className={[
+        'px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors',
+        active
+          ? 'text-blue-600 border-blue-600'
+          : 'text-gray-600 border-transparent hover:text-gray-900',
+      ].join(' ')}
+    >
+      {children}
+    </button>
   );
 }
 
