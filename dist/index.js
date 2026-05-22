@@ -1,11 +1,11 @@
-import { _ as EvalSvcProvider, a as useLatestRunForTestCase, c as useRun, d as useDeleteTestCase, f as useUpdateTestCase, g as cacheKeys, h as useTestCases, i as useRerunCell, l as useSaveAndRun, m as useTestCase, n as useCatalogModels, o as useRunHistory, p as useCreateTestCase, r as useRerunRun, s as useRunCells, t as useRunEventsSse, u as useCloneTestCase, v as useEvalSvc } from "./useRunEventsSse-CkZf7flB.js";
+import { _ as useTestCases, a as useRerunRun, b as useEvalSvc, c as useRunHistory, d as useSaveAndRun, f as useCloneTestCase, g as useTestCase, h as useCreateTestCase, i as useCatalogModels, l as useRunCells, m as useUpdateTestCase, n as useUpdateEvalSettings, o as useRerunCell, p as useDeleteTestCase, r as useRunEventsSse, s as useLatestRunForTestCase, t as useEvalSettings, u as useRun, v as cacheKeys, y as EvalSvcProvider } from "./useEvalSettings-CcNx9VEh.js";
 import React, { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { AxiosError } from "axios";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import CodeMirror from "@uiw/react-codemirror";
 import { json, jsonParseLinter } from "@codemirror/lang-json";
 import { linter } from "@codemirror/lint";
-import { Link, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router";
 import { Controller, appendErrors, get, set, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 //#region \0rolldown/runtime.js
@@ -151,7 +151,7 @@ var import_eval_type_enum = (/* @__PURE__ */ __commonJSMin(((exports) => {
 		EvalTypeENUM["AGENT"] = "AGENT";
 	})(EvalTypeENUM || (exports.EvalTypeENUM = EvalTypeENUM = {}));
 })))();
-var STRINGS$16 = { overflowLabel: (n) => `+${n}` };
+var STRINGS$17 = { overflowLabel: (n) => `+${n}` };
 function ModelsChips({ models, maxVisible = 2 }) {
 	const visible = models.slice(0, maxVisible);
 	const overflow = models.length - visible.length;
@@ -167,7 +167,7 @@ function ModelsChips({ models, maxVisible = 2 }) {
 			]
 		}, `${m.provider}:${m.modelId}:${i}`)), overflow > 0 && /* @__PURE__ */ jsx("span", {
 			className: "inline-flex items-center rounded-full bg-gray-200 px-2 py-0.5 text-xs font-medium text-gray-600",
-			children: STRINGS$16.overflowLabel(overflow)
+			children: STRINGS$17.overflowLabel(overflow)
 		})]
 	});
 }
@@ -189,7 +189,7 @@ var import_eval_run_status_enum = (/* @__PURE__ */ __commonJSMin(((exports) => {
 		EvalRunStatusENUM["FAILED"] = "FAILED";
 	})(EvalRunStatusENUM || (exports.EvalRunStatusENUM = EvalRunStatusENUM = {}));
 })))();
-var STRINGS$15 = {
+var STRINGS$16 = {
 	loading: "…",
 	noRuns: "—",
 	running: "running…",
@@ -200,22 +200,22 @@ function LastResultBadge({ testCaseId }) {
 	const { data: run, isLoading } = useLatestRunForTestCase(testCaseId);
 	if (isLoading) return /* @__PURE__ */ jsx("span", {
 		className: "inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-400",
-		children: STRINGS$15.loading
+		children: STRINGS$16.loading
 	});
 	if (!run) return /* @__PURE__ */ jsx("span", {
 		"aria-label": "no runs",
 		className: "inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-400",
-		children: STRINGS$15.noRuns
+		children: STRINGS$16.noRuns
 	});
 	if (run.status === import_eval_run_status_enum.EvalRunStatusENUM.RUNNING || run.status === import_eval_run_status_enum.EvalRunStatusENUM.PENDING) return /* @__PURE__ */ jsx("span", {
 		"aria-label": `run ${run.status.toLowerCase()}`,
 		className: "inline-flex items-center rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-800",
-		children: run.status === import_eval_run_status_enum.EvalRunStatusENUM.RUNNING ? STRINGS$15.running : STRINGS$15.pending
+		children: run.status === import_eval_run_status_enum.EvalRunStatusENUM.RUNNING ? STRINGS$16.running : STRINGS$16.pending
 	});
 	if (run.status === import_eval_run_status_enum.EvalRunStatusENUM.FAILED) return /* @__PURE__ */ jsx("span", {
 		"aria-label": "run failed",
 		className: "inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700",
-		children: STRINGS$15.failed
+		children: STRINGS$16.failed
 	});
 	const colorClass = run.failedCells === 0 && run.erroredCells === 0 ? "bg-green-100 text-green-800" : "bg-red-100 text-red-700";
 	return /* @__PURE__ */ jsxs("span", {
@@ -230,7 +230,7 @@ function LastResultBadge({ testCaseId }) {
 }
 //#endregion
 //#region src/components/admin/TestCases/TestCasesTable.tsx
-var STRINGS$14 = {
+var STRINGS$15 = {
 	columns: {
 		name: "Name",
 		evalType: "Eval Type",
@@ -258,37 +258,37 @@ function TestCasesTable({ items, onRowClick, onRunClick }) {
 					/* @__PURE__ */ jsx("th", {
 						scope: "col",
 						className: "px-4 py-3 text-left font-medium text-gray-600",
-						children: STRINGS$14.columns.name
+						children: STRINGS$15.columns.name
 					}),
 					/* @__PURE__ */ jsx("th", {
 						scope: "col",
 						className: "px-4 py-3 text-left font-medium text-gray-600",
-						children: STRINGS$14.columns.evalType
+						children: STRINGS$15.columns.evalType
 					}),
 					/* @__PURE__ */ jsx("th", {
 						scope: "col",
 						className: "px-4 py-3 text-left font-medium text-gray-600",
-						children: STRINGS$14.columns.models
+						children: STRINGS$15.columns.models
 					}),
 					/* @__PURE__ */ jsx("th", {
 						scope: "col",
 						className: "px-4 py-3 text-left font-medium text-gray-600",
-						children: STRINGS$14.columns.tags
+						children: STRINGS$15.columns.tags
 					}),
 					/* @__PURE__ */ jsx("th", {
 						scope: "col",
 						className: "px-4 py-3 text-left font-medium text-gray-600",
-						children: STRINGS$14.columns.lastResult
+						children: STRINGS$15.columns.lastResult
 					}),
 					/* @__PURE__ */ jsx("th", {
 						scope: "col",
 						className: "px-4 py-3 text-left font-medium text-gray-600",
-						children: STRINGS$14.columns.enabled
+						children: STRINGS$15.columns.enabled
 					}),
 					/* @__PURE__ */ jsx("th", {
 						scope: "col",
 						className: "px-4 py-3 text-left font-medium text-gray-600",
-						children: STRINGS$14.columns.actions
+						children: STRINGS$15.columns.actions
 					})
 				] })
 			}), /* @__PURE__ */ jsx("tbody", {
@@ -334,7 +334,7 @@ function TestCasesTable({ items, onRowClick, onRunClick }) {
 							className: "px-4 py-3",
 							children: /* @__PURE__ */ jsx("span", {
 								className: `inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${item.enabled ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-500"}`,
-								children: item.enabled ? STRINGS$14.enabled : STRINGS$14.disabled
+								children: item.enabled ? STRINGS$15.enabled : STRINGS$15.disabled
 							})
 						}),
 						/* @__PURE__ */ jsx("td", {
@@ -346,13 +346,13 @@ function TestCasesTable({ items, onRowClick, onRunClick }) {
 									"aria-label": `Open ${item.name}`,
 									onClick: () => onRowClick(item.id),
 									className: "rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-colors",
-									children: STRINGS$14.actions.open
+									children: STRINGS$15.actions.open
 								}), /* @__PURE__ */ jsx("button", {
 									type: "button",
 									"aria-label": `Run ${item.name}`,
 									onClick: () => onRunClick(item.id),
 									className: "rounded px-2 py-1 text-xs text-blue-600 hover:bg-blue-50 hover:text-blue-700 transition-colors",
-									children: STRINGS$14.actions.run
+									children: STRINGS$15.actions.run
 								})]
 							})
 						})
@@ -364,7 +364,7 @@ function TestCasesTable({ items, onRowClick, onRunClick }) {
 }
 //#endregion
 //#region src/components/admin/TestCases/TestCasesListPage.tsx
-var STRINGS$13 = {
+var STRINGS$14 = {
 	pageTitle: "Test Cases",
 	newButton: "+ New Test Case",
 	filters: {
@@ -475,12 +475,12 @@ function TestCasesListPage({ onCreateNew }) {
 				className: "flex items-center justify-between",
 				children: [/* @__PURE__ */ jsx("h1", {
 					className: "text-2xl font-semibold text-gray-900",
-					children: STRINGS$13.pageTitle
+					children: STRINGS$14.pageTitle
 				}), /* @__PURE__ */ jsx("button", {
 					type: "button",
 					onClick: handleCreateNew,
 					className: "inline-flex items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors",
-					children: STRINGS$13.newButton
+					children: STRINGS$14.newButton
 				})]
 			}),
 			/* @__PURE__ */ jsxs("div", {
@@ -490,18 +490,18 @@ function TestCasesListPage({ onCreateNew }) {
 						type: "search",
 						value: search,
 						onChange: (e) => setSearch(e.target.value),
-						placeholder: STRINGS$13.filters.searchPlaceholder,
-						"aria-label": STRINGS$13.filters.searchPlaceholder,
+						placeholder: STRINGS$14.filters.searchPlaceholder,
+						"aria-label": STRINGS$14.filters.searchPlaceholder,
 						className: "rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 min-w-[200px]"
 					}),
 					/* @__PURE__ */ jsxs("select", {
 						value: evalType,
 						onChange: (e) => setEvalType(e.target.value),
-						"aria-label": STRINGS$13.filters.evalTypeAll,
+						"aria-label": STRINGS$14.filters.evalTypeAll,
 						className: "rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500",
 						children: [/* @__PURE__ */ jsx("option", {
 							value: "",
-							children: STRINGS$13.filters.evalTypeAll
+							children: STRINGS$14.filters.evalTypeAll
 						}), EVAL_TYPE_OPTIONS.map((type) => /* @__PURE__ */ jsx("option", {
 							value: type,
 							children: type
@@ -511,8 +511,8 @@ function TestCasesListPage({ onCreateNew }) {
 						type: "text",
 						value: tagsInput,
 						onChange: (e) => setTagsInput(e.target.value),
-						placeholder: STRINGS$13.filters.tagsPlaceholder,
-						"aria-label": STRINGS$13.filters.tagsPlaceholder,
+						placeholder: STRINGS$14.filters.tagsPlaceholder,
+						"aria-label": STRINGS$14.filters.tagsPlaceholder,
 						className: "rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 min-w-[180px]"
 					}),
 					/* @__PURE__ */ jsxs("label", {
@@ -522,28 +522,28 @@ function TestCasesListPage({ onCreateNew }) {
 							checked: enabledOnly,
 							onChange: (e) => setEnabledOnly(e.target.checked),
 							className: "rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-						}), STRINGS$13.filters.enabledOnly]
+						}), STRINGS$14.filters.enabledOnly]
 					})
 				]
 			}),
 			isError && /* @__PURE__ */ jsx("p", {
 				role: "alert",
 				className: "text-sm text-red-600",
-				children: STRINGS$13.error
+				children: STRINGS$14.error
 			}),
 			isLoading && allItems.length === 0 ? /* @__PURE__ */ jsx("p", {
 				className: "text-sm text-gray-500",
-				children: STRINGS$13.loading
+				children: STRINGS$14.loading
 			}) : allItems.length === 0 ? /* @__PURE__ */ jsxs("div", {
 				className: "flex flex-col items-center justify-center py-16 text-center",
 				children: [/* @__PURE__ */ jsx("p", {
 					className: "text-gray-500 text-sm",
-					children: STRINGS$13.empty.heading
+					children: STRINGS$14.empty.heading
 				}), /* @__PURE__ */ jsx("button", {
 					type: "button",
 					onClick: handleCreateNew,
 					className: "mt-2 text-sm text-blue-600 hover:underline",
-					children: STRINGS$13.empty.cta
+					children: STRINGS$14.empty.cta
 				})]
 			}) : /* @__PURE__ */ jsx(TestCasesTable, {
 				items: allItems,
@@ -557,7 +557,7 @@ function TestCasesListPage({ onCreateNew }) {
 					onClick: handleLoadMore,
 					disabled: isLoading,
 					className: "rounded-md border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50 transition-colors",
-					children: STRINGS$13.loadMore
+					children: STRINGS$14.loadMore
 				})
 			})
 		]
@@ -927,7 +927,7 @@ function evalTypeIsProgrammaticOnly(evalType) {
 }
 //#endregion
 //#region src/components/admin/TestCaseDetail/EditorTab/EvalTypePicker.tsx
-var STRINGS$12 = {
+var STRINGS$13 = {
 	evalTypeLabel: "Eval type",
 	labels: {
 		[import_eval_type_enum.EvalTypeENUM.JSON_EXACT]: "JSON Exact",
@@ -957,7 +957,7 @@ var EVAL_TYPES = [
 function EvalTypePicker({ value, onChange, disabled = false }) {
 	return /* @__PURE__ */ jsx("div", {
 		role: "radiogroup",
-		"aria-label": STRINGS$12.evalTypeLabel,
+		"aria-label": STRINGS$13.evalTypeLabel,
 		className: "flex flex-wrap gap-2",
 		children: EVAL_TYPES.map((type) => {
 			const isSelected = value === type;
@@ -965,7 +965,7 @@ function EvalTypePicker({ value, onChange, disabled = false }) {
 				type: "button",
 				role: "radio",
 				"aria-checked": isSelected,
-				"aria-label": `${STRINGS$12.labels[type]}: ${STRINGS$12.descriptions[type]}`,
+				"aria-label": `${STRINGS$13.labels[type]}: ${STRINGS$13.descriptions[type]}`,
 				disabled,
 				onClick: () => onChange(type),
 				className: [
@@ -974,14 +974,14 @@ function EvalTypePicker({ value, onChange, disabled = false }) {
 					isSelected ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300 hover:border-blue-400 hover:text-blue-600",
 					disabled && "opacity-50 cursor-not-allowed"
 				].filter(Boolean).join(" "),
-				children: STRINGS$12.labels[type]
+				children: STRINGS$13.labels[type]
 			}, type);
 		})
 	});
 }
 //#endregion
 //#region src/components/admin/TestCaseDetail/EditorTab/ExpectedJsonField.tsx
-var STRINGS$11 = {
+var STRINGS$12 = {
 	label: "Expected JSON",
 	required: "(required)",
 	optional: "(not used for Agent mode)",
@@ -997,11 +997,11 @@ function ExpectedJsonField({ control, errors, evalType, disabled }) {
 			/* @__PURE__ */ jsxs("label", {
 				className: "block text-sm font-medium text-gray-700",
 				children: [
-					STRINGS$11.label,
+					STRINGS$12.label,
 					" ",
 					isAgent ? /* @__PURE__ */ jsx("span", {
 						className: "text-gray-400 font-normal text-xs",
-						children: STRINGS$11.optional
+						children: STRINGS$12.optional
 					}) : /* @__PURE__ */ jsx("span", {
 						className: "text-red-500",
 						"aria-hidden": "true",
@@ -1011,7 +1011,7 @@ function ExpectedJsonField({ control, errors, evalType, disabled }) {
 			}),
 			isAgent ? /* @__PURE__ */ jsx("div", {
 				className: "rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-400 select-none",
-				children: STRINGS$11.agentHelper
+				children: STRINGS$12.agentHelper
 			}) : /* @__PURE__ */ jsx(Controller, {
 				name: "expectedJson",
 				control,
@@ -1029,7 +1029,7 @@ function ExpectedJsonField({ control, errors, evalType, disabled }) {
 								setJsonError(null);
 							} catch {
 								field.onChange(v);
-								setJsonError(STRINGS$11.invalidJson);
+								setJsonError(STRINGS$12.invalidJson);
 							}
 						},
 						height: "200px",
@@ -1052,7 +1052,7 @@ function ExpectedJsonField({ control, errors, evalType, disabled }) {
 }
 //#endregion
 //#region src/components/admin/TestCaseDetail/EditorTab/EvalPromptField.tsx
-var STRINGS$10 = {
+var STRINGS$11 = {
 	label: "Eval Prompt",
 	required: "(required)",
 	hiddenHelper: "Not used for this eval mode — comparison is fully programmatic.",
@@ -1067,7 +1067,7 @@ function EvalPromptField({ register, errors, evalType, disabled }) {
 				htmlFor: "evalPrompt",
 				className: "block text-sm font-medium text-gray-700",
 				children: [
-					STRINGS$10.label,
+					STRINGS$11.label,
 					" ",
 					/* @__PURE__ */ jsx("span", {
 						className: "text-red-500",
@@ -1080,7 +1080,7 @@ function EvalPromptField({ register, errors, evalType, disabled }) {
 				id: "evalPrompt",
 				rows: 10,
 				disabled,
-				placeholder: STRINGS$10.placeholder,
+				placeholder: STRINGS$11.placeholder,
 				className: [
 					"w-full rounded-md border px-3 py-2 font-mono text-sm",
 					"focus:outline-none focus:ring-2 focus:ring-blue-500",
@@ -1103,7 +1103,7 @@ function EvalPromptField({ register, errors, evalType, disabled }) {
 }
 //#endregion
 //#region src/components/admin/TestCaseDetail/EditorTab/ModelsPicker.tsx
-var STRINGS$9 = {
+var STRINGS$10 = {
 	label: "Models",
 	required: "*",
 	addModel: "+ Add model",
@@ -1152,12 +1152,12 @@ function ModelsPicker({ value, onChange, error, disabled }) {
 			/* @__PURE__ */ jsxs("label", {
 				className: "block text-sm font-medium text-gray-700",
 				children: [
-					STRINGS$9.label,
+					STRINGS$10.label,
 					" ",
 					/* @__PURE__ */ jsx("span", {
 						className: "text-red-500",
 						"aria-hidden": "true",
-						children: STRINGS$9.required
+						children: STRINGS$10.required
 					})
 				]
 			}),
@@ -1168,14 +1168,14 @@ function ModelsPicker({ value, onChange, error, disabled }) {
 					children: [
 						/* @__PURE__ */ jsx("span", {
 							className: "text-blue-500 text-xs",
-							children: STRINGS$9.providerLabels[provider] ?? provider
+							children: STRINGS$10.providerLabels[provider] ?? provider
 						}),
 						/* @__PURE__ */ jsx("span", { children: "/" }),
 						/* @__PURE__ */ jsx("span", { children: modelId }),
 						!disabled && /* @__PURE__ */ jsx("button", {
 							type: "button",
 							onClick: () => handleRemove(provider, modelId),
-							"aria-label": `${STRINGS$9.removeModel} ${provider}/${modelId}`,
+							"aria-label": `${STRINGS$10.removeModel} ${provider}/${modelId}`,
 							className: "ml-0.5 text-blue-400 hover:text-blue-700 focus-visible:outline-1 focus-visible:outline-blue-500 rounded-full",
 							children: "×"
 						})
@@ -1191,7 +1191,7 @@ function ModelsPicker({ value, onChange, error, disabled }) {
 					"aria-haspopup": "listbox",
 					"aria-expanded": open,
 					className: "inline-flex items-center gap-1 rounded-md border border-dashed border-gray-400 px-3 py-1.5 text-sm text-gray-600 hover:border-blue-400 hover:text-blue-600 focus-visible:outline-2 focus-visible:outline-blue-500",
-					children: STRINGS$9.addModel
+					children: STRINGS$10.addModel
 				}), open && /* @__PURE__ */ jsxs("div", {
 					role: "listbox",
 					"aria-label": "Select model",
@@ -1199,33 +1199,33 @@ function ModelsPicker({ value, onChange, error, disabled }) {
 					children: [
 						isLoading && /* @__PURE__ */ jsx("div", {
 							className: "px-3 py-2 text-sm text-gray-400",
-							children: STRINGS$9.loading
+							children: STRINGS$10.loading
 						}),
 						!isLoading && isError && /* @__PURE__ */ jsxs("div", {
 							className: "flex items-center justify-between gap-2 px-3 py-2",
 							role: "alert",
 							children: [/* @__PURE__ */ jsx("span", {
 								className: "text-sm text-red-600",
-								children: STRINGS$9.catalogError
+								children: STRINGS$10.catalogError
 							}), /* @__PURE__ */ jsx("button", {
 								type: "button",
 								onClick: () => refetch(),
 								className: "flex-shrink-0 rounded border border-red-300 px-2 py-0.5 text-xs text-red-600 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-red-500",
-								children: STRINGS$9.retry
+								children: STRINGS$10.retry
 							})]
 						}),
 						!isLoading && !isError && !catalog?.providers?.length && /* @__PURE__ */ jsx("div", {
 							className: "px-3 py-2 text-sm text-gray-400",
-							children: STRINGS$9.noModels
+							children: STRINGS$10.noModels
 						}),
 						catalog?.providers?.map((providerEntry) => {
-							const providerLabel = STRINGS$9.providerLabels[providerEntry.provider] ?? providerEntry.provider;
+							const providerLabel = STRINGS$10.providerLabels[providerEntry.provider] ?? providerEntry.provider;
 							const isConfigured = providerEntry.configured;
 							return /* @__PURE__ */ jsxs("div", { children: [/* @__PURE__ */ jsxs("div", {
 								className: ["px-3 py-1.5 text-xs font-semibold uppercase tracking-wider", isConfigured ? "text-gray-500 bg-gray-50" : "text-gray-300 bg-gray-50"].join(" "),
 								children: [providerLabel, !isConfigured && /* @__PURE__ */ jsxs("span", {
 									className: "ml-1 normal-case font-normal tracking-normal text-gray-300",
-									children: ["— ", STRINGS$9.unconfigured]
+									children: ["— ", STRINGS$10.unconfigured]
 								})]
 							}), providerEntry.models.map((model) => {
 								const alreadySelected = isModelSelected(value, providerEntry.provider, model.modelId);
@@ -1237,7 +1237,7 @@ function ModelsPicker({ value, onChange, error, disabled }) {
 									"aria-disabled": isDisabled,
 									disabled: isDisabled,
 									onClick: () => handleAdd(providerEntry.provider, model.modelId),
-									title: !isConfigured ? STRINGS$9.unconfigured : void 0,
+									title: !isConfigured ? STRINGS$10.unconfigured : void 0,
 									className: ["w-full text-left px-4 py-2 text-sm", isDisabled ? "text-gray-300 cursor-not-allowed" : "text-gray-700 hover:bg-blue-50 hover:text-blue-700 cursor-pointer"].join(" "),
 									children: [model.label || model.modelId, alreadySelected && /* @__PURE__ */ jsx("span", {
 										className: "ml-2 text-blue-400 text-xs",
@@ -1253,13 +1253,13 @@ function ModelsPicker({ value, onChange, error, disabled }) {
 				className: "text-xs text-red-500",
 				role: "alert",
 				children: [
-					STRINGS$9.catalogError,
+					STRINGS$10.catalogError,
 					" ",
 					/* @__PURE__ */ jsx("button", {
 						type: "button",
 						onClick: () => refetch(),
 						className: "underline hover:no-underline focus-visible:outline-1 focus-visible:outline-red-500",
-						children: STRINGS$9.retry
+						children: STRINGS$10.retry
 					})
 				]
 			}),
@@ -1273,7 +1273,7 @@ function ModelsPicker({ value, onChange, error, disabled }) {
 }
 //#endregion
 //#region src/components/admin/TestCaseDetail/EditorTab/InputDataField.tsx
-var STRINGS$8 = {
+var STRINGS$9 = {
 	label: "Input Data",
 	toggleText: "Text",
 	toggleJson: "JSON",
@@ -1289,7 +1289,7 @@ function InputDataField({ register, value, onChange, disabled }) {
 			children: [/* @__PURE__ */ jsx("label", {
 				htmlFor: "inputData",
 				className: "block text-sm font-medium text-gray-700",
-				children: STRINGS$8.label
+				children: STRINGS$9.label
 			}), /* @__PURE__ */ jsxs("div", {
 				role: "group",
 				"aria-label": "Input data format",
@@ -1299,13 +1299,13 @@ function InputDataField({ register, value, onChange, disabled }) {
 					"aria-pressed": mode === "text",
 					onClick: () => setMode("text"),
 					className: ["px-2 py-0.5 font-medium transition-colors", mode === "text" ? "bg-blue-600 text-white" : "bg-white text-gray-600 hover:bg-gray-50"].join(" "),
-					children: STRINGS$8.toggleText
+					children: STRINGS$9.toggleText
 				}), /* @__PURE__ */ jsx("button", {
 					type: "button",
 					"aria-pressed": mode === "json",
 					onClick: () => setMode("json"),
 					className: ["px-2 py-0.5 font-medium transition-colors", mode === "json" ? "bg-blue-600 text-white" : "bg-white text-gray-600 hover:bg-gray-50"].join(" "),
-					children: STRINGS$8.toggleJson
+					children: STRINGS$9.toggleJson
 				})]
 			})]
 		}), mode === "json" ? /* @__PURE__ */ jsx(JsonEditor, {
@@ -1317,7 +1317,7 @@ function InputDataField({ register, value, onChange, disabled }) {
 			id: "inputData",
 			rows: 6,
 			disabled,
-			placeholder: STRINGS$8.placeholder,
+			placeholder: STRINGS$9.placeholder,
 			value,
 			ref,
 			...registerRest,
@@ -1332,7 +1332,7 @@ function InputDataField({ register, value, onChange, disabled }) {
 }
 //#endregion
 //#region src/components/admin/TestCaseDetail/EditorTab/TestCaseEditor.tsx
-var STRINGS$7 = {
+var STRINGS$8 = {
 	labels: {
 		name: "Name",
 		description: "Description",
@@ -1426,23 +1426,23 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 	});
 	const onSave = handleSubmit(async (data) => {
 		setGlobalError(null);
-		setStatusMsg(STRINGS$7.status.saving);
+		setStatusMsg(STRINGS$8.status.saving);
 		try {
 			if (isEdit && testCaseId) await updateMutation.mutateAsync({
 				id: testCaseId,
 				dto: toDto(data)
 			});
 			else await createMutation.mutateAsync(toDto(data));
-			setStatusMsg(STRINGS$7.status.saved);
+			setStatusMsg(STRINGS$8.status.saved);
 			setTimeout(() => setStatusMsg(null), 2e3);
 		} catch (err) {
 			setStatusMsg(null);
-			applyApiError(err, STRINGS$7.errors.saveFailed);
+			applyApiError(err, STRINGS$8.errors.saveFailed);
 		}
 	});
 	const onSaveAndRunClick = handleSubmit(async (data) => {
 		setGlobalError(null);
-		setStatusMsg(STRINGS$7.status.saving);
+		setStatusMsg(STRINGS$8.status.saving);
 		try {
 			let id = testCaseId;
 			if (isEdit && testCaseId) onSaveAndRun((await saveAndRunMutation.mutateAsync({
@@ -1459,7 +1459,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 			setStatusMsg(null);
 		} catch (err) {
 			setStatusMsg(null);
-			applyApiError(err, STRINGS$7.errors.saveAndRunFailed);
+			applyApiError(err, STRINGS$8.errors.saveAndRunFailed);
 		}
 	});
 	const onClone = async () => {
@@ -1473,7 +1473,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 			});
 			onCloneSuccess?.(cloned.id);
 		} catch {
-			setGlobalError(STRINGS$7.errors.cloneFailed);
+			setGlobalError(STRINGS$8.errors.cloneFailed);
 		}
 	};
 	if (isLoading && isEdit) return /* @__PURE__ */ jsx("div", {
@@ -1495,7 +1495,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 						htmlFor: "name",
 						className: "block text-sm font-medium text-gray-700",
 						children: [
-							STRINGS$7.labels.name,
+							STRINGS$8.labels.name,
 							" ",
 							/* @__PURE__ */ jsx("span", {
 								className: "text-red-500",
@@ -1507,7 +1507,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 					/* @__PURE__ */ jsx("input", {
 						id: "name",
 						type: "text",
-						placeholder: STRINGS$7.placeholders.name,
+						placeholder: STRINGS$8.placeholders.name,
 						disabled: isBusy,
 						"aria-required": "true",
 						"aria-invalid": Boolean(errors.name),
@@ -1526,12 +1526,12 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 				children: [/* @__PURE__ */ jsx("label", {
 					htmlFor: "description",
 					className: "block text-sm font-medium text-gray-700",
-					children: STRINGS$7.labels.description
+					children: STRINGS$8.labels.description
 				}), /* @__PURE__ */ jsx("textarea", {
 					id: "description",
 					rows: 2,
 					disabled: isBusy,
-					placeholder: STRINGS$7.placeholders.description,
+					placeholder: STRINGS$8.placeholders.description,
 					className: "w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500",
 					...register("description")
 				})]
@@ -1543,7 +1543,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 						htmlFor: "systemPrompt",
 						className: "block text-sm font-medium text-gray-700",
 						children: [
-							STRINGS$7.labels.systemPrompt,
+							STRINGS$8.labels.systemPrompt,
 							" ",
 							/* @__PURE__ */ jsx("span", {
 								className: "text-red-500",
@@ -1556,7 +1556,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 						id: "systemPrompt",
 						rows: 5,
 						disabled: isBusy,
-						placeholder: STRINGS$7.placeholders.systemPrompt,
+						placeholder: STRINGS$8.placeholders.systemPrompt,
 						"aria-required": "true",
 						"aria-invalid": Boolean(errors.systemPrompt),
 						className: ["w-full rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500", errors.systemPrompt ? "border-red-500" : "border-gray-300"].join(" "),
@@ -1576,7 +1576,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 						htmlFor: "userPrompt",
 						className: "block text-sm font-medium text-gray-700",
 						children: [
-							STRINGS$7.labels.userPrompt,
+							STRINGS$8.labels.userPrompt,
 							" ",
 							/* @__PURE__ */ jsx("span", {
 								className: "text-red-500",
@@ -1589,7 +1589,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 						id: "userPrompt",
 						rows: 5,
 						disabled: isBusy,
-						placeholder: STRINGS$7.placeholders.userPrompt,
+						placeholder: STRINGS$8.placeholders.userPrompt,
 						"aria-required": "true",
 						"aria-invalid": Boolean(errors.userPrompt),
 						className: ["w-full rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500", errors.userPrompt ? "border-red-500" : "border-gray-300"].join(" "),
@@ -1607,7 +1607,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 				children: [/* @__PURE__ */ jsxs("label", {
 					className: "block text-sm font-medium text-gray-700",
 					children: [
-						STRINGS$7.labels.evalType,
+						STRINGS$8.labels.evalType,
 						" ",
 						/* @__PURE__ */ jsx("span", {
 							className: "text-red-500",
@@ -1658,12 +1658,12 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 				children: [/* @__PURE__ */ jsx("label", {
 					htmlFor: "tags",
 					className: "block text-sm font-medium text-gray-700",
-					children: STRINGS$7.labels.tags
+					children: STRINGS$8.labels.tags
 				}), /* @__PURE__ */ jsx("input", {
 					id: "tags",
 					type: "text",
 					disabled: isBusy,
-					placeholder: STRINGS$7.placeholders.tags,
+					placeholder: STRINGS$8.placeholders.tags,
 					className: "w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500",
 					value: (watch("tags") ?? []).join(", "),
 					onChange: (e) => {
@@ -1687,7 +1687,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 				}), /* @__PURE__ */ jsx("label", {
 					htmlFor: "enabled",
 					className: "text-sm text-gray-700",
-					children: STRINGS$7.labels.enabled
+					children: STRINGS$8.labels.enabled
 				})]
 			}),
 			globalError && /* @__PURE__ */ jsx("div", {
@@ -1703,27 +1703,27 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 						onClick: onCancel,
 						disabled: isBusy,
 						className: "rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50",
-						children: STRINGS$7.buttons.cancel
+						children: STRINGS$8.buttons.cancel
 					}),
 					isEdit && testCaseId && /* @__PURE__ */ jsx("button", {
 						type: "button",
 						onClick: onClone,
 						disabled: isBusy || cloneMutation.isPending,
 						className: "rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50",
-						children: STRINGS$7.buttons.clone
+						children: STRINGS$8.buttons.clone
 					}),
 					/* @__PURE__ */ jsx("button", {
 						type: "submit",
 						disabled: isBusy,
 						className: "rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50",
-						children: statusMsg ?? STRINGS$7.buttons.save
+						children: statusMsg ?? STRINGS$8.buttons.save
 					}),
 					/* @__PURE__ */ jsx("button", {
 						type: "button",
 						onClick: onSaveAndRunClick,
 						disabled: isBusy,
 						className: "rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50",
-						children: STRINGS$7.buttons.saveAndRun
+						children: STRINGS$8.buttons.saveAndRun
 					})
 				]
 			})
@@ -1749,7 +1749,7 @@ var import_eval_run_cell_status_enum = (/* @__PURE__ */ __commonJSMin(((exports)
 		EvalRunCellStatusENUM["SKIPPED"] = "SKIPPED";
 	})(EvalRunCellStatusENUM || (exports.EvalRunCellStatusENUM = EvalRunCellStatusENUM = {}));
 })))();
-var STRINGS$6 = {
+var STRINGS$7 = {
 	expected: "Expected",
 	captured: "Actual",
 	missingKeys: "Missing keys:",
@@ -1789,22 +1789,22 @@ function ProgrammaticDiffView({ expectedJson, capturedJson, diffSummary }) {
 				className: "space-y-1",
 				children: [/* @__PURE__ */ jsx("div", {
 					className: "text-xs font-semibold text-gray-500 uppercase tracking-wide",
-					children: STRINGS$6.expected
+					children: STRINGS$7.expected
 				}), /* @__PURE__ */ jsx("pre", {
 					className: "overflow-auto max-h-64 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-mono whitespace-pre",
 					tabIndex: 0,
-					"aria-label": STRINGS$6.expected,
+					"aria-label": STRINGS$7.expected,
 					children: highlightDiffPaths(expectedStr, paths)
 				})]
 			}), /* @__PURE__ */ jsxs("div", {
 				className: "space-y-1",
 				children: [/* @__PURE__ */ jsx("div", {
 					className: "text-xs font-semibold text-gray-500 uppercase tracking-wide",
-					children: STRINGS$6.captured
+					children: STRINGS$7.captured
 				}), /* @__PURE__ */ jsx("pre", {
 					className: "overflow-auto max-h-64 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-mono whitespace-pre",
 					tabIndex: 0,
-					"aria-label": STRINGS$6.captured,
+					"aria-label": STRINGS$7.captured,
 					children: highlightDiffPaths(capturedStr, paths)
 				})]
 			})]
@@ -1814,7 +1814,7 @@ function ProgrammaticDiffView({ expectedJson, capturedJson, diffSummary }) {
 				diffSummary.missingKeys.length > 0 && /* @__PURE__ */ jsxs("div", { children: [
 					/* @__PURE__ */ jsx("span", {
 						className: "font-semibold text-red-700",
-						children: STRINGS$6.missingKeys
+						children: STRINGS$7.missingKeys
 					}),
 					" ",
 					/* @__PURE__ */ jsx("span", {
@@ -1825,7 +1825,7 @@ function ProgrammaticDiffView({ expectedJson, capturedJson, diffSummary }) {
 				diffSummary.extraKeys.length > 0 && /* @__PURE__ */ jsxs("div", { children: [
 					/* @__PURE__ */ jsx("span", {
 						className: "font-semibold text-yellow-700",
-						children: STRINGS$6.extraKeys
+						children: STRINGS$7.extraKeys
 					}),
 					" ",
 					/* @__PURE__ */ jsx("span", {
@@ -1836,7 +1836,7 @@ function ProgrammaticDiffView({ expectedJson, capturedJson, diffSummary }) {
 				diffSummary.diffPaths.length > 0 && /* @__PURE__ */ jsxs("div", { children: [
 					/* @__PURE__ */ jsx("span", {
 						className: "font-semibold text-orange-700",
-						children: STRINGS$6.diffPaths
+						children: STRINGS$7.diffPaths
 					}),
 					" ",
 					/* @__PURE__ */ jsx("span", {
@@ -1846,7 +1846,7 @@ function ProgrammaticDiffView({ expectedJson, capturedJson, diffSummary }) {
 				] }),
 				!diffSummary.missingKeys.length && !diffSummary.extraKeys.length && !diffSummary.diffPaths.length && /* @__PURE__ */ jsx("div", {
 					className: "text-green-600",
-					children: STRINGS$6.noDiff
+					children: STRINGS$7.noDiff
 				})
 			]
 		}) : null]
@@ -1854,7 +1854,7 @@ function ProgrammaticDiffView({ expectedJson, capturedJson, diffSummary }) {
 }
 //#endregion
 //#region src/components/admin/TestCaseDetail/ResultsTab/JudgeVerdictView.tsx
-var STRINGS$5 = {
+var STRINGS$6 = {
 	equivalent: "Equivalent",
 	notEquivalent: "Not Equivalent",
 	judgeLabel: "Judge:",
@@ -1867,20 +1867,20 @@ function JudgeVerdictView({ verdict, judgeModel, errorCode }) {
 		className: "rounded-md border border-gray-200 bg-gray-50 px-4 py-3",
 		children: /* @__PURE__ */ jsx("p", {
 			className: "text-sm text-gray-400",
-			children: errorCode === "JUDGE_UNAVAILABLE" ? STRINGS$5.judgeUnavailable : STRINGS$5.nullVerdict
+			children: errorCode === "JUDGE_UNAVAILABLE" ? STRINGS$6.judgeUnavailable : STRINGS$6.nullVerdict
 		})
 	});
 	return /* @__PURE__ */ jsxs("div", {
 		className: ["rounded-md border px-4 py-3 space-y-2", verdict.equivalent ? "border-green-200 bg-green-50" : "border-red-200 bg-red-50"].join(" "),
 		role: "region",
-		"aria-label": verdict.equivalent ? STRINGS$5.equivalent : STRINGS$5.notEquivalent,
+		"aria-label": verdict.equivalent ? STRINGS$6.equivalent : STRINGS$6.notEquivalent,
 		children: [
 			/* @__PURE__ */ jsx("div", {
 				className: "flex items-center gap-2",
 				children: /* @__PURE__ */ jsx("span", {
 					className: ["text-sm font-semibold", verdict.equivalent ? "text-green-700" : "text-red-700"].join(" "),
 					"aria-live": "polite",
-					children: verdict.equivalent ? `✓ ${STRINGS$5.equivalent}` : `✗ ${STRINGS$5.notEquivalent}`
+					children: verdict.equivalent ? `✓ ${STRINGS$6.equivalent}` : `✗ ${STRINGS$6.notEquivalent}`
 				})
 			}),
 			verdict.reasoning && /* @__PURE__ */ jsx("p", {
@@ -1890,9 +1890,9 @@ function JudgeVerdictView({ verdict, judgeModel, errorCode }) {
 			/* @__PURE__ */ jsxs("p", {
 				className: "text-xs text-gray-400",
 				children: [
-					STRINGS$5.judgeLabel,
+					STRINGS$6.judgeLabel,
 					" ",
-					judgeModel ?? STRINGS$5.defaultJudge
+					judgeModel ?? STRINGS$6.defaultJudge
 				]
 			})
 		]
@@ -1900,7 +1900,7 @@ function JudgeVerdictView({ verdict, judgeModel, errorCode }) {
 }
 //#endregion
 //#region src/components/admin/TestCaseDetail/ResultsTab/ModelResultRow.tsx
-var STRINGS$4 = {
+var STRINGS$5 = {
 	rerun: "↻ Re-run",
 	expand: "Expand",
 	collapse: "Collapse",
@@ -1940,7 +1940,7 @@ function StatusPill({ status }) {
 		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.ERRORED]: "bg-yellow-100 text-yellow-700",
 		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.SKIPPED]: "bg-gray-100 text-gray-400"
 	}[status] ?? "bg-gray-100 text-gray-500";
-	const label = STRINGS$4.statusLabels[status] ?? status;
+	const label = STRINGS$5.statusLabels[status] ?? status;
 	return /* @__PURE__ */ jsxs("span", {
 		className: `inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${color}`,
 		"aria-label": `Status: ${label}`,
@@ -1970,7 +1970,7 @@ function FailureDetailsView({ cell }) {
 				children: [
 					/* @__PURE__ */ jsx("span", {
 						className: "font-medium text-gray-600",
-						children: STRINGS$4.metrics
+						children: STRINGS$5.metrics
 					}),
 					/* @__PURE__ */ jsxs("span", { children: [cell.latencyMs, "ms"] }),
 					/* @__PURE__ */ jsxs("span", { children: [
@@ -1986,15 +1986,15 @@ function FailureDetailsView({ cell }) {
 				className: "space-y-1",
 				children: [/* @__PURE__ */ jsx("p", {
 					className: "text-xs font-semibold text-gray-500 uppercase tracking-wide",
-					children: STRINGS$4.rawOutput
+					children: STRINGS$5.rawOutput
 				}), cell.capturedOutput ? /* @__PURE__ */ jsx("pre", {
 					className: "overflow-auto max-h-64 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-mono whitespace-pre-wrap break-all",
 					tabIndex: 0,
-					"aria-label": STRINGS$4.rawOutput,
+					"aria-label": STRINGS$5.rawOutput,
 					children: cell.capturedOutput
 				}) : /* @__PURE__ */ jsx("p", {
 					className: "text-xs text-gray-400 italic",
-					children: STRINGS$4.noRawOutput
+					children: STRINGS$5.noRawOutput
 				})]
 			})
 		]
@@ -2005,7 +2005,7 @@ function ModelResultRow({ cell, expectedJson, evalType, onRerun }) {
 	const isRunning = cell.status === import_eval_run_cell_status_enum.EvalRunCellStatusENUM.RUNNING;
 	const isPending = cell.status === import_eval_run_cell_status_enum.EvalRunCellStatusENUM.PENDING;
 	const isTerminal = !isRunning && !isPending;
-	const providerLabel = STRINGS$4.providerLabels[cell.provider] ?? cell.provider;
+	const providerLabel = STRINGS$5.providerLabels[cell.provider] ?? cell.provider;
 	const costDisplay = cell.costUsd !== null && cell.costUsd !== void 0 ? `$${Number(cell.costUsd).toFixed(4)}` : "—";
 	const diffSummary = cell.diffSummary;
 	const judgeVerdict = cell.judgeVerdict;
@@ -2018,7 +2018,7 @@ function ModelResultRow({ cell, expectedJson, evalType, onRerun }) {
 			children: [/* @__PURE__ */ jsxs("button", {
 				type: "button",
 				"aria-expanded": expanded,
-				"aria-label": `${providerLabel}/${cell.modelId} ${expanded ? STRINGS$4.collapse : STRINGS$4.expand}`,
+				"aria-label": `${providerLabel}/${cell.modelId} ${expanded ? STRINGS$5.collapse : STRINGS$5.expand}`,
 				onClick: () => isTerminal && setExpanded((e) => !e),
 				disabled: !isTerminal,
 				className: ["flex flex-1 items-center gap-3 min-w-0 text-left", !isTerminal && "cursor-default"].filter(Boolean).join(" "),
@@ -2037,7 +2037,7 @@ function ModelResultRow({ cell, expectedJson, evalType, onRerun }) {
 					isTerminal && /* @__PURE__ */ jsxs(Fragment, { children: [
 						/* @__PURE__ */ jsxs("span", {
 							className: "text-xs text-gray-400 tabular-nums",
-							"aria-label": `${STRINGS$4.latencyLabel} ${cell.latencyMs}`,
+							"aria-label": `${STRINGS$5.latencyLabel} ${cell.latencyMs}`,
 							children: [cell.latencyMs, "ms"]
 						}),
 						/* @__PURE__ */ jsxs("span", {
@@ -2066,9 +2066,9 @@ function ModelResultRow({ cell, expectedJson, evalType, onRerun }) {
 				type: "button",
 				onClick: onRerun,
 				disabled: isRunning,
-				"aria-label": `${STRINGS$4.rerun} ${providerLabel}/${cell.modelId}`,
+				"aria-label": `${STRINGS$5.rerun} ${providerLabel}/${cell.modelId}`,
 				className: "ml-1 rounded px-2 py-0.5 text-xs border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500",
-				children: STRINGS$4.rerun
+				children: STRINGS$5.rerun
 			})]
 		}), expanded && isTerminal && /* @__PURE__ */ jsxs("div", {
 			className: "border-t border-gray-200 px-4 py-4 space-y-4 bg-white",
@@ -2078,7 +2078,7 @@ function ModelResultRow({ cell, expectedJson, evalType, onRerun }) {
 					children: [/* @__PURE__ */ jsx("span", {
 						className: "inline-block h-4 w-4 rounded-full border-2 border-blue-500 border-t-transparent animate-spin",
 						"aria-hidden": "true"
-					}), STRINGS$4.running]
+					}), STRINGS$5.running]
 				}),
 				cell.status === import_eval_run_cell_status_enum.EvalRunCellStatusENUM.ERRORED && /* @__PURE__ */ jsxs("div", {
 					className: "rounded-md border border-yellow-200 bg-yellow-50 px-4 py-3",
@@ -2108,7 +2108,7 @@ function ModelResultRow({ cell, expectedJson, evalType, onRerun }) {
 }
 //#endregion
 //#region src/components/admin/TestCaseDetail/ResultsTab/RunResultsView.tsx
-var STRINGS$3 = {
+var STRINGS$4 = {
 	rerunAll: "↻ Re-run all",
 	passedOf: "passed",
 	totalCost: "Total cost:",
@@ -2187,10 +2187,10 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 	if (!run) return /* @__PURE__ */ jsx("div", {
 		"data-testid": "results-tab",
 		className: "flex items-center justify-center py-12 text-gray-400 text-sm",
-		children: STRINGS$3.loading
+		children: STRINGS$4.loading
 	});
-	const statusLabel = STRINGS$3.runStatus[run.status] ?? run.status;
-	const statusColor = STRINGS$3.statusColors[run.status] ?? "bg-gray-100 text-gray-600";
+	const statusLabel = STRINGS$4.runStatus[run.status] ?? run.status;
+	const statusColor = STRINGS$4.statusColors[run.status] ?? "bg-gray-100 text-gray-600";
 	const isRunning = run.status === import_eval_run_status_enum.EvalRunStatusENUM.RUNNING || run.status === import_eval_run_status_enum.EvalRunStatusENUM.PENDING;
 	return /* @__PURE__ */ jsxs("div", {
 		"data-testid": "results-tab",
@@ -2219,7 +2219,7 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 									"/",
 									run.totalCells,
 									" ",
-									STRINGS$3.passedOf
+									STRINGS$4.passedOf
 								]
 							}),
 							run.failedCells > 0 && /* @__PURE__ */ jsxs("span", {
@@ -2235,7 +2235,7 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 						className: "flex items-center gap-4 text-xs text-gray-400",
 						children: [
 							/* @__PURE__ */ jsxs("span", { children: [
-								STRINGS$3.totalCost,
+								STRINGS$4.totalCost,
 								" ",
 								/* @__PURE__ */ jsx("strong", {
 									className: "text-gray-600",
@@ -2243,12 +2243,12 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 								})
 							] }),
 							/* @__PURE__ */ jsxs("span", { children: [
-								STRINGS$3.startedAt,
+								STRINGS$4.startedAt,
 								" ",
 								formatDate(run.startedAt)
 							] }),
 							run.triggeredByUserId && /* @__PURE__ */ jsxs("span", { children: [
-								STRINGS$3.triggeredBy,
+								STRINGS$4.triggeredBy,
 								" ",
 								run.triggeredByUserId
 							] })
@@ -2258,9 +2258,9 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 					type: "button",
 					onClick: handleRerunAll,
 					disabled: rerunRunMutation.isPending || isRunning,
-					"aria-label": STRINGS$3.rerunAll,
+					"aria-label": STRINGS$4.rerunAll,
 					className: "flex-shrink-0 rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500",
-					children: STRINGS$3.rerunAll
+					children: STRINGS$4.rerunAll
 				})]
 			})
 		}), cellsLoading ? /* @__PURE__ */ jsxs("div", {
@@ -2268,7 +2268,7 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 			children: [/* @__PURE__ */ jsx(CellSkeleton, {}), /* @__PURE__ */ jsx(CellSkeleton, {})]
 		}) : mergedRows.length === 0 ? /* @__PURE__ */ jsx("div", {
 			className: "flex items-center justify-center py-8 text-gray-400 text-sm",
-			children: STRINGS$3.waitingForCells
+			children: STRINGS$4.waitingForCells
 		}) : /* @__PURE__ */ jsx("div", {
 			className: "space-y-2",
 			children: mergedRows.map((row) => row.kind === "cell" ? /* @__PURE__ */ jsx(ModelResultRow, {
@@ -2326,10 +2326,10 @@ function buildMergedRows(configuredModels, cells) {
 	return rows;
 }
 function PlaceholderModelRow({ provider, modelId }) {
-	const providerLabel = STRINGS$3.providerLabels[provider] ?? provider;
+	const providerLabel = STRINGS$4.providerLabels[provider] ?? provider;
 	return /* @__PURE__ */ jsxs("div", {
 		className: "rounded-md border border-dashed border-gray-200 px-4 py-3 bg-gray-50",
-		"aria-label": `${providerLabel}/${modelId} ${STRINGS$3.notYetTested}`,
+		"aria-label": `${providerLabel}/${modelId} ${STRINGS$4.notYetTested}`,
 		children: [/* @__PURE__ */ jsxs("div", {
 			className: "flex items-center gap-3",
 			children: [/* @__PURE__ */ jsxs("span", {
@@ -2343,11 +2343,11 @@ function PlaceholderModelRow({ provider, modelId }) {
 				})]
 			}), /* @__PURE__ */ jsx("span", {
 				className: "inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500",
-				children: STRINGS$3.notYetTested
+				children: STRINGS$4.notYetTested
 			})]
 		}), /* @__PURE__ */ jsx("p", {
 			className: "mt-1 text-xs text-gray-400",
-			children: STRINGS$3.notYetTestedHint
+			children: STRINGS$4.notYetTestedHint
 		})]
 	});
 }
@@ -3603,7 +3603,7 @@ function formatDistanceToNow(date, options) {
 }
 //#endregion
 //#region src/components/admin/TestCaseDetail/HistoryTab/RunHistoryTable.tsx
-var STRINGS$2 = {
+var STRINGS$3 = {
 	columns: {
 		startedAt: "Started",
 		status: "Status",
@@ -3651,8 +3651,8 @@ function formatCost(cost) {
 }
 function RunRow({ run, onClick }) {
 	const { relative, absolute } = formatRelativeTime(run.startedAt);
-	const statusLabel = STRINGS$2.statusLabels[run.status] ?? run.status;
-	const statusColor = STRINGS$2.statusColors[run.status] ?? "bg-gray-100 text-gray-500";
+	const statusLabel = STRINGS$3.statusLabels[run.status] ?? run.status;
+	const statusColor = STRINGS$3.statusColors[run.status] ?? "bg-gray-100 text-gray-500";
 	function handleKeyDown(e) {
 		if (e.key === "Enter" || e.key === " ") {
 			e.preventDefault();
@@ -3716,12 +3716,12 @@ function RunHistoryTable({ testCaseId, onSelectRun }) {
 	if (isLoading) return /* @__PURE__ */ jsx("div", {
 		"data-testid": "history-tab",
 		className: "flex items-center justify-center py-8 text-gray-400 text-sm",
-		children: STRINGS$2.loading
+		children: STRINGS$3.loading
 	});
 	if (!runs.length) return /* @__PURE__ */ jsx("div", {
 		"data-testid": "history-tab",
 		className: "flex items-center justify-center py-8 text-gray-400 text-sm",
-		children: STRINGS$2.empty
+		children: STRINGS$3.empty
 	});
 	return /* @__PURE__ */ jsxs("div", {
 		"data-testid": "history-tab",
@@ -3736,27 +3736,27 @@ function RunHistoryTable({ testCaseId, onSelectRun }) {
 					children: /* @__PURE__ */ jsxs("tr", { children: [
 						/* @__PURE__ */ jsx("th", {
 							className: "px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider",
-							children: STRINGS$2.columns.startedAt
+							children: STRINGS$3.columns.startedAt
 						}),
 						/* @__PURE__ */ jsx("th", {
 							className: "px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider",
-							children: STRINGS$2.columns.status
+							children: STRINGS$3.columns.status
 						}),
 						/* @__PURE__ */ jsx("th", {
 							className: "px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider",
-							children: STRINGS$2.columns.passedOf
+							children: STRINGS$3.columns.passedOf
 						}),
 						/* @__PURE__ */ jsx("th", {
 							className: "px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider",
-							children: STRINGS$2.columns.erroredCells
+							children: STRINGS$3.columns.erroredCells
 						}),
 						/* @__PURE__ */ jsx("th", {
 							className: "px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider",
-							children: STRINGS$2.columns.totalCost
+							children: STRINGS$3.columns.totalCost
 						}),
 						/* @__PURE__ */ jsx("th", {
 							className: "px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider",
-							children: STRINGS$2.columns.triggeredBy
+							children: STRINGS$3.columns.triggeredBy
 						})
 					] })
 				}), /* @__PURE__ */ jsx("tbody", {
@@ -3774,7 +3774,7 @@ function RunHistoryTable({ testCaseId, onSelectRun }) {
 				onClick: () => fetchNextPage(),
 				disabled: !hasNextPage || isFetchingNextPage,
 				className: "rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-blue-500",
-				children: isFetchingNextPage ? STRINGS$2.loading : STRINGS$2.loadMore
+				children: isFetchingNextPage ? STRINGS$3.loading : STRINGS$3.loadMore
 			})
 		})]
 	});
@@ -3803,7 +3803,7 @@ function RunHistoryTable({ testCaseId, onSelectRun }) {
 *     onSelectRun={(runId) => { setActiveTab('results'); setActiveRunId(runId); }}
 *   />
 */
-var STRINGS$1 = {
+var STRINGS$2 = {
 	tabs: {
 		editor: "Editor",
 		results: "Results",
@@ -3900,7 +3900,7 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 				relative: "path",
 				className: "mr-4 text-sm text-gray-500 hover:text-gray-800 focus-visible:outline-2 focus-visible:outline-blue-500 shrink-0",
 				"aria-label": "Back to test cases list",
-				children: STRINGS$1.backToList
+				children: STRINGS$2.backToList
 			}), /* @__PURE__ */ jsxs("div", {
 				role: "tablist",
 				"aria-label": "Test case detail tabs",
@@ -3913,11 +3913,11 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 						active: activeTab === "results",
 						disabled: resultsDisabled,
 						onClick: () => !resultsDisabled && setActiveTab("results"),
-						badge: isLiveRun ? STRINGS$1.liveLabel : void 0,
+						badge: isLiveRun ? STRINGS$2.liveLabel : void 0,
 						ref: (el) => {
 							tabRefs.current.results = el;
 						},
-						children: STRINGS$1.tabs.results
+						children: STRINGS$2.tabs.results
 					}),
 					/* @__PURE__ */ jsx(TabButton, {
 						id: "tab-editor",
@@ -3927,7 +3927,7 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 						ref: (el) => {
 							tabRefs.current.editor = el;
 						},
-						children: STRINGS$1.tabs.editor
+						children: STRINGS$2.tabs.editor
 					}),
 					/* @__PURE__ */ jsx(TabButton, {
 						id: "tab-history",
@@ -3938,7 +3938,7 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 						ref: (el) => {
 							tabRefs.current.history = el;
 						},
-						children: STRINGS$1.tabs.history
+						children: STRINGS$2.tabs.history
 					})
 				]
 			})]
@@ -4000,8 +4000,276 @@ var TabButton = React.forwardRef(function TabButton({ id, controls, active, disa
 	});
 });
 //#endregion
+//#region src/components/admin/Settings/SettingsPage.tsx
+var STRINGS$1 = {
+	title: "Settings",
+	judgeSection: "Judge model",
+	apiKeysSection: "Provider API keys",
+	ollamaSection: "Ollama",
+	judgeProviderLabel: "Provider",
+	judgeModelLabel: "Model ID",
+	ollamaUrlLabel: "Base URL",
+	anthropicKeyLabel: "Anthropic API key",
+	openaiKeyLabel: "OpenAI API key",
+	geminiKeyLabel: "Gemini API key",
+	saveButton: "Save changes",
+	saving: "Saving…",
+	saved: "Saved",
+	loading: "Loading settings…",
+	loadError: "Couldn't load settings.",
+	keyStored: "•••••••• (stored)",
+	keyEditing: "Enter new key",
+	keyClear: "Clear stored key",
+	keyHintEmpty: "Not set. Enter a key here to enable this provider.",
+	keyHintStored: "A key is stored. Enter a new value to replace it, or click Clear.",
+	providerHint: "The judge LLM that scores JSON_REQUIRED_CLOSE / JSON_EXACT_SHAPE_CLOSE / AGENT cells. Switching providers takes effect immediately on the next run — no restart required."
+};
+var PROVIDERS = [
+	{
+		value: import_eval_provider_enum.EvalProviderENUM.ANTHROPIC,
+		label: "Anthropic"
+	},
+	{
+		value: import_eval_provider_enum.EvalProviderENUM.OPENAI,
+		label: "OpenAI"
+	},
+	{
+		value: import_eval_provider_enum.EvalProviderENUM.GEMINI,
+		label: "Gemini"
+	},
+	{
+		value: import_eval_provider_enum.EvalProviderENUM.OLLAMA,
+		label: "Ollama (local)"
+	}
+];
+function SettingsPage() {
+	const { data, isLoading, isError, refetch } = useEvalSettings();
+	const mutation = useUpdateEvalSettings();
+	const [judgeProvider, setJudgeProvider] = useState(import_eval_provider_enum.EvalProviderENUM.ANTHROPIC);
+	const [judgeModelId, setJudgeModelId] = useState("");
+	const [ollamaBaseUrl, setOllamaBaseUrl] = useState("");
+	const [anthropicKey, setAnthropicKey] = useState({ pending: null });
+	const [openaiKey, setOpenaiKey] = useState({ pending: null });
+	const [geminiKey, setGeminiKey] = useState({ pending: null });
+	useEffect(() => {
+		if (data) {
+			setJudgeProvider(data.judgeModelProvider);
+			setJudgeModelId(data.judgeModelId);
+			setOllamaBaseUrl(data.ollamaBaseUrl ?? "");
+		}
+	}, [data]);
+	if (isLoading) return /* @__PURE__ */ jsx("div", {
+		className: "flex items-center justify-center py-12 text-sm text-gray-400",
+		children: STRINGS$1.loading
+	});
+	if (isError || !data) return /* @__PURE__ */ jsxs("div", {
+		className: "m-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700",
+		children: [STRINGS$1.loadError, /* @__PURE__ */ jsx("button", {
+			type: "button",
+			onClick: () => refetch(),
+			className: "ml-3 text-red-800 underline focus-visible:outline-2 focus-visible:outline-blue-500",
+			children: "Retry"
+		})]
+	});
+	const handleSave = (e) => {
+		e.preventDefault();
+		const patch = {};
+		if (judgeProvider !== data.judgeModelProvider) patch.judgeModelProvider = judgeProvider;
+		if (judgeModelId !== data.judgeModelId) patch.judgeModelId = judgeModelId;
+		if (ollamaBaseUrl !== (data.ollamaBaseUrl ?? "")) patch.ollamaBaseUrl = ollamaBaseUrl || null;
+		if (anthropicKey.pending !== null) patch.anthropicApiKey = anthropicKey.pending || null;
+		if (openaiKey.pending !== null) patch.openaiApiKey = openaiKey.pending || null;
+		if (geminiKey.pending !== null) patch.geminiApiKey = geminiKey.pending || null;
+		mutation.mutate(patch, { onSuccess: () => {
+			setAnthropicKey({ pending: null });
+			setOpenaiKey({ pending: null });
+			setGeminiKey({ pending: null });
+		} });
+	};
+	return /* @__PURE__ */ jsxs("div", {
+		className: "mx-auto max-w-3xl px-6 py-8",
+		"data-testid": "settings-page",
+		children: [/* @__PURE__ */ jsx("h1", {
+			className: "text-2xl font-semibold text-gray-900 mb-6",
+			children: STRINGS$1.title
+		}), /* @__PURE__ */ jsxs("form", {
+			onSubmit: handleSave,
+			className: "space-y-8",
+			children: [
+				/* @__PURE__ */ jsxs("section", {
+					className: "rounded-md border border-gray-200 bg-white px-5 py-4 space-y-3",
+					children: [
+						/* @__PURE__ */ jsx("h2", {
+							className: "text-sm font-semibold text-gray-700",
+							children: STRINGS$1.judgeSection
+						}),
+						/* @__PURE__ */ jsx("p", {
+							className: "text-xs text-gray-500",
+							children: STRINGS$1.providerHint
+						}),
+						/* @__PURE__ */ jsxs("div", {
+							className: "space-y-3",
+							children: [/* @__PURE__ */ jsxs("label", {
+								className: "block",
+								children: [/* @__PURE__ */ jsx("span", {
+									className: "block text-xs font-medium text-gray-600 mb-1",
+									children: STRINGS$1.judgeProviderLabel
+								}), /* @__PURE__ */ jsx("select", {
+									value: judgeProvider,
+									onChange: (e) => setJudgeProvider(e.target.value),
+									className: "block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-blue-500",
+									children: PROVIDERS.map((p) => /* @__PURE__ */ jsx("option", {
+										value: p.value,
+										children: p.label
+									}, p.value))
+								})]
+							}), /* @__PURE__ */ jsxs("label", {
+								className: "block",
+								children: [/* @__PURE__ */ jsx("span", {
+									className: "block text-xs font-medium text-gray-600 mb-1",
+									children: STRINGS$1.judgeModelLabel
+								}), /* @__PURE__ */ jsx("input", {
+									type: "text",
+									value: judgeModelId,
+									onChange: (e) => setJudgeModelId(e.target.value),
+									placeholder: "claude-sonnet-4-6",
+									className: "block w-full rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
+								})]
+							})]
+						})
+					]
+				}),
+				/* @__PURE__ */ jsxs("section", {
+					className: "rounded-md border border-gray-200 bg-white px-5 py-4 space-y-3",
+					children: [/* @__PURE__ */ jsx("h2", {
+						className: "text-sm font-semibold text-gray-700",
+						children: STRINGS$1.ollamaSection
+					}), /* @__PURE__ */ jsxs("label", {
+						className: "block",
+						children: [/* @__PURE__ */ jsx("span", {
+							className: "block text-xs font-medium text-gray-600 mb-1",
+							children: STRINGS$1.ollamaUrlLabel
+						}), /* @__PURE__ */ jsx("input", {
+							type: "text",
+							value: ollamaBaseUrl,
+							onChange: (e) => setOllamaBaseUrl(e.target.value),
+							placeholder: "http://localhost:11434",
+							className: "block w-full rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
+						})]
+					})]
+				}),
+				/* @__PURE__ */ jsxs("section", {
+					className: "rounded-md border border-gray-200 bg-white px-5 py-4 space-y-4",
+					children: [
+						/* @__PURE__ */ jsx("h2", {
+							className: "text-sm font-semibold text-gray-700",
+							children: STRINGS$1.apiKeysSection
+						}),
+						/* @__PURE__ */ jsx(ApiKeyField, {
+							label: STRINGS$1.anthropicKeyLabel,
+							isStored: data.hasAnthropicKey,
+							state: anthropicKey,
+							setState: setAnthropicKey
+						}),
+						/* @__PURE__ */ jsx(ApiKeyField, {
+							label: STRINGS$1.openaiKeyLabel,
+							isStored: data.hasOpenaiKey,
+							state: openaiKey,
+							setState: setOpenaiKey
+						}),
+						/* @__PURE__ */ jsx(ApiKeyField, {
+							label: STRINGS$1.geminiKeyLabel,
+							isStored: data.hasGeminiKey,
+							state: geminiKey,
+							setState: setGeminiKey
+						})
+					]
+				}),
+				/* @__PURE__ */ jsxs("div", {
+					className: "flex items-center gap-3",
+					children: [
+						/* @__PURE__ */ jsx("button", {
+							type: "submit",
+							disabled: mutation.isPending,
+							className: "rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-white",
+							children: mutation.isPending ? STRINGS$1.saving : STRINGS$1.saveButton
+						}),
+						mutation.isSuccess && !mutation.isPending && /* @__PURE__ */ jsx("span", {
+							className: "text-sm text-green-600",
+							children: STRINGS$1.saved
+						}),
+						mutation.isError && /* @__PURE__ */ jsx("span", {
+							className: "text-sm text-red-600",
+							children: mutation.error.message
+						})
+					]
+				})
+			]
+		})]
+	});
+}
+function ApiKeyField({ label, isStored, state, setState }) {
+	const editing = state.pending !== null;
+	const willClear = state.pending === "";
+	return /* @__PURE__ */ jsxs("div", { children: [
+		/* @__PURE__ */ jsxs("label", {
+			className: "block",
+			children: [/* @__PURE__ */ jsx("span", {
+				className: "block text-xs font-medium text-gray-600 mb-1",
+				children: label
+			}), editing ? /* @__PURE__ */ jsxs("div", {
+				className: "flex items-center gap-2",
+				children: [/* @__PURE__ */ jsx("input", {
+					type: "password",
+					value: state.pending ?? "",
+					onChange: (e) => setState({ pending: e.target.value }),
+					placeholder: STRINGS$1.keyEditing,
+					className: "block flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
+				}), /* @__PURE__ */ jsx("button", {
+					type: "button",
+					onClick: () => setState({ pending: null }),
+					className: "rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-100",
+					children: "Cancel"
+				})]
+			}) : /* @__PURE__ */ jsxs("div", {
+				className: "flex items-center gap-2",
+				children: [
+					/* @__PURE__ */ jsx("span", {
+						className: "flex-1 text-sm text-gray-500 font-mono",
+						children: isStored ? STRINGS$1.keyStored : "—"
+					}),
+					/* @__PURE__ */ jsx("button", {
+						type: "button",
+						onClick: () => setState({ pending: "" }),
+						className: "rounded px-2 py-1 text-xs border border-gray-300 text-gray-700 hover:bg-gray-100",
+						children: isStored ? "Replace" : "Set"
+					}),
+					isStored && /* @__PURE__ */ jsx("button", {
+						type: "button",
+						onClick: () => setState({ pending: "" }),
+						className: "rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50",
+						"aria-label": STRINGS$1.keyClear,
+						children: STRINGS$1.keyClear
+					})
+				]
+			})]
+		}),
+		editing && willClear && /* @__PURE__ */ jsx("p", {
+			className: "mt-1 text-xs text-red-600",
+			children: "Will clear the stored key on Save."
+		}),
+		!editing && !isStored && /* @__PURE__ */ jsx("p", {
+			className: "mt-1 text-xs text-gray-400",
+			children: STRINGS$1.keyHintEmpty
+		})
+	] });
+}
+//#endregion
 //#region src/components/admin/EvalAdminConsole/index.tsx
-var STRINGS = { tabs: { testCases: "Test Cases" } };
+var STRINGS = { tabs: {
+	testCases: "Test Cases",
+	settings: "Settings"
+} };
 function DetailPageWrapper() {
 	const { id } = useParams();
 	return /* @__PURE__ */ jsx(TestCaseDetailPage, { testCaseId: id });
@@ -4010,17 +4278,22 @@ function EvalAdminConsoleInner({ requirePermission }) {
 	if (requirePermission === false) return /* @__PURE__ */ jsx(NotAuthorized, { missingPermission: "PLATFORM_ADMIN" });
 	return /* @__PURE__ */ jsxs("div", {
 		className: "flex flex-col h-full min-h-0",
-		children: [/* @__PURE__ */ jsx("div", {
+		children: [/* @__PURE__ */ jsxs("div", {
 			role: "tablist",
 			"aria-label": "Eval admin navigation",
 			className: "flex items-center border-b border-gray-200 px-4 bg-white",
-			children: /* @__PURE__ */ jsx("button", {
+			children: [/* @__PURE__ */ jsx(NavLink, {
+				to: ".",
+				end: true,
 				role: "tab",
-				type: "button",
-				"aria-selected": true,
-				className: "px-4 py-3 text-sm font-medium text-blue-600 border-b-2 border-blue-600 -mb-px",
+				className: ({ isActive }) => `px-4 py-3 text-sm font-medium border-b-2 -mb-px ${isActive ? "text-blue-600 border-blue-600" : "text-gray-600 border-transparent hover:text-gray-900"}`,
 				children: STRINGS.tabs.testCases
-			})
+			}), /* @__PURE__ */ jsx(NavLink, {
+				to: "settings",
+				role: "tab",
+				className: ({ isActive }) => `px-4 py-3 text-sm font-medium border-b-2 -mb-px ${isActive ? "text-blue-600 border-blue-600" : "text-gray-600 border-transparent hover:text-gray-900"}`,
+				children: STRINGS.tabs.settings
+			})]
 		}), /* @__PURE__ */ jsx("div", {
 			className: "flex-1 overflow-auto",
 			children: /* @__PURE__ */ jsxs(Routes, { children: [
@@ -4034,6 +4307,10 @@ function EvalAdminConsoleInner({ requirePermission }) {
 						testCaseId: void 0,
 						mode: "create"
 					})
+				}),
+				/* @__PURE__ */ jsx(Route, {
+					path: "settings",
+					element: /* @__PURE__ */ jsx(SettingsPage, {})
 				}),
 				/* @__PURE__ */ jsx(Route, {
 					path: ":id",
@@ -4050,6 +4327,6 @@ function EvalAdminConsole(props) {
 //#region src/index.ts
 var evalSvcUiVersion = "0.1.0";
 //#endregion
-export { TestCaseEditor as EditorTab, TestCaseEditor, EvalAdminConsole, EvalPromptField, EvalSvcErrorBoundary, EvalSvcProvider, EvalTypePicker, ExpectedJsonField, RunHistoryTable as HistoryTab, RunHistoryTable, InputDataField, JsonEditor, JudgeVerdictView, LastResultBadge, ModelResultRow, ModelsChips, ModelsPicker, NotAuthorized, ProgrammaticDiffView, RunResultsView as ResultsTab, RunResultsView, TestCaseDetailPage, TestCasesListPage, TestCasesTable, cacheKeys, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, testCaseEditSchema, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSvc, useLatestRunForTestCase, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useSaveAndRun, useTestCase, useTestCases, useUpdateTestCase };
+export { TestCaseEditor as EditorTab, TestCaseEditor, EvalAdminConsole, EvalPromptField, EvalSvcErrorBoundary, EvalSvcProvider, EvalTypePicker, ExpectedJsonField, RunHistoryTable as HistoryTab, RunHistoryTable, InputDataField, JsonEditor, JudgeVerdictView, LastResultBadge, ModelResultRow, ModelsChips, ModelsPicker, NotAuthorized, ProgrammaticDiffView, RunResultsView as ResultsTab, RunResultsView, SettingsPage, TestCaseDetailPage, TestCasesListPage, TestCasesTable, cacheKeys, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, testCaseEditSchema, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useSaveAndRun, useTestCase, useTestCases, useUpdateEvalSettings, useUpdateTestCase };
 
 //# sourceMappingURL=index.js.map

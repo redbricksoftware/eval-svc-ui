@@ -11,4 +11,5 @@ export const cacheKeys = {
     cells: (id: string) => ['evalSvc', 'runs', id, 'cells'] as const,
   },
   catalog: { models: ['evalSvc', 'catalog', 'models'] as const },
+  settings: { one: ['evalSvc', 'settings'] as const },
 } as const;
