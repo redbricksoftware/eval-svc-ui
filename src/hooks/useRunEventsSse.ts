@@ -111,12 +111,17 @@ function patchCellStatus(
   cellId: string,
   status: RunCellDTO['status'],
 ) {
-  qc.setQueryData<RunCellsCache>(cacheKeys.runs.cells(runId), (prev) => {
-    if (!prev) return prev;
-    return {
-      ...prev,
-      items: prev.items.map((c) => (c.id === cellId ? { ...c, status } : c)),
-    };
+  // useRunCells appends a params object to the key: [...cacheKeys.runs.cells(runId), params].
+  // TanStack Query v5 setQueryData is exact-key match, so we must iterate every cached
+  // entry whose key starts with the base cells key to cover all active subscriptions.
+  qc.getQueryCache().findAll({ queryKey: cacheKeys.runs.cells(runId) }).forEach((entry) => {
+    qc.setQueryData<RunCellsCache>(entry.queryKey, (prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        items: prev.items.map((c) => (c.id === cellId ? { ...c, status } : c)),
+      };
+    });
   });
 }
 

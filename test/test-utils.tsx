@@ -1,6 +1,6 @@
 import React, { ReactNode } from 'react';
 import { render, RenderOptions } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { EvalSvcProvider } from '../src/provider/EvalSvcProvider';
 import { EvalSvcConfig } from '../src/provider/config';
 import { MemoryRouter } from 'react-router';
@@ -22,13 +22,11 @@ export const TEST_CONFIG: EvalSvcConfig = {
 export function makeWrapper(options?: { config?: EvalSvcConfig; initialEntries?: string[]; queryClient?: QueryClient }) {
   const qc = options?.queryClient ?? makeQueryClient();
   return ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={qc}>
-      <EvalSvcProvider config={options?.config ?? TEST_CONFIG} queryClient={qc}>
-        <MemoryRouter initialEntries={options?.initialEntries ?? ['/']}>
-          {children}
-        </MemoryRouter>
-      </EvalSvcProvider>
-    </QueryClientProvider>
+    <EvalSvcProvider config={options?.config ?? TEST_CONFIG} queryClient={qc}>
+      <MemoryRouter initialEntries={options?.initialEntries ?? ['/']}>
+        {children}
+      </MemoryRouter>
+    </EvalSvcProvider>
   );
 }
 

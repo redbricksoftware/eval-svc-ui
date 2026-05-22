@@ -25,6 +25,7 @@ export function useSaveAndRun() {
     onSuccess: (_data, { id }) => {
       qc.invalidateQueries({ queryKey: cacheKeys.testCases.one(id) });
       qc.invalidateQueries({ queryKey: cacheKeys.testCases.latestRun(id) });
+      qc.invalidateQueries({ queryKey: cacheKeys.testCases.all });
     },
   });
 }

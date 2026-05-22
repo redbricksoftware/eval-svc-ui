@@ -3,7 +3,10 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 import { makeWrapper } from '../test-utils';
 import { useRunEventsSse } from '../../src/hooks/useRunEventsSse';
+import { useRunCells } from '../../src/hooks/useRunCells';
 import { cacheKeys } from '../../src/hooks/cacheKeys';
+import { http, HttpResponse } from 'msw';
+import { server } from '../setup';
 
 // Mock @microsoft/fetch-event-source so we can control what events get emitted.
 const mockFetchEventSource = vi.fn();
@@ -200,5 +203,96 @@ describe('useRunEventsSse', () => {
     const [, options] = mockFetchEventSource.mock.calls[0];
     expect(options.credentials).toBe('include');
     expect(options.headers).toEqual({});
+  });
+});
+
+// H1 integration test: useRunCells (with params suffix) + useRunEventsSse together
+describe('useRunEventsSse + useRunCells integration (H1 cache key match)', () => {
+  let qc: QueryClient;
+
+  beforeEach(() => {
+    qc = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, gcTime: 30_000, staleTime: 0 },
+        mutations: { retry: false },
+      },
+    });
+    mockFetchEventSource.mockReset();
+    mockFetchEventSource.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('SSE cell.completed event updates cells fetched by useRunCells with params suffix', async () => {
+    const CELL_PENDING = {
+      id: 'cell1',
+      runId: 'run1',
+      provider: 'ANTHROPIC',
+      modelId: 'claude-3-5-sonnet',
+      status: 'PENDING',
+      capturedOutput: null,
+      capturedJson: null,
+      judgeVerdict: null,
+      diffSummary: null,
+      tokensIn: 0,
+      tokensOut: 0,
+      latencyMs: 0,
+      costUsd: null,
+      errorCode: null,
+      errorMessage: null,
+      attempt: 0,
+      createdAt: '2026-05-22T00:00:00Z',
+      completedAt: null,
+    };
+
+    // MSW intercept so useRunCells can fetch and populate the cache with the params-suffixed key
+    server.use(
+      http.get('http://test.local/api/runs/run1/cells', () =>
+        HttpResponse.json({ items: [CELL_PENDING], nextCursor: null }),
+      ),
+    );
+
+    const wrapper = makeWrapper({ queryClient: qc });
+
+    // Mount useRunCells with a status filter — this stores data under
+    // [...cacheKeys.runs.cells('run1'), { status: 'PENDING' }] (4-element key)
+    const { result: cellsResult } = renderHook(
+      () => useRunCells('run1', { status: 'PENDING' }),
+      { wrapper },
+    );
+
+    // Wait for useRunCells to finish fetching
+    await waitFor(() => expect(cellsResult.current.isSuccess).toBe(true));
+    expect(cellsResult.current.data?.items[0].status).toBe('PENDING');
+
+    // Mount useRunEventsSse — this opens the SSE stream
+    renderHook(() => useRunEventsSse('run1'), { wrapper });
+    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(1));
+
+    // Fire a cell.completed SSE event
+    const onmessage = mockFetchEventSource.mock.calls[0][1]?.onmessage as
+      | ((ev: { data: string }) => void)
+      | undefined;
+
+    act(() => {
+      onmessage?.({
+        data: JSON.stringify({
+          type: 'cell.completed',
+          cellId: 'cell1',
+          status: 'PASSED',
+          passedDelta: 1,
+          failedDelta: 0,
+          erroredDelta: 0,
+          costDelta: 0.005,
+        }),
+      });
+    });
+
+    // useRunCells data must reflect the updated status — the 4-element key was patched
+    await waitFor(() => {
+      expect(cellsResult.current.data?.items[0].status).toBe('PASSED');
+    });
   });
 });
