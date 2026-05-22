@@ -40,8 +40,13 @@ type SseEvent = CellStatusEvent | CellCompletedEvent | RunCompletedEvent;
  * - `cell.completed` → updates cell + increments run counters
  * - `run.completed` → updates run status + closes the stream
  * Cleanup on unmount aborts the fetch.
+ *
+ * Pass `enabled=false` once the run reaches a terminal status. When it flips back
+ * to true (e.g. a per-cell rerun resets the run to RUNNING), the effect re-fires
+ * and opens a fresh SSE connection — the server closes the prior stream on
+ * `run.completed` so a new subscribe is required to resume live updates.
  */
-export function useRunEventsSse(runId: string | null | undefined) {
+export function useRunEventsSse(runId: string | null | undefined, enabled = true) {
   const { config } = useEvalSvc();
   const qc = useQueryClient();
   const abortRef = useRef<AbortController | null>(null);
@@ -54,7 +59,7 @@ export function useRunEventsSse(runId: string | null | undefined) {
   });
 
   useEffect(() => {
-    if (!runId) return;
+    if (!runId || !enabled) return;
 
     const ctrl = new AbortController();
     abortRef.current = ctrl;
@@ -109,7 +114,7 @@ export function useRunEventsSse(runId: string | null | undefined) {
     return () => {
       ctrl.abort();
     };
-  }, [runId, config.baseURL, qc]);
+  }, [runId, enabled, config.baseURL, qc]);
 }
 
 function patchCellStatus(

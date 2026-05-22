@@ -172,6 +172,30 @@ describe('useRunEventsSse', () => {
     expect(mockFetchEventSource).not.toHaveBeenCalled();
   });
 
+  it('does not open SSE when enabled=false', () => {
+    renderHook(() => useRunEventsSse('run1', false), {
+      wrapper: makeWrapper({ queryClient: qc }),
+    });
+
+    expect(mockFetchEventSource).not.toHaveBeenCalled();
+  });
+
+  it('reconnects SSE when enabled flips false → true (per-cell rerun case)', async () => {
+    const { rerender } = renderHook(
+      ({ enabled }: { enabled: boolean }) => useRunEventsSse('run1', enabled),
+      {
+        wrapper: makeWrapper({ queryClient: qc }),
+        initialProps: { enabled: false },
+      },
+    );
+
+    expect(mockFetchEventSource).not.toHaveBeenCalled();
+
+    rerender({ enabled: true });
+
+    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(1));
+  });
+
   it('passes Authorization header to fetchEventSource in header (bearer) mode', async () => {
     const token = 'test-token-abc123';
     const headerConfig = {

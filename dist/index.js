@@ -1,4 +1,4 @@
-import { _ as EvalSvcProvider, a as useLatestRunForTestCase, c as useRun, d as useDeleteTestCase, f as useUpdateTestCase, g as cacheKeys, h as useTestCases, i as useRerunCell, l as useSaveAndRun, m as useTestCase, n as useCatalogModels, o as useRunHistory, p as useCreateTestCase, r as useRerunRun, s as useRunCells, t as useRunEventsSse, u as useCloneTestCase, v as useEvalSvc } from "./useRunEventsSse-DFnlXM_9.js";
+import { _ as EvalSvcProvider, a as useLatestRunForTestCase, c as useRun, d as useDeleteTestCase, f as useUpdateTestCase, g as cacheKeys, h as useTestCases, i as useRerunCell, l as useSaveAndRun, m as useTestCase, n as useCatalogModels, o as useRunHistory, p as useCreateTestCase, r as useRerunRun, s as useRunCells, t as useRunEventsSse, u as useCloneTestCase, v as useEvalSvc } from "./useRunEventsSse-De6FvNZ0.js";
 import React, { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { AxiosError } from "axios";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
@@ -2159,7 +2159,7 @@ function CellSkeleton() {
 function RunResultsView({ runId, testCaseId, onRerunAll }) {
 	const { data: run, isLoading: runLoading } = useRun(runId);
 	const { data: cellsResp, isLoading: cellsLoading } = useRunCells(runId);
-	useRunEventsSse(runId);
+	useRunEventsSse(runId, run?.status === import_eval_run_status_enum.EvalRunStatusENUM.RUNNING || run?.status === import_eval_run_status_enum.EvalRunStatusENUM.PENDING);
 	const rerunCellMutation = useRerunCell();
 	const rerunRunMutation = useRerunRun();
 	const cells = cellsResp?.items ?? [];
@@ -3872,7 +3872,8 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 					hidden: activeTab !== "results",
 					children: activeTab === "results" && testCaseId && (activeRunId ?? latestRunId) && /* @__PURE__ */ jsx(RunResultsView, {
 						runId: activeRunId ?? latestRunId,
-						testCaseId
+						testCaseId,
+						onRerunAll: setActiveRunId
 					})
 				}),
 				/* @__PURE__ */ jsx("div", {

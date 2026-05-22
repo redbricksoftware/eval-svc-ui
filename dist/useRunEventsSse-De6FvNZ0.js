@@ -316,8 +316,13 @@ function useCatalogModels() {
 * - `cell.completed` → updates cell + increments run counters
 * - `run.completed` → updates run status + closes the stream
 * Cleanup on unmount aborts the fetch.
+*
+* Pass `enabled=false` once the run reaches a terminal status. When it flips back
+* to true (e.g. a per-cell rerun resets the run to RUNNING), the effect re-fires
+* and opens a fresh SSE connection — the server closes the prior stream on
+* `run.completed` so a new subscribe is required to resume live updates.
 */
-function useRunEventsSse(runId) {
+function useRunEventsSse(runId, enabled = true) {
 	const { config } = useEvalSvc();
 	const qc = useQueryClient();
 	const abortRef = useRef(null);
@@ -326,7 +331,7 @@ function useRunEventsSse(runId) {
 		authRef.current = config.auth;
 	});
 	useEffect(() => {
-		if (!runId) return;
+		if (!runId || !enabled) return;
 		const ctrl = new AbortController();
 		abortRef.current = ctrl;
 		const url = `${config.baseURL}/runs/${runId}/events`;
@@ -366,6 +371,7 @@ function useRunEventsSse(runId) {
 		};
 	}, [
 		runId,
+		enabled,
 		config.baseURL,
 		qc
 	]);
@@ -409,4 +415,4 @@ function patchRunStatus(qc, runId, status) {
 //#endregion
 export { EvalSvcProvider as _, useLatestRunForTestCase as a, useRun as c, useDeleteTestCase as d, useUpdateTestCase as f, cacheKeys as g, useTestCases as h, useRerunCell as i, useSaveAndRun as l, useTestCase as m, useCatalogModels as n, useRunHistory as o, useCreateTestCase as p, useRerunRun as r, useRunCells as s, useRunEventsSse as t, useCloneTestCase as u, useEvalSvc as v };
 
-//# sourceMappingURL=useRunEventsSse-DFnlXM_9.js.map
+//# sourceMappingURL=useRunEventsSse-De6FvNZ0.js.map

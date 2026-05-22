@@ -42,8 +42,23 @@ vi.mock('../../../src/components/admin/TestCaseDetail/EditorTab/index', () => ({
 }));
 
 vi.mock('../../../src/components/admin/TestCaseDetail/ResultsTab/index', () => ({
-  ResultsTab: ({ runId }: { runId: string }) => (
-    <div data-testid="results-tab">Results stub — {runId}</div>
+  ResultsTab: ({
+    runId,
+    onRerunAll,
+  }: {
+    runId: string;
+    onRerunAll?: (newRunId: string) => void;
+  }) => (
+    <div data-testid="results-tab">
+      Results stub — {runId}
+      <button
+        type="button"
+        data-testid="results-rerun-all"
+        onClick={() => onRerunAll?.('run-from-rerun-all')}
+      >
+        Trigger rerun all
+      </button>
+    </div>
   ),
 }));
 
@@ -177,5 +192,20 @@ describe('TestCaseDetailPage', () => {
     expect(screen.getByRole('tab', { name: 'Results' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('results-tab')).toBeInTheDocument();
     expect(screen.getByText(/run-from-save/)).toBeInTheDocument();
+  });
+
+  it('onRerunAll updates activeRunId so the new run is rendered', () => {
+    mockUseLatestRun.mockReturnValue({ data: makeRun({ id: 'latest-run' }), isLoading: false });
+    render(<TestCaseDetailPage testCaseId="tc1" />, {
+      wrapper: makeWrapper({ initialEntries: ['/tc1?tab=results'] }),
+    });
+
+    // Starts pointing at the latest run from useLatestRunForTestCase
+    expect(screen.getByText(/Results stub — latest-run/)).toBeInTheDocument();
+
+    // Re-run all in the ResultsTab should swap activeRunId to the new run
+    fireEvent.click(screen.getByTestId('results-rerun-all'));
+
+    expect(screen.getByText(/Results stub — run-from-rerun-all/)).toBeInTheDocument();
   });
 });

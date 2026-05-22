@@ -216,6 +216,7 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
             <ResultsTab
               runId={(activeRunId ?? latestRunId) as string}
               testCaseId={testCaseId}
+              onRerunAll={setActiveRunId}
             />
           )}
         </div>
