@@ -1,0 +1,201 @@
+import React, { useState } from 'react';
+import type { RunCellDTO } from '@kineticflux/shared-dto/dist/eval/run-cell.dto';
+import { EvalRunCellStatusENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-run-cell-status.enum';
+import { ProgrammaticDiffView, type DiffSummary } from './ProgrammaticDiffView';
+import { JudgeVerdictView, type JudgeVerdict } from './JudgeVerdictView';
+
+const STRINGS = {
+  rerun: '↻ Re-run',
+  expand: 'Expand',
+  collapse: 'Collapse',
+  pending: 'Pending',
+  running: 'Running…',
+  passed: 'Passed',
+  failed: 'Failed',
+  errored: 'Error',
+  statusLabels: {
+    [EvalRunCellStatusENUM.PENDING]: 'Pending',
+    [EvalRunCellStatusENUM.RUNNING]: 'Running',
+    [EvalRunCellStatusENUM.PASSED]: 'Passed',
+    [EvalRunCellStatusENUM.FAILED]: 'Failed',
+    [EvalRunCellStatusENUM.ERRORED]: 'Error',
+    [EvalRunCellStatusENUM.SKIPPED]: 'Skipped',
+  } as Record<string, string>,
+  providerLabels: {
+    ANTHROPIC: 'Anthropic',
+    OPENAI: 'OpenAI',
+    GEMINI: 'Gemini',
+    OLLAMA: 'Ollama',
+  } as Record<string, string>,
+  tokensLabel: 'tokens',
+  costLabel: 'cost',
+  latencyLabel: 'ms',
+};
+
+function StatusPill({ status }: { status: string }) {
+  const colorMap: Record<string, string> = {
+    [EvalRunCellStatusENUM.PENDING]: 'bg-gray-100 text-gray-600',
+    [EvalRunCellStatusENUM.RUNNING]: 'bg-blue-100 text-blue-700 animate-pulse',
+    [EvalRunCellStatusENUM.PASSED]: 'bg-green-100 text-green-700',
+    [EvalRunCellStatusENUM.FAILED]: 'bg-red-100 text-red-700',
+    [EvalRunCellStatusENUM.ERRORED]: 'bg-yellow-100 text-yellow-700',
+    [EvalRunCellStatusENUM.SKIPPED]: 'bg-gray-100 text-gray-400',
+  };
+  const color = colorMap[status] ?? 'bg-gray-100 text-gray-500';
+  const label = STRINGS.statusLabels[status] ?? status;
+
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${color}`}
+      aria-label={`Status: ${label}`}
+    >
+      {status === EvalRunCellStatusENUM.RUNNING && (
+        <span className="mr-1 inline-block h-2 w-2 rounded-full bg-blue-500 animate-ping" aria-hidden="true" />
+      )}
+      {label}
+    </span>
+  );
+}
+
+export interface ModelResultRowProps {
+  cell: RunCellDTO;
+  expectedJson: unknown;
+  onRerun: () => void;
+}
+
+export function ModelResultRow({ cell, expectedJson, onRerun }: ModelResultRowProps) {
+  const [expanded, setExpanded] = useState(false);
+
+  const isRunning = cell.status === EvalRunCellStatusENUM.RUNNING;
+  const isPending = cell.status === EvalRunCellStatusENUM.PENDING;
+  const isTerminal = !isRunning && !isPending;
+
+  const providerLabel = STRINGS.providerLabels[cell.provider] ?? cell.provider;
+  const costDisplay =
+    cell.costUsd !== null && cell.costUsd !== undefined
+      ? `$${Number(cell.costUsd).toFixed(4)}`
+      : '—';
+
+  const diffSummary = cell.diffSummary as DiffSummary | null;
+  const judgeVerdict = cell.judgeVerdict as JudgeVerdict | null;
+
+  const hasProgrammaticDiff =
+    diffSummary !== null && diffSummary !== undefined && isTerminal;
+  const hasJudge = judgeVerdict !== null && judgeVerdict !== undefined && isTerminal;
+
+  return (
+    <div className="rounded-md border border-gray-200 overflow-hidden">
+      {/* Collapsed header row — uses div+button pattern to avoid nested buttons */}
+      <div
+        className={[
+          'flex items-center gap-3 px-4 py-3',
+          'hover:bg-gray-50 transition-colors',
+        ].join(' ')}
+      >
+        {/* Expand toggle — takes up most of the row */}
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-label={`${providerLabel}/${cell.modelId} ${expanded ? STRINGS.collapse : STRINGS.expand}`}
+          onClick={() => isTerminal && setExpanded((e) => !e)}
+          disabled={!isTerminal}
+          className={[
+            'flex flex-1 items-center gap-3 min-w-0 text-left',
+            !isTerminal && 'cursor-default',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        >
+          {/* Provider / model */}
+          <span className="flex-1 min-w-0">
+            <span className="text-xs text-gray-400 mr-1">{providerLabel}</span>
+            <span className="text-sm font-medium text-gray-800 truncate">{cell.modelId}</span>
+          </span>
+
+          {/* Status pill */}
+          <StatusPill status={cell.status} />
+
+          {/* Metrics */}
+          {isTerminal && (
+            <>
+              <span className="text-xs text-gray-400 tabular-nums" aria-label={`${STRINGS.latencyLabel} ${cell.latencyMs}`}>
+                {cell.latencyMs}ms
+              </span>
+              <span className="text-xs text-gray-400 tabular-nums" aria-label={`tokens in: ${cell.tokensIn}, out: ${cell.tokensOut}`}>
+                {cell.tokensIn}/{cell.tokensOut}t
+              </span>
+              <span className="text-xs text-gray-500 font-medium tabular-nums" aria-label={`cost: ${costDisplay}`}>
+                {costDisplay}
+              </span>
+            </>
+          )}
+
+          {/* Expand/collapse indicator */}
+          {isTerminal && (
+            <span className="text-gray-400 text-xs" aria-hidden="true">
+              {expanded ? '▲' : '▼'}
+            </span>
+          )}
+        </button>
+
+        {/* Rerun button — sits alongside the expand toggle, NOT inside it */}
+        <button
+          type="button"
+          onClick={onRerun}
+          disabled={isRunning}
+          aria-label={`${STRINGS.rerun} ${providerLabel}/${cell.modelId}`}
+          className="ml-1 rounded px-2 py-0.5 text-xs border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500"
+        >
+          {STRINGS.rerun}
+        </button>
+      </div>
+
+      {/* Expanded body */}
+      {expanded && isTerminal && (
+        <div className="border-t border-gray-200 px-4 py-4 space-y-4 bg-white">
+          {/* RUNNING / PENDING loading state */}
+          {(isRunning || isPending) && (
+            <div className="flex items-center gap-2 text-sm text-blue-600">
+              <span className="inline-block h-4 w-4 rounded-full border-2 border-blue-500 border-t-transparent animate-spin" aria-hidden="true" />
+              {STRINGS.running}
+            </div>
+          )}
+
+          {/* ERRORED */}
+          {cell.status === EvalRunCellStatusENUM.ERRORED && (
+            <div className="rounded-md border border-yellow-200 bg-yellow-50 px-4 py-3">
+              <p className="text-sm font-semibold text-yellow-800">{cell.errorCode ?? 'UNKNOWN_ERROR'}</p>
+              {cell.errorMessage && (
+                <p className="mt-1 text-xs text-yellow-700">{cell.errorMessage}</p>
+              )}
+            </div>
+          )}
+
+          {/* Programmatic diff (PASSED/FAILED with diffSummary) */}
+          {hasProgrammaticDiff && (
+            <ProgrammaticDiffView
+              expectedJson={expectedJson}
+              capturedJson={cell.capturedJson}
+              diffSummary={diffSummary}
+            />
+          )}
+
+          {/* Judge verdict */}
+          {hasJudge && (
+            <JudgeVerdictView
+              verdict={judgeVerdict}
+              errorCode={cell.errorCode}
+            />
+          )}
+
+          {/* AGENT mode: raw captured output */}
+          {cell.status !== EvalRunCellStatusENUM.ERRORED && !hasProgrammaticDiff && !hasJudge && cell.capturedOutput && (
+            <pre className="overflow-auto max-h-64 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-mono whitespace-pre-wrap">
+              {cell.capturedOutput}
+            </pre>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

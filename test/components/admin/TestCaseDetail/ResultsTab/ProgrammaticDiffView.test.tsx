@@ -1,0 +1,87 @@
+import React from 'react';
+import { describe, it, expect } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { ProgrammaticDiffView } from '../../../../../src/components/admin/TestCaseDetail/ResultsTab/ProgrammaticDiffView';
+
+const expectedJson = { customer: 'Acme Corp', amount: 2400 };
+const capturedJson = { customer: 'Acme Corp', amount: 2000, extra_field: 'x' };
+
+describe('ProgrammaticDiffView', () => {
+  it('renders Expected and Actual pane labels', () => {
+    render(
+      <ProgrammaticDiffView
+        expectedJson={expectedJson}
+        capturedJson={capturedJson}
+        diffSummary={null}
+      />,
+    );
+    expect(screen.getByText('Expected')).toBeTruthy();
+    expect(screen.getByText('Actual')).toBeTruthy();
+  });
+
+  it('renders missing keys when diffSummary has missingKeys', () => {
+    render(
+      <ProgrammaticDiffView
+        expectedJson={expectedJson}
+        capturedJson={{ customer: 'Acme' }}
+        diffSummary={{ missingKeys: ['amount'], extraKeys: [], diffPaths: [] }}
+      />,
+    );
+    // "Missing keys:" label (there may be one or more) + "amount" value in the list
+    const missingLabels = screen.getAllByText(/Missing keys/i);
+    expect(missingLabels.length).toBeGreaterThan(0);
+    // The value span "amount" should appear in the diff summary section
+    const amountEls = screen.getAllByText(/amount/i);
+    expect(amountEls.length).toBeGreaterThan(0);
+  });
+
+  it('renders extra keys when diffSummary has extraKeys', () => {
+    render(
+      <ProgrammaticDiffView
+        expectedJson={expectedJson}
+        capturedJson={capturedJson}
+        diffSummary={{ missingKeys: [], extraKeys: ['extra_field'], diffPaths: [] }}
+      />,
+    );
+    const extraLabels = screen.getAllByText(/Extra keys/i);
+    expect(extraLabels.length).toBeGreaterThan(0);
+    const extraFieldEls = screen.getAllByText(/extra_field/);
+    expect(extraFieldEls.length).toBeGreaterThan(0);
+  });
+
+  it('renders diff paths when diffSummary has diffPaths', () => {
+    render(
+      <ProgrammaticDiffView
+        expectedJson={expectedJson}
+        capturedJson={capturedJson}
+        diffSummary={{ missingKeys: [], extraKeys: [], diffPaths: ['amount'] }}
+      />,
+    );
+    const diffLabels = screen.getAllByText(/Value differences/i);
+    expect(diffLabels.length).toBeGreaterThan(0);
+  });
+
+  it('shows no differences message when diffSummary is all empty', () => {
+    render(
+      <ProgrammaticDiffView
+        expectedJson={expectedJson}
+        capturedJson={expectedJson}
+        diffSummary={{ missingKeys: [], extraKeys: [], diffPaths: [] }}
+      />,
+    );
+    expect(screen.getByText(/No differences/i)).toBeTruthy();
+  });
+
+  it('does not crash with null diffSummary', () => {
+    render(
+      <ProgrammaticDiffView
+        expectedJson={expectedJson}
+        capturedJson={capturedJson}
+        diffSummary={null}
+      />,
+    );
+    // Should render both panes without error
+    expect(screen.getByLabelText('Expected')).toBeTruthy();
+    expect(screen.getByLabelText('Actual')).toBeTruthy();
+  });
+});

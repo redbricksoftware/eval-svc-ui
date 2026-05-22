@@ -1,0 +1,443 @@
+import React, { useEffect } from 'react';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { EvalTypeENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-type.enum';
+import { useTestCase } from '../../../../hooks/useTestCase';
+import { useCreateTestCase } from '../../../../hooks/useCreateTestCase';
+import { useUpdateTestCase } from '../../../../hooks/useUpdateTestCase';
+import { useCloneTestCase } from '../../../../hooks/useCloneTestCase';
+import { useSaveAndRun } from '../../../../hooks/useSaveAndRun';
+import { parseEvalSvcError } from '../../../../errors/parseEvalSvcError';
+import { testCaseEditSchema, type TestCaseEditForm } from './test-case-zod-schema';
+import { EvalTypePicker } from './EvalTypePicker';
+import { ExpectedJsonField } from './ExpectedJsonField';
+import { EvalPromptField } from './EvalPromptField';
+import { ModelsPicker } from './ModelsPicker';
+import { InputDataField } from './InputDataField';
+
+const STRINGS = {
+  labels: {
+    name: 'Name',
+    description: 'Description',
+    systemPrompt: 'System Prompt',
+    userPrompt: 'User Prompt',
+    evalType: 'Eval Type',
+    tags: 'Tags',
+    enabled: 'Enabled',
+  },
+  placeholders: {
+    name: 'e.g. billing-invoice-extraction-v1',
+    description: 'Optional description of what this test case evaluates',
+    systemPrompt: 'Instructions for the model under test…',
+    userPrompt: 'The user message the model will receive…',
+    tags: 'comma-separated tags, e.g. billing, invoice',
+  },
+  buttons: {
+    cancel: 'Cancel',
+    clone: 'Clone',
+    save: 'Save',
+    saveAndRun: 'Save & Run',
+  },
+  errors: {
+    saveFailed: 'Save failed. Please try again.',
+    saveAndRunFailed: 'Save & Run failed. Please try again.',
+    cloneFailed: 'Clone failed. Please enter a name for the copy.',
+  },
+  status: {
+    saving: 'Saving…',
+    saved: 'Saved',
+  },
+};
+
+const DEFAULT_VALUES: Partial<TestCaseEditForm> = {
+  name: '',
+  description: null,
+  systemPrompt: '',
+  userPrompt: '',
+  inputData: '',
+  evalType: EvalTypeENUM.JSON_REQUIRED_CLOSE,
+  expectedJson: null,
+  evalPrompt: null,
+  models: [],
+  tags: [],
+  enabled: true,
+};
+
+export interface TestCaseEditorProps {
+  testCaseId: string | undefined;
+  mode: 'create' | 'edit';
+  onSaveAndRun: (runId: string) => void;
+  onCancel?: () => void;
+  onCloneSuccess?: (newId: string) => void;
+}
+
+export function TestCaseEditor({
+  testCaseId,
+  mode,
+  onSaveAndRun,
+  onCancel,
+  onCloneSuccess,
+}: TestCaseEditorProps) {
+  const isEdit = mode === 'edit' && Boolean(testCaseId);
+
+  const { data: existing, isLoading } = useTestCase(testCaseId ?? '');
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    watch,
+    reset,
+    setValue,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<TestCaseEditForm, unknown, TestCaseEditForm>({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    resolver: zodResolver(testCaseEditSchema) as any,
+    defaultValues: DEFAULT_VALUES as TestCaseEditForm,
+  });
+
+  // When existing data arrives, populate the form
+  useEffect(() => {
+    if (existing) {
+      reset({
+        name: existing.name,
+        description: existing.description ?? null,
+        systemPrompt: existing.systemPrompt,
+        userPrompt: existing.userPrompt,
+        inputData: existing.inputData,
+        evalType: existing.evalType,
+        expectedJson: existing.expectedJson ?? null,
+        evalPrompt: existing.evalPrompt ?? null,
+        models: existing.models ?? [],
+        tags: existing.tags ?? [],
+        enabled: existing.enabled,
+      });
+    }
+  }, [existing, reset]);
+
+  const evalType = watch('evalType');
+  const inputDataValue = watch('inputData');
+  const _models = watch('models'); // watched for ModelsPicker reactivity
+
+  const createMutation = useCreateTestCase();
+  const updateMutation = useUpdateTestCase();
+  const cloneMutation = useCloneTestCase();
+  const saveAndRunMutation = useSaveAndRun();
+
+  const [statusMsg, setStatusMsg] = React.useState<string | null>(null);
+  const [globalError, setGlobalError] = React.useState<string | null>(null);
+
+  const applyApiError = (err: unknown, fallbackMsg: string) => {
+    const parsed = parseEvalSvcError(err);
+    if (parsed.field) {
+      setError(parsed.field as keyof TestCaseEditForm, { message: parsed.message });
+    } else {
+      setGlobalError(parsed.message || fallbackMsg);
+    }
+  };
+
+  /** Convert form values (null for empty optionals) to DTO shape (undefined for empty optionals). */
+  const toDto = (data: TestCaseEditForm) => ({
+    ...data,
+    description: data.description ?? undefined,
+    evalPrompt: data.evalPrompt ?? undefined,
+    expectedJson: data.expectedJson ?? undefined,
+  });
+
+  const onSave = handleSubmit(async (data) => {
+    setGlobalError(null);
+    setStatusMsg(STRINGS.status.saving);
+    try {
+      if (isEdit && testCaseId) {
+        await updateMutation.mutateAsync({ id: testCaseId, dto: toDto(data) });
+      } else {
+        await createMutation.mutateAsync(toDto(data));
+      }
+      setStatusMsg(STRINGS.status.saved);
+      setTimeout(() => setStatusMsg(null), 2000);
+    } catch (err) {
+      setStatusMsg(null);
+      applyApiError(err, STRINGS.errors.saveFailed);
+    }
+  });
+
+  const onSaveAndRunClick = handleSubmit(async (data) => {
+    setGlobalError(null);
+    setStatusMsg(STRINGS.status.saving);
+    try {
+      let id = testCaseId;
+      if (isEdit && testCaseId) {
+        const result = await saveAndRunMutation.mutateAsync({ id: testCaseId, dto: toDto(data) });
+        onSaveAndRun(result.runId);
+      } else {
+        const created = await createMutation.mutateAsync(toDto(data));
+        id = created.id;
+        const runResult = await saveAndRunMutation.mutateAsync({ id: id!, dto: toDto(data) });
+        onSaveAndRun(runResult.runId);
+      }
+      setStatusMsg(null);
+    } catch (err) {
+      setStatusMsg(null);
+      applyApiError(err, STRINGS.errors.saveAndRunFailed);
+    }
+  });
+
+  const onClone = async () => {
+    if (!testCaseId) return;
+    const clonedName = prompt('Name for the cloned test case:', `Copy of ${existing?.name ?? ''}`);
+    if (!clonedName) return;
+    try {
+      const cloned = await cloneMutation.mutateAsync({ id: testCaseId, name: clonedName });
+      onCloneSuccess?.(cloned.id);
+    } catch {
+      setGlobalError(STRINGS.errors.cloneFailed);
+    }
+  };
+
+  if (isLoading && isEdit) {
+    return (
+      <div data-testid="editor-tab" className="flex items-center justify-center py-12 text-gray-400 text-sm">
+        Loading…
+      </div>
+    );
+  }
+
+  const isBusy = isSubmitting || createMutation.isPending || updateMutation.isPending || saveAndRunMutation.isPending;
+
+  return (
+    <form data-testid="editor-tab" onSubmit={onSave} noValidate className="space-y-6 max-w-4xl">
+      {/* Name */}
+      <div className="space-y-1">
+        <label htmlFor="name" className="block text-sm font-medium text-gray-700">
+          {STRINGS.labels.name} <span className="text-red-500" aria-hidden="true">*</span>
+        </label>
+        <input
+          id="name"
+          type="text"
+          placeholder={STRINGS.placeholders.name}
+          disabled={isBusy}
+          aria-required="true"
+          aria-invalid={Boolean(errors.name)}
+          className={[
+            'w-full rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500',
+            errors.name ? 'border-red-500' : 'border-gray-300',
+          ].join(' ')}
+          {...register('name')}
+        />
+        {errors.name && (
+          <p className="text-xs text-red-600" role="alert">{errors.name.message as string}</p>
+        )}
+      </div>
+
+      {/* Description */}
+      <div className="space-y-1">
+        <label htmlFor="description" className="block text-sm font-medium text-gray-700">
+          {STRINGS.labels.description}
+        </label>
+        <textarea
+          id="description"
+          rows={2}
+          disabled={isBusy}
+          placeholder={STRINGS.placeholders.description}
+          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          {...register('description')}
+        />
+      </div>
+
+      {/* System Prompt */}
+      <div className="space-y-1">
+        <label htmlFor="systemPrompt" className="block text-sm font-medium text-gray-700">
+          {STRINGS.labels.systemPrompt} <span className="text-red-500" aria-hidden="true">*</span>
+        </label>
+        <textarea
+          id="systemPrompt"
+          rows={5}
+          disabled={isBusy}
+          placeholder={STRINGS.placeholders.systemPrompt}
+          aria-required="true"
+          aria-invalid={Boolean(errors.systemPrompt)}
+          className={[
+            'w-full rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500',
+            errors.systemPrompt ? 'border-red-500' : 'border-gray-300',
+          ].join(' ')}
+          {...register('systemPrompt')}
+        />
+        {errors.systemPrompt && (
+          <p className="text-xs text-red-600" role="alert">{errors.systemPrompt.message as string}</p>
+        )}
+      </div>
+
+      {/* User Prompt */}
+      <div className="space-y-1">
+        <label htmlFor="userPrompt" className="block text-sm font-medium text-gray-700">
+          {STRINGS.labels.userPrompt} <span className="text-red-500" aria-hidden="true">*</span>
+        </label>
+        <textarea
+          id="userPrompt"
+          rows={5}
+          disabled={isBusy}
+          placeholder={STRINGS.placeholders.userPrompt}
+          aria-required="true"
+          aria-invalid={Boolean(errors.userPrompt)}
+          className={[
+            'w-full rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500',
+            errors.userPrompt ? 'border-red-500' : 'border-gray-300',
+          ].join(' ')}
+          {...register('userPrompt')}
+        />
+        {errors.userPrompt && (
+          <p className="text-xs text-red-600" role="alert">{errors.userPrompt.message as string}</p>
+        )}
+      </div>
+
+      {/* Eval Type */}
+      <div className="space-y-2">
+        <label className="block text-sm font-medium text-gray-700">
+          {STRINGS.labels.evalType} <span className="text-red-500" aria-hidden="true">*</span>
+        </label>
+        <Controller
+          name="evalType"
+          control={control}
+          render={({ field }) => (
+            <EvalTypePicker
+              value={field.value}
+              onChange={field.onChange}
+              disabled={isBusy}
+            />
+          )}
+        />
+      </div>
+
+      {/* Input Data */}
+      <InputDataField
+        register={register}
+        value={inputDataValue}
+        onChange={(v) => setValue('inputData', v, { shouldValidate: true })}
+        disabled={isBusy}
+      />
+
+      {/* Expected JSON — conditional */}
+      <ExpectedJsonField
+        control={control}
+        errors={errors}
+        evalType={evalType}
+        disabled={isBusy}
+      />
+
+      {/* Eval Prompt — conditional */}
+      <EvalPromptField
+        register={register}
+        errors={errors}
+        evalType={evalType}
+        disabled={isBusy}
+      />
+
+      {/* Models Picker */}
+      <Controller
+        name="models"
+        control={control}
+        render={({ field, fieldState }) => (
+          <ModelsPicker
+            value={field.value}
+            onChange={field.onChange}
+            error={fieldState.error?.message}
+            disabled={isBusy}
+          />
+        )}
+      />
+
+      {/* Tags */}
+      <div className="space-y-1">
+        <label htmlFor="tags" className="block text-sm font-medium text-gray-700">
+          {STRINGS.labels.tags}
+        </label>
+        <input
+          id="tags"
+          type="text"
+          disabled={isBusy}
+          placeholder={STRINGS.placeholders.tags}
+          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          value={(watch('tags') ?? []).join(', ')}
+          onChange={(e) => {
+            const tags = e.target.value
+              .split(',')
+              .map((t) => t.trim())
+              .filter(Boolean);
+            setValue('tags', tags, { shouldValidate: true });
+          }}
+        />
+      </div>
+
+      {/* Enabled toggle */}
+      <div className="flex items-center gap-2">
+        <Controller
+          name="enabled"
+          control={control}
+          render={({ field }) => (
+            <input
+              id="enabled"
+              type="checkbox"
+              checked={field.value}
+              onChange={field.onChange}
+              disabled={isBusy}
+              className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+            />
+          )}
+        />
+        <label htmlFor="enabled" className="text-sm text-gray-700">
+          {STRINGS.labels.enabled}
+        </label>
+      </div>
+
+      {/* Global error */}
+      {globalError && (
+        <div className="rounded-md bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700" role="alert">
+          {globalError}
+        </div>
+      )}
+
+      {/* Footer buttons */}
+      <div className="flex items-center gap-3 pt-2">
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isBusy}
+            className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50"
+          >
+            {STRINGS.buttons.cancel}
+          </button>
+        )}
+
+        {isEdit && testCaseId && (
+          <button
+            type="button"
+            onClick={onClone}
+            disabled={isBusy || cloneMutation.isPending}
+            className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50"
+          >
+            {STRINGS.buttons.clone}
+          </button>
+        )}
+
+        <button
+          type="submit"
+          disabled={isBusy}
+          className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50"
+        >
+          {statusMsg ?? STRINGS.buttons.save}
+        </button>
+
+        <button
+          type="button"
+          onClick={onSaveAndRunClick}
+          disabled={isBusy}
+          className="rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50"
+        >
+          {STRINGS.buttons.saveAndRun}
+        </button>
+      </div>
+    </form>
+  );
+}

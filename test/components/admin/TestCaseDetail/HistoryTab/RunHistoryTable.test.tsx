@@ -1,0 +1,164 @@
+import React from 'react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { server } from '../../../../setup';
+import { makeWrapper } from '../../../../test-utils';
+import { RunHistoryTable } from '../../../../../src/components/admin/TestCaseDetail/HistoryTab/RunHistoryTable';
+import { EvalRunStatusENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-run-status.enum';
+import { baseUrl } from '../../../../msw-handlers';
+
+const TEST_CASE_ID = 'tc-123';
+
+const mockRuns = [
+  {
+    id: 'run-1',
+    testCaseId: TEST_CASE_ID,
+    testCaseSnapshot: {},
+    kind: 'MANUAL',
+    triggeredByUserId: 'user-1',
+    status: EvalRunStatusENUM.COMPLETED,
+    totalCells: 2,
+    completedCells: 2,
+    passedCells: 2,
+    failedCells: 0,
+    erroredCells: 0,
+    totalCostUsd: 0.0048,
+    startedAt: '2026-05-22T09:00:00Z',
+    completedAt: '2026-05-22T09:01:00Z',
+    createdAt: '2026-05-22T09:00:00Z',
+  },
+  {
+    id: 'run-2',
+    testCaseId: TEST_CASE_ID,
+    testCaseSnapshot: {},
+    kind: 'MANUAL',
+    triggeredByUserId: null,
+    status: EvalRunStatusENUM.FAILED,
+    totalCells: 2,
+    completedCells: 2,
+    passedCells: 0,
+    failedCells: 2,
+    erroredCells: 0,
+    totalCostUsd: 0.0022,
+    startedAt: '2026-05-22T08:00:00Z',
+    completedAt: '2026-05-22T08:01:00Z',
+    createdAt: '2026-05-22T08:00:00Z',
+  },
+];
+
+describe('RunHistoryTable', () => {
+  it('renders a row for each run', async () => {
+    server.use(
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs`, () =>
+        HttpResponse.json({ items: mockRuns, nextCursor: null }),
+      ),
+    );
+    render(
+      <RunHistoryTable testCaseId={TEST_CASE_ID} onSelectRun={vi.fn()} />,
+      { wrapper: makeWrapper() },
+    );
+    await waitFor(() => {
+      // Two rows should be present — identified by status pills
+      const completedPills = screen.getAllByText('Completed');
+      expect(completedPills).toHaveLength(1);
+      const failedPills = screen.getAllByText('Failed');
+      expect(failedPills).toHaveLength(1);
+    });
+  });
+
+  it('shows empty state when no runs', async () => {
+    server.use(
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs`, () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+    );
+    render(
+      <RunHistoryTable testCaseId={TEST_CASE_ID} onSelectRun={vi.fn()} />,
+      { wrapper: makeWrapper() },
+    );
+    await waitFor(() => {
+      expect(screen.getByText(/No runs yet/i)).toBeTruthy();
+    });
+  });
+
+  it('calls onSelectRun with runId when row is clicked', async () => {
+    server.use(
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs`, () =>
+        HttpResponse.json({ items: mockRuns, nextCursor: null }),
+      ),
+    );
+    const onSelectRun = vi.fn();
+    render(
+      <RunHistoryTable testCaseId={TEST_CASE_ID} onSelectRun={onSelectRun} />,
+      { wrapper: makeWrapper() },
+    );
+    await waitFor(() => {
+      const rows = screen.getAllByRole('row');
+      // rows[0] is header, rows[1] is first data row
+      fireEvent.click(rows[1]);
+    });
+    expect(onSelectRun).toHaveBeenCalledWith('run-1');
+  });
+
+  it('renders cost for each run', async () => {
+    server.use(
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs`, () =>
+        HttpResponse.json({ items: [mockRuns[0]], nextCursor: null }),
+      ),
+    );
+    render(
+      <RunHistoryTable testCaseId={TEST_CASE_ID} onSelectRun={vi.fn()} />,
+      { wrapper: makeWrapper() },
+    );
+    await waitFor(() => {
+      expect(screen.getByText('$0.0048')).toBeTruthy();
+    });
+  });
+
+  it('renders passed/total counts', async () => {
+    server.use(
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs`, () =>
+        HttpResponse.json({ items: [mockRuns[0]], nextCursor: null }),
+      ),
+    );
+    render(
+      <RunHistoryTable testCaseId={TEST_CASE_ID} onSelectRun={vi.fn()} />,
+      { wrapper: makeWrapper() },
+    );
+    await waitFor(() => {
+      expect(screen.getByText('2')).toBeTruthy(); // passedCells
+    });
+  });
+
+  it('renders triggeredBy user', async () => {
+    server.use(
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs`, () =>
+        HttpResponse.json({ items: [mockRuns[0]], nextCursor: null }),
+      ),
+    );
+    render(
+      <RunHistoryTable testCaseId={TEST_CASE_ID} onSelectRun={vi.fn()} />,
+      { wrapper: makeWrapper() },
+    );
+    await waitFor(() => {
+      expect(screen.getByText('user-1')).toBeTruthy();
+    });
+  });
+
+  it('renders — for null triggeredBy', async () => {
+    server.use(
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs`, () =>
+        HttpResponse.json({ items: [mockRuns[1]], nextCursor: null }),
+      ),
+    );
+    render(
+      <RunHistoryTable testCaseId={TEST_CASE_ID} onSelectRun={vi.fn()} />,
+      { wrapper: makeWrapper() },
+    );
+    await waitFor(() => {
+      const cells = screen.getAllByText('—');
+      expect(cells.length).toBeGreaterThan(0);
+    });
+  });
+});
