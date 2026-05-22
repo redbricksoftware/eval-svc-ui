@@ -5,14 +5,19 @@ import { useRunEventsSse } from '../../../../hooks/useRunEventsSse';
 import { useRerunCell } from '../../../../hooks/useRerunCell';
 import { useRerunRun } from '../../../../hooks/useRerunRun';
 import { useTestCase } from '../../../../hooks/useTestCase';
+import { useAddCellAndRun } from '../../../../hooks/useAddCellAndRun';
+import { useLatestRunForTestCase } from '../../../../hooks/useLatestRunForTestCase';
 import { ModelResultRow } from './ModelResultRow';
 import { EvalRunStatusENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-run-status.enum';
+import { EvalRunCellStatusENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-run-cell-status.enum';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-type.enum';
 import type { EvalProviderENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-provider.enum';
 import type { RunCellDTO } from '@kineticflux/shared-dto/dist/eval/run-cell.dto';
 
 const STRINGS = {
   rerunAll: '↻ Re-run all',
+  runAll: '▶ Run all',
+  runRow: '↻ Run',
   passedOf: 'passed',
   totalCost: 'Total cost:',
   triggeredBy: 'Triggered by:',
@@ -21,7 +26,7 @@ const STRINGS = {
   loading: 'Loading results…',
   waitingForCells: 'Waiting for cells…',
   notYetTested: 'Not yet tested',
-  notYetTestedHint: 'Click "Re-run all" to test this model.',
+  notYetTestedHistoricalHint: 'Add this model and re-run to test it.',
   providerLabels: {
     ANTHROPIC: 'Anthropic',
     OPENAI: 'OpenAI',
@@ -101,7 +106,25 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
   const rerunCellMutation = useRerunCell();
   const rerunRunMutation = useRerunRun();
 
+  const { data: latestRun } = useLatestRunForTestCase(testCaseId);
+  // While the latest-run query is loading (data === undefined), default to
+  // historical (no Run button) — prevents a transient flash of a mutable-looking
+  // button on a historical run during initial paint.
+  const isLatest = latestRun?.id === runId;
+
+  const addCellMutation = useAddCellAndRun();
+
   const cells = cellsResp?.items ?? [];
+
+  // isFreshRun: run exists, no cells completed yet, and all cells are still
+  // PENDING. The cells.length > 0 guard prevents the loading state (empty
+  // array before cells query resolves) from triggering the "fresh" label.
+  const isFreshRun =
+    run !== undefined &&
+    run.completedCells === 0 &&
+    cells.length > 0 &&
+    cells.every((c) => c.status === EvalRunCellStatusENUM.PENDING);
+
   const snapshot = run?.testCaseSnapshot as { expectedJson?: unknown; evalType?: EvalTypeENUM } | null | undefined;
   const expectedJson = snapshot?.expectedJson ?? null;
   const evalType: EvalTypeENUM = snapshot?.evalType ?? EvalTypeENUM.JSON_EXACT;
@@ -174,15 +197,15 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
             </div>
           </div>
 
-          {/* Re-run all button */}
+          {/* Re-run all / Run all button */}
           <button
             type="button"
             onClick={handleRerunAll}
             disabled={rerunRunMutation.isPending || isRunning}
-            aria-label={STRINGS.rerunAll}
+            aria-label={isFreshRun ? STRINGS.runAll : STRINGS.rerunAll}
             className="flex-shrink-0 cursor-pointer rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500"
           >
-            {STRINGS.rerunAll}
+            {isFreshRun ? STRINGS.runAll : STRINGS.rerunAll}
           </button>
         </div>
       </div>
@@ -215,6 +238,17 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
                 key={`pseudo-${row.provider}-${row.modelId}`}
                 provider={row.provider}
                 modelId={row.modelId}
+                onRun={
+                  isLatest
+                    ? () =>
+                        addCellMutation.mutate({
+                          runId,
+                          provider: row.provider,
+                          modelId: row.modelId,
+                        })
+                    : undefined
+                }
+                isRunning={addCellMutation.isPending}
               />
             ),
           )}
@@ -283,9 +317,11 @@ export function buildMergedRows(
 interface PlaceholderModelRowProps {
   provider: EvalProviderENUM;
   modelId: string;
+  onRun: (() => void) | undefined;
+  isRunning: boolean;
 }
 
-function PlaceholderModelRow({ provider, modelId }: PlaceholderModelRowProps) {
+function PlaceholderModelRow({ provider, modelId, onRun, isRunning }: PlaceholderModelRowProps) {
   const providerLabel = STRINGS.providerLabels[provider] ?? provider;
   return (
     <div
@@ -300,8 +336,21 @@ function PlaceholderModelRow({ provider, modelId }: PlaceholderModelRowProps) {
         <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500">
           {STRINGS.notYetTested}
         </span>
+        {onRun && (
+          <button
+            type="button"
+            onClick={onRun}
+            disabled={isRunning}
+            aria-label={`${STRINGS.runRow} ${providerLabel}/${modelId}`}
+            className="ml-1 rounded px-2 py-0.5 text-xs border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500"
+          >
+            {STRINGS.runRow}
+          </button>
+        )}
       </div>
-      <p className="mt-1 text-xs text-gray-400">{STRINGS.notYetTestedHint}</p>
+      {!onRun && (
+        <p className="mt-1 text-xs text-gray-400">{STRINGS.notYetTestedHistoricalHint}</p>
+      )}
     </div>
   );
 }
