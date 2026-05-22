@@ -1111,6 +1111,8 @@ var STRINGS$9 = {
 	noModels: "No models available",
 	unconfigured: "API key not configured",
 	loading: "Loading models…",
+	catalogError: "Couldn't load model catalog",
+	retry: "Retry",
 	providerLabels: {
 		ANTHROPIC: "Anthropic",
 		OPENAI: "OpenAI",
@@ -1123,7 +1125,7 @@ function isModelSelected(models, provider, modelId) {
 	return models.some((m) => m.provider === provider && m.modelId === modelId);
 }
 function ModelsPicker({ value, onChange, error, disabled }) {
-	const { data: catalog, isLoading } = useCatalogModels();
+	const { data: catalog, isLoading, isError, refetch } = useCatalogModels();
 	const [open, setOpen] = useState(false);
 	const dropdownRef = useRef(null);
 	useEffect(() => {
@@ -1199,7 +1201,20 @@ function ModelsPicker({ value, onChange, error, disabled }) {
 							className: "px-3 py-2 text-sm text-gray-400",
 							children: STRINGS$9.loading
 						}),
-						!isLoading && !catalog?.providers?.length && /* @__PURE__ */ jsx("div", {
+						!isLoading && isError && /* @__PURE__ */ jsxs("div", {
+							className: "flex items-center justify-between gap-2 px-3 py-2",
+							role: "alert",
+							children: [/* @__PURE__ */ jsx("span", {
+								className: "text-sm text-red-600",
+								children: STRINGS$9.catalogError
+							}), /* @__PURE__ */ jsx("button", {
+								type: "button",
+								onClick: () => refetch(),
+								className: "flex-shrink-0 rounded border border-red-300 px-2 py-0.5 text-xs text-red-600 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-red-500",
+								children: STRINGS$9.retry
+							})]
+						}),
+						!isLoading && !isError && !catalog?.providers?.length && /* @__PURE__ */ jsx("div", {
 							className: "px-3 py-2 text-sm text-gray-400",
 							children: STRINGS$9.noModels
 						}),
@@ -1233,6 +1248,20 @@ function ModelsPicker({ value, onChange, error, disabled }) {
 						})
 					]
 				})]
+			}),
+			isError && !open && /* @__PURE__ */ jsxs("p", {
+				className: "text-xs text-red-500",
+				role: "alert",
+				children: [
+					STRINGS$9.catalogError,
+					" ",
+					/* @__PURE__ */ jsx("button", {
+						type: "button",
+						onClick: () => refetch(),
+						className: "underline hover:no-underline focus-visible:outline-1 focus-visible:outline-red-500",
+						children: STRINGS$9.retry
+					})
+				]
 			}),
 			error && /* @__PURE__ */ jsx("p", {
 				className: "text-xs text-red-600",

@@ -134,4 +134,38 @@ describe('ModelsPicker', () => {
     );
     expect(screen.getByText('At least one model is required')).toBeTruthy();
   });
+
+  it('shows inline catalog error state with retry when catalog request fails', async () => {
+    server.use(
+      http.get(`${baseUrl}/catalog/models`, () => HttpResponse.error()),
+    );
+    render(
+      <ModelsPicker value={[]} onChange={vi.fn()} />,
+      { wrapper: makeWrapper() },
+    );
+    // Inline error appears outside the dropdown without needing to open it
+    await waitFor(() => {
+      expect(screen.getByRole('alert', { hidden: false })).toBeTruthy();
+    });
+    expect(screen.getByText(/Couldn't load model catalog/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Retry/i })).toBeTruthy();
+  });
+
+  it('shows in-dropdown error state with retry when dropdown is opened after catalog failure', async () => {
+    server.use(
+      http.get(`${baseUrl}/catalog/models`, () => HttpResponse.error()),
+    );
+    render(
+      <ModelsPicker value={[]} onChange={vi.fn()} />,
+      { wrapper: makeWrapper() },
+    );
+    await waitFor(() => {
+      expect(screen.getByText(/Couldn't load model catalog/i)).toBeTruthy();
+    });
+    fireEvent.click(screen.getByText('+ Add model'));
+    // In-dropdown alert is also present after opening
+    const alerts = screen.getAllByRole('alert');
+    expect(alerts.length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByRole('button', { name: /Retry/i }).length).toBeGreaterThanOrEqual(1);
+  });
 });
