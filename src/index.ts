@@ -32,6 +32,7 @@ export * from './hooks/useRerunCell';
 export * from './hooks/useRerunRun';
 export * from './hooks/useCatalogModels';
 export * from './hooks/useRunEventsSse';
+export * from './hooks/useEvalSettings';
 
 // Phase 3 — admin console + pages
 export { EvalAdminConsole } from './components/admin/EvalAdminConsole';
@@ -83,3 +84,6 @@ export type { JudgeVerdictViewProps, JudgeVerdict } from './components/admin/Tes
 // History
 export { RunHistoryTable } from './components/admin/TestCaseDetail/HistoryTab/RunHistoryTable';
 export type { RunHistoryTableProps } from './components/admin/TestCaseDetail/HistoryTab/RunHistoryTable';
+
+// Settings
+export { SettingsPage } from './components/admin/Settings/SettingsPage';

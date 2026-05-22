@@ -99,7 +99,8 @@ var cacheKeys = {
 		"evalSvc",
 		"catalog",
 		"models"
-	] }
+	] },
+	settings: { one: ["evalSvc", "settings"] }
 };
 //#endregion
 //#region src/hooks/useTestCases.ts
@@ -415,6 +416,29 @@ function patchRunStatus(qc, runId, status) {
 	});
 }
 //#endregion
-export { EvalSvcProvider as _, useLatestRunForTestCase as a, useRun as c, useDeleteTestCase as d, useUpdateTestCase as f, cacheKeys as g, useTestCases as h, useRerunCell as i, useSaveAndRun as l, useTestCase as m, useCatalogModels as n, useRunHistory as o, useCreateTestCase as p, useRerunRun as r, useRunCells as s, useRunEventsSse as t, useCloneTestCase as u, useEvalSvc as v };
+//#region src/hooks/useEvalSettings.ts
+function useEvalSettings() {
+	const { http } = useEvalSvc();
+	return useQuery({
+		queryKey: cacheKeys.settings.one,
+		queryFn: async () => {
+			return (await http.get("/settings")).data;
+		}
+	});
+}
+function useUpdateEvalSettings() {
+	const { http } = useEvalSvc();
+	const qc = useQueryClient();
+	return useMutation({
+		mutationFn: async (patch) => {
+			return (await http.patch("/settings", patch)).data;
+		},
+		onSuccess: (data) => {
+			qc.setQueryData(cacheKeys.settings.one, data);
+		}
+	});
+}
+//#endregion
+export { useTestCases as _, useRerunRun as a, useEvalSvc as b, useRunHistory as c, useSaveAndRun as d, useCloneTestCase as f, useTestCase as g, useCreateTestCase as h, useCatalogModels as i, useRunCells as l, useUpdateTestCase as m, useUpdateEvalSettings as n, useRerunCell as o, useDeleteTestCase as p, useRunEventsSse as r, useLatestRunForTestCase as s, useEvalSettings as t, useRun as u, cacheKeys as v, EvalSvcProvider as y };
 
-//# sourceMappingURL=useRunEventsSse-CkZf7flB.js.map
+//# sourceMappingURL=useEvalSettings-CcNx9VEh.js.map

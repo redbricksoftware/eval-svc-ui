@@ -15,3 +15,4 @@ export * from './hooks/useRerunCell';
 export * from './hooks/useRerunRun';
 export * from './hooks/useCatalogModels';
 export * from './hooks/useRunEventsSse';
+export * from './hooks/useEvalSettings';

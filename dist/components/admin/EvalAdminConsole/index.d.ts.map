@@ -1,1 +1,1 @@
-{"version":3,"file":"index.d.ts","sourceRoot":"","sources":["../../../../src/components/admin/EvalAdminConsole/index.tsx"],"names":[],"mappings":"AAaA,MAAM,WAAW,qBAAqB;IACpC;;;OAGG;IACH,iBAAiB,CAAC,EAAE,OAAO,CAAC;CAC7B;AA0CD,wBAAgB,gBAAgB,CAAC,KAAK,EAAE,qBAAqB,2CAM5D"}
+{"version":3,"file":"index.d.ts","sourceRoot":"","sources":["../../../../src/components/admin/EvalAdminConsole/index.tsx"],"names":[],"mappings":"AAeA,MAAM,WAAW,qBAAqB;IACpC;;;OAGG;IACH,iBAAiB,CAAC,EAAE,OAAO,CAAC;CAC7B;AA+DD,wBAAgB,gBAAgB,CAAC,KAAK,EAAE,qBAAqB,2CAM5D"}

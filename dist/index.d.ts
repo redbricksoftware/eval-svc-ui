@@ -23,6 +23,7 @@ export * from './hooks/useRerunCell';
 export * from './hooks/useRerunRun';
 export * from './hooks/useCatalogModels';
 export * from './hooks/useRunEventsSse';
+export * from './hooks/useEvalSettings';
 export { EvalAdminConsole } from './components/admin/EvalAdminConsole';
 export type { EvalAdminConsoleProps } from './components/admin/EvalAdminConsole';
 export { TestCasesListPage } from './components/admin/TestCases/TestCasesListPage';
@@ -57,4 +58,5 @@ export { JudgeVerdictView } from './components/admin/TestCaseDetail/ResultsTab/J
 export type { JudgeVerdictViewProps, JudgeVerdict } from './components/admin/TestCaseDetail/ResultsTab/JudgeVerdictView';
 export { RunHistoryTable } from './components/admin/TestCaseDetail/HistoryTab/RunHistoryTable';
 export type { RunHistoryTableProps } from './components/admin/TestCaseDetail/HistoryTab/RunHistoryTable';
+export { SettingsPage } from './components/admin/Settings/SettingsPage';
 //# sourceMappingURL=index.d.ts.map
