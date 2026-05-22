@@ -3829,8 +3829,9 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 		"history"
 	].includes(tabParam) ? tabParam : initialDefault);
 	const [activeRunId, setActiveRunId] = useState(null);
-	const { data: latestRun } = useLatestRunForTestCase(testCaseId ?? "");
+	const { data: latestRun, isLoading: latestRunLoading } = useLatestRunForTestCase(testCaseId ?? "");
 	const latestRunId = latestRun?.id ?? null;
+	const runsQueryResolved = !latestRunLoading;
 	const isLiveRun = latestRun?.status === import_eval_run_status_enum.EvalRunStatusENUM.RUNNING || latestRun?.status === import_eval_run_status_enum.EvalRunStatusENUM.PENDING;
 	const { data: historyData } = useRunHistory(testCaseId ?? "");
 	const hasAnyRuns = (historyData?.pages.flatMap((p) => p.items).length ?? 0) > 0;
@@ -3859,8 +3860,13 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 	const userPickedTabRef = useRef(tabParam !== null);
 	useEffect(() => {
 		if (userPickedTabRef.current) return;
+		if (!runsQueryResolved) return;
 		if (activeTab === "results" && resultsDisabled) setActiveTabState("editor");
-	}, [activeTab, resultsDisabled]);
+	}, [
+		activeTab,
+		resultsDisabled,
+		runsQueryResolved
+	]);
 	const tabRefs = useRef({
 		editor: null,
 		results: null,

@@ -69,8 +69,13 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
 
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
 
-  const { data: latestRun } = useLatestRunForTestCase(testCaseId ?? '');
+  const { data: latestRun, isLoading: latestRunLoading } =
+    useLatestRunForTestCase(testCaseId ?? '');
   const latestRunId = latestRun?.id ?? null;
+  // Loaded vs loading: latestRun === undefined means the query is still
+  // resolving; null means it resolved to "no runs exist for this test case."
+  // The auto-correct only fires once we KNOW the answer.
+  const runsQueryResolved = !latestRunLoading;
   const isLiveRun =
     latestRun?.status === EvalRunStatusENUM.RUNNING ||
     latestRun?.status === EvalRunStatusENUM.PENDING;
@@ -112,16 +117,17 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
 
   // Auto-correct the default landing when Results is disabled: an existing
   // test case with no runs starts on Results (initialDefault), but Results
-  // would render an empty panel. Once the runs query resolves and confirms
-  // no runs exist, snap to Editor. Only fires when the user hasn't
-  // explicitly chosen a tab via URL or click.
+  // would render an empty panel. Once the runs query RESOLVES (not just
+  // initial loading state) and confirms no runs exist, snap to Editor.
+  // Only fires when the user hasn't explicitly chosen a tab via URL or click.
   const userPickedTabRef = useRef(tabParam !== null);
   useEffect(() => {
     if (userPickedTabRef.current) return;
+    if (!runsQueryResolved) return; // still loading — don't decide yet
     if (activeTab === 'results' && resultsDisabled) {
       setActiveTabState('editor');
     }
-  }, [activeTab, resultsDisabled]);
+  }, [activeTab, resultsDisabled, runsQueryResolved]);
 
   // B3: arrow-key navigation refs for tablist
   const tabRefs = useRef<Record<ActiveTab, HTMLButtonElement | null>>({
