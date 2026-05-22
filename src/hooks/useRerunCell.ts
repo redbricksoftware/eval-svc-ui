@@ -19,6 +19,7 @@ export function useRerunCell() {
     },
     onSuccess: (_data, { runId }) => {
       qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
+      qc.invalidateQueries({ queryKey: cacheKeys.runs.one(runId) });
     },
   });
 }
