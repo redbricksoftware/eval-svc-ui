@@ -1,0 +1,116 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import React from 'react';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { TestCasesTable } from '../../../src/components/admin/TestCases/TestCasesTable';
+
+// Mock LastResultBadge since it uses a hook requiring provider
+vi.mock('../../../src/components/admin/TestCases/LastResultBadge', () => ({
+  LastResultBadge: ({ testCaseId }: { testCaseId: string }) => (
+    <span data-testid={`last-result-${testCaseId}`}>—</span>
+  ),
+}));
+
+const items = [
+  {
+    id: 'tc1',
+    name: 'Invoice Extraction',
+    description: null,
+    systemPrompt: 'sys',
+    userPrompt: 'usr',
+    inputData: 'data',
+    evalType: 'JSON_EXACT' as const,
+    expectedJson: {},
+    evalPrompt: null,
+    models: [{ provider: 'ANTHROPIC' as const, modelId: 'claude-opus-4-7' }],
+    fieldOverrides: null,
+    tags: ['billing', 'extraction'],
+    enabled: true,
+    createdBy: null,
+    updatedBy: null,
+    createdAt: '2026-05-22T00:00:00Z',
+    updatedAt: '2026-05-22T00:00:00Z',
+  },
+  {
+    id: 'tc2',
+    name: 'Email Classification',
+    description: null,
+    systemPrompt: 'sys2',
+    userPrompt: 'usr2',
+    inputData: 'data2',
+    evalType: 'AGENT' as const,
+    expectedJson: null,
+    evalPrompt: 'Judge if the classification is correct.',
+    models: [
+      { provider: 'OPENAI' as const, modelId: 'gpt-4o' },
+      { provider: 'GEMINI' as const, modelId: 'gemini-2.0-flash' },
+    ],
+    fieldOverrides: null,
+    tags: [],
+    enabled: false,
+    createdBy: null,
+    updatedBy: null,
+    createdAt: '2026-05-22T00:00:00Z',
+    updatedAt: '2026-05-22T00:00:00Z',
+  },
+];
+
+describe('TestCasesTable', () => {
+  let onRowClick: ReturnType<typeof vi.fn>;
+  let onRunClick: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    onRowClick = vi.fn();
+    onRunClick = vi.fn();
+  });
+
+  it('renders a row for each item', () => {
+    render(<TestCasesTable items={items} onRowClick={onRowClick} onRunClick={onRunClick} />);
+    expect(screen.getByText('Invoice Extraction')).toBeInTheDocument();
+    expect(screen.getByText('Email Classification')).toBeInTheDocument();
+  });
+
+  it('renders eval type pill', () => {
+    render(<TestCasesTable items={items} onRowClick={onRowClick} onRunClick={onRunClick} />);
+    expect(screen.getByText('JSON_EXACT')).toBeInTheDocument();
+    expect(screen.getByText('AGENT')).toBeInTheDocument();
+  });
+
+  it('renders tag badges', () => {
+    render(<TestCasesTable items={items} onRowClick={onRowClick} onRunClick={onRunClick} />);
+    expect(screen.getByText('billing')).toBeInTheDocument();
+    expect(screen.getByText('extraction')).toBeInTheDocument();
+  });
+
+  it('renders enabled/disabled status', () => {
+    render(<TestCasesTable items={items} onRowClick={onRowClick} onRunClick={onRunClick} />);
+    expect(screen.getByText('Enabled')).toBeInTheDocument();
+    expect(screen.getByText('Disabled')).toBeInTheDocument();
+  });
+
+  it('calls onRowClick when name button is clicked', () => {
+    render(<TestCasesTable items={items} onRowClick={onRowClick} onRunClick={onRunClick} />);
+    fireEvent.click(screen.getByText('Invoice Extraction'));
+    expect(onRowClick).toHaveBeenCalledWith('tc1');
+  });
+
+  it('calls onRowClick when Open button is clicked', () => {
+    render(<TestCasesTable items={items} onRowClick={onRowClick} onRunClick={onRunClick} />);
+    const openButtons = screen.getAllByText('Open');
+    fireEvent.click(openButtons[0]);
+    expect(onRowClick).toHaveBeenCalledWith('tc1');
+  });
+
+  it('calls onRunClick when Run button is clicked', () => {
+    render(<TestCasesTable items={items} onRowClick={onRowClick} onRunClick={onRunClick} />);
+    const runButtons = screen.getAllByText('Run');
+    fireEvent.click(runButtons[1]);
+    expect(onRunClick).toHaveBeenCalledWith('tc2');
+  });
+
+  it('renders empty table body with no items', () => {
+    render(<TestCasesTable items={[]} onRowClick={onRowClick} onRunClick={onRunClick} />);
+    const rows = screen.queryAllByRole('row');
+    // Only the header row
+    expect(rows).toHaveLength(1);
+  });
+});
