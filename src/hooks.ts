@@ -12,6 +12,7 @@ export * from './hooks/useRunCells';
 export * from './hooks/useRunHistory';
 export * from './hooks/useLatestRunForTestCase';
 export * from './hooks/useRerunCell';
+export * from './hooks/useAddCellAndRun';
 export * from './hooks/useRerunRun';
 export * from './hooks/useCatalogModels';
 export * from './hooks/useRunEventsSse';
