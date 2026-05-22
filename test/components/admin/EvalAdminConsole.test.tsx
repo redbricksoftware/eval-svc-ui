@@ -1,10 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../setup';
-import { makeWrapper } from '../../test-utils';
+import { makeWrapper, makeQueryClient, TEST_CONFIG } from '../../test-utils';
 import { EvalAdminConsole } from '../../../src/components/admin/EvalAdminConsole/index';
+import { EvalSvcProvider } from '../../../src/provider/EvalSvcProvider';
 
 // Stub all tab components to keep console tests focused on routing/navigation
 vi.mock('../../../src/components/admin/TestCaseDetail/EditorTab/index', () => ({
@@ -92,5 +94,47 @@ describe('EvalAdminConsole', () => {
     // Should render the console, not the not-authorized screen
     await waitFor(() => expect(screen.queryByText(/do not have access/i)).not.toBeInTheDocument());
     expect(screen.getByRole('tab', { name: 'Test Cases' })).toBeInTheDocument();
+  });
+
+  it('navigates within its mount path when mounted at a non-root prefix', async () => {
+    server.use(
+      http.get('http://test.local/api/test-cases', () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+    );
+
+    let currentPath = '';
+
+    function LocationReader() {
+      const loc = useLocation();
+      currentPath = loc.pathname;
+      return null;
+    }
+
+    const qc = makeQueryClient();
+
+    render(
+      <EvalSvcProvider config={TEST_CONFIG} queryClient={qc}>
+        <MemoryRouter initialEntries={['/admin/eval']}>
+          <Routes>
+            <Route
+              path="/admin/eval/*"
+              element={
+                <>
+                  <EvalAdminConsole />
+                  <LocationReader />
+                </>
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      </EvalSvcProvider>,
+    );
+
+    // Wait for the list page to appear, then click "+ New Test Case"
+    await waitFor(() => expect(screen.getByText('+ New Test Case')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('+ New Test Case'));
+
+    expect(currentPath).toBe('/admin/eval/new');
   });
 });

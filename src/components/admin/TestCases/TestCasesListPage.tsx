@@ -125,18 +125,18 @@ export function TestCasesListPage({ onCreateNew }: TestCasesListPageProps) {
   }, [data?.items]);
 
   function handleRowClick(id: string) {
-    navigate(`/${id}`);
+    navigate(id);
   }
 
   function handleRunClick(id: string) {
-    navigate(`/${id}?tab=results`);
+    navigate(`${id}?tab=results`);
   }
 
   function handleCreateNew() {
     if (onCreateNew) {
       onCreateNew();
     } else {
-      navigate('/new');
+      navigate('new');
     }
   }
 

@@ -452,14 +452,14 @@ function TestCasesListPage({ onCreateNew }) {
 		});
 	}, [data?.items]);
 	function handleRowClick(id) {
-		navigate(`/${id}`);
+		navigate(id);
 	}
 	function handleRunClick(id) {
-		navigate(`/${id}?tab=results`);
+		navigate(`${id}?tab=results`);
 	}
 	function handleCreateNew() {
 		if (onCreateNew) onCreateNew();
-		else navigate("/new");
+		else navigate("new");
 	}
 	function handleLoadMore() {
 		if (data?.nextCursor) dispatch({
