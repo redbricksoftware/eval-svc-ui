@@ -11,6 +11,8 @@ const STRINGS = {
   noModels: 'No models available',
   unconfigured: 'API key not configured',
   loading: 'Loading models…',
+  catalogError: "Couldn't load model catalog",
+  retry: 'Retry',
   providerLabels: {
     ANTHROPIC: 'Anthropic',
     OPENAI: 'OpenAI',
@@ -36,7 +38,7 @@ function isModelSelected(
 }
 
 export function ModelsPicker({ value, onChange, error, disabled }: ModelsPickerProps) {
-  const { data: catalog, isLoading } = useCatalogModels();
+  const { data: catalog, isLoading, isError, refetch } = useCatalogModels();
   const [open, setOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -118,7 +120,19 @@ export function ModelsPicker({ value, onChange, error, disabled }: ModelsPickerP
               {isLoading && (
                 <div className="px-3 py-2 text-sm text-gray-400">{STRINGS.loading}</div>
               )}
-              {!isLoading && !catalog?.providers?.length && (
+              {!isLoading && isError && (
+                <div className="flex items-center justify-between gap-2 px-3 py-2" role="alert">
+                  <span className="text-sm text-red-600">{STRINGS.catalogError}</span>
+                  <button
+                    type="button"
+                    onClick={() => refetch()}
+                    className="flex-shrink-0 rounded border border-red-300 px-2 py-0.5 text-xs text-red-600 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-red-500"
+                  >
+                    {STRINGS.retry}
+                  </button>
+                </div>
+              )}
+              {!isLoading && !isError && !catalog?.providers?.length && (
                 <div className="px-3 py-2 text-sm text-gray-400">{STRINGS.noModels}</div>
               )}
               {catalog?.providers?.map((providerEntry) => {
@@ -175,6 +189,19 @@ export function ModelsPicker({ value, onChange, error, disabled }: ModelsPickerP
             </div>
           )}
         </div>
+      )}
+
+      {isError && !open && (
+        <p className="text-xs text-red-500" role="alert">
+          {STRINGS.catalogError}{' '}
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="underline hover:no-underline focus-visible:outline-1 focus-visible:outline-red-500"
+          >
+            {STRINGS.retry}
+          </button>
+        </p>
       )}
 
       {error && (
