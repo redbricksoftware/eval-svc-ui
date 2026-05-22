@@ -1,4 +1,4 @@
-import { _ as EvalSvcProvider, a as useLatestRunForTestCase, c as useRun, d as useDeleteTestCase, f as useUpdateTestCase, g as cacheKeys, h as useTestCases, i as useRerunCell, l as useSaveAndRun, m as useTestCase, n as useCatalogModels, o as useRunHistory, p as useCreateTestCase, r as useRerunRun, s as useRunCells, t as useRunEventsSse, u as useCloneTestCase, v as useEvalSvc } from "./useRunEventsSse-De6FvNZ0.js";
+import { _ as EvalSvcProvider, a as useLatestRunForTestCase, c as useRun, d as useDeleteTestCase, f as useUpdateTestCase, g as cacheKeys, h as useTestCases, i as useRerunCell, l as useSaveAndRun, m as useTestCase, n as useCatalogModels, o as useRunHistory, p as useCreateTestCase, r as useRerunRun, s as useRunCells, t as useRunEventsSse, u as useCloneTestCase, v as useEvalSvc } from "./useRunEventsSse-CkZf7flB.js";
 import React, { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { AxiosError } from "axios";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
@@ -2117,6 +2117,14 @@ var STRINGS$3 = {
 	unknown: "unknown",
 	loading: "Loading results…",
 	waitingForCells: "Waiting for cells…",
+	notYetTested: "Not yet tested",
+	notYetTestedHint: "Click \"Re-run all\" to test this model.",
+	providerLabels: {
+		ANTHROPIC: "Anthropic",
+		OPENAI: "OpenAI",
+		GEMINI: "Gemini",
+		OLLAMA: "Ollama"
+	},
 	runStatus: {
 		PENDING: "Pending",
 		RUNNING: "Running",
@@ -2159,6 +2167,7 @@ function CellSkeleton() {
 function RunResultsView({ runId, testCaseId, onRerunAll }) {
 	const { data: run, isLoading: runLoading } = useRun(runId);
 	const { data: cellsResp, isLoading: cellsLoading } = useRunCells(runId);
+	const { data: testCase } = useTestCase(testCaseId);
 	useRunEventsSse(runId, run?.status === import_eval_run_status_enum.EvalRunStatusENUM.RUNNING || run?.status === import_eval_run_status_enum.EvalRunStatusENUM.PENDING);
 	const rerunCellMutation = useRerunCell();
 	const rerunRunMutation = useRerunRun();
@@ -2166,6 +2175,7 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 	const snapshot = run?.testCaseSnapshot;
 	const expectedJson = snapshot?.expectedJson ?? null;
 	const evalType = snapshot?.evalType ?? import_eval_type_enum.EvalTypeENUM.JSON_EXACT;
+	const mergedRows = buildMergedRows(testCase?.models ?? null, cells);
 	const handleRerunAll = async () => {
 		const result = await rerunRunMutation.mutateAsync({ testCaseId });
 		onRerunAll?.(result.runId);
@@ -2256,20 +2266,88 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 		}), cellsLoading ? /* @__PURE__ */ jsxs("div", {
 			className: "space-y-2",
 			children: [/* @__PURE__ */ jsx(CellSkeleton, {}), /* @__PURE__ */ jsx(CellSkeleton, {})]
-		}) : cells.length === 0 ? /* @__PURE__ */ jsx("div", {
+		}) : mergedRows.length === 0 ? /* @__PURE__ */ jsx("div", {
 			className: "flex items-center justify-center py-8 text-gray-400 text-sm",
 			children: STRINGS$3.waitingForCells
 		}) : /* @__PURE__ */ jsx("div", {
 			className: "space-y-2",
-			children: cells.map((cell) => /* @__PURE__ */ jsx(ModelResultRow, {
-				cell,
+			children: mergedRows.map((row) => row.kind === "cell" ? /* @__PURE__ */ jsx(ModelResultRow, {
+				cell: row.cell,
 				expectedJson,
 				evalType,
 				onRerun: () => rerunCellMutation.mutate({
 					runId,
-					cellId: cell.id
+					cellId: row.cell.id
 				})
-			}, cell.id))
+			}, row.cell.id) : /* @__PURE__ */ jsx(PlaceholderModelRow, {
+				provider: row.provider,
+				modelId: row.modelId
+			}, `pseudo-${row.provider}-${row.modelId}`))
+		})]
+	});
+}
+/**
+* Build the union of (a) every model currently configured on the test case
+* and (b) every cell produced by the displayed run. Order:
+*   1. configured models in their declared order (placeholder if no cell yet)
+*   2. cells from the run whose model isn't in the current config (orphans
+*      from a model that was removed after the run kicked off)
+*
+* Exported for unit testing.
+*/
+function buildMergedRows(configuredModels, cells) {
+	const cellByKey = /* @__PURE__ */ new Map();
+	for (const c of cells) cellByKey.set(`${c.provider}::${c.modelId}`, c);
+	const consumed = /* @__PURE__ */ new Set();
+	const rows = [];
+	if (configuredModels) for (const m of configuredModels) {
+		const key = `${m.provider}::${m.modelId}`;
+		const cell = cellByKey.get(key);
+		if (cell) {
+			rows.push({
+				kind: "cell",
+				cell
+			});
+			consumed.add(key);
+		} else rows.push({
+			kind: "placeholder",
+			provider: m.provider,
+			modelId: m.modelId
+		});
+	}
+	for (const c of cells) {
+		const key = `${c.provider}::${c.modelId}`;
+		if (consumed.has(key)) continue;
+		rows.push({
+			kind: "cell",
+			cell: c
+		});
+	}
+	return rows;
+}
+function PlaceholderModelRow({ provider, modelId }) {
+	const providerLabel = STRINGS$3.providerLabels[provider] ?? provider;
+	return /* @__PURE__ */ jsxs("div", {
+		className: "rounded-md border border-dashed border-gray-200 px-4 py-3 bg-gray-50",
+		"aria-label": `${providerLabel}/${modelId} ${STRINGS$3.notYetTested}`,
+		children: [/* @__PURE__ */ jsxs("div", {
+			className: "flex items-center gap-3",
+			children: [/* @__PURE__ */ jsxs("span", {
+				className: "flex-1 min-w-0",
+				children: [/* @__PURE__ */ jsx("span", {
+					className: "text-xs text-gray-400 mr-1",
+					children: providerLabel
+				}), /* @__PURE__ */ jsx("span", {
+					className: "text-sm font-medium text-gray-600 truncate",
+					children: modelId
+				})]
+			}), /* @__PURE__ */ jsx("span", {
+				className: "inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500",
+				children: STRINGS$3.notYetTested
+			})]
+		}), /* @__PURE__ */ jsx("p", {
+			className: "mt-1 text-xs text-gray-400",
+			children: STRINGS$3.notYetTestedHint
 		})]
 	});
 }
@@ -3735,8 +3813,8 @@ var STRINGS$1 = {
 	liveLabel: "live"
 };
 var TAB_IDS = [
-	"editor",
 	"results",
+	"editor",
 	"history"
 ];
 function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
@@ -3744,11 +3822,12 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 	const navigate = useNavigate();
 	const [searchParams, setSearchParams] = useSearchParams();
 	const tabParam = searchParams.get("tab");
+	const initialDefault = resolvedMode === "edit" ? "results" : "editor";
 	const [activeTab, setActiveTabState] = useState(tabParam && [
 		"editor",
 		"results",
 		"history"
-	].includes(tabParam) ? tabParam : "editor");
+	].includes(tabParam) ? tabParam : initialDefault);
 	const [activeRunId, setActiveRunId] = useState(null);
 	const { data: latestRun } = useLatestRunForTestCase(testCaseId ?? "");
 	const latestRunId = latestRun?.id ?? null;
@@ -3756,6 +3835,7 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 	const { data: historyData } = useRunHistory(testCaseId ?? "");
 	const hasAnyRuns = (historyData?.pages.flatMap((p) => p.items).length ?? 0) > 0;
 	function setActiveTab(tab) {
+		userPickedTabRef.current = true;
 		setActiveTabState(tab);
 		setSearchParams((prev) => {
 			const next = new URLSearchParams(prev);
@@ -3776,6 +3856,11 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 	}
 	const resultsDisabled = resolvedMode === "create" || latestRunId === null;
 	const historyDisabled = resolvedMode === "create" || !hasAnyRuns;
+	const userPickedTabRef = useRef(tabParam !== null);
+	useEffect(() => {
+		if (userPickedTabRef.current) return;
+		if (activeTab === "results" && resultsDisabled) setActiveTabState("editor");
+	}, [activeTab, resultsDisabled]);
 	const tabRefs = useRef({
 		editor: null,
 		results: null,
@@ -3817,16 +3902,6 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 				onKeyDown: handleTablistKeyDown,
 				children: [
 					/* @__PURE__ */ jsx(TabButton, {
-						id: "tab-editor",
-						controls: "panel-editor",
-						active: activeTab === "editor",
-						onClick: () => setActiveTab("editor"),
-						ref: (el) => {
-							tabRefs.current.editor = el;
-						},
-						children: STRINGS$1.tabs.editor
-					}),
-					/* @__PURE__ */ jsx(TabButton, {
 						id: "tab-results",
 						controls: "panel-results",
 						active: activeTab === "results",
@@ -3837,6 +3912,16 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 							tabRefs.current.results = el;
 						},
 						children: STRINGS$1.tabs.results
+					}),
+					/* @__PURE__ */ jsx(TabButton, {
+						id: "tab-editor",
+						controls: "panel-editor",
+						active: activeTab === "editor",
+						onClick: () => setActiveTab("editor"),
+						ref: (el) => {
+							tabRefs.current.editor = el;
+						},
+						children: STRINGS$1.tabs.editor
 					}),
 					/* @__PURE__ */ jsx(TabButton, {
 						id: "tab-history",

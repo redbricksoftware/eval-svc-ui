@@ -271,11 +271,19 @@ describe('useRunEventsSse + useRunCells integration (H1 cache key match)', () =>
       completedAt: null,
     };
 
-    // MSW intercept so useRunCells can fetch and populate the cache with the params-suffixed key
+    // MSW intercept: first GET (initial fetch) returns PENDING. After the SSE
+    // cell.completed event fires the hook invalidates the cells query — the
+    // second GET reflects what the worker has now written to the DB (PASSED).
+    let callCount = 0;
     server.use(
-      http.get('http://test.local/api/runs/run1/cells', () =>
-        HttpResponse.json({ items: [CELL_PENDING], nextCursor: null }),
-      ),
+      http.get('http://test.local/api/runs/run1/cells', () => {
+        callCount++;
+        const cell =
+          callCount === 1
+            ? CELL_PENDING
+            : { ...CELL_PENDING, status: 'PASSED' };
+        return HttpResponse.json({ items: [cell], nextCursor: null });
+      }),
     );
 
     const wrapper = makeWrapper({ queryClient: qc });
