@@ -1,4 +1,4 @@
-import { _ as EvalSvcProvider, a as useLatestRunForTestCase, c as useRun, d as useDeleteTestCase, f as useUpdateTestCase, g as cacheKeys, h as useTestCases, i as useRerunCell, l as useSaveAndRun, m as useTestCase, n as useCatalogModels, o as useRunHistory, p as useCreateTestCase, r as useRerunRun, s as useRunCells, t as useRunEventsSse, u as useCloneTestCase, v as useEvalSvc } from "./useRunEventsSse-B_SCGqe1.js";
+import { _ as EvalSvcProvider, a as useLatestRunForTestCase, c as useRun, d as useDeleteTestCase, f as useUpdateTestCase, g as cacheKeys, h as useTestCases, i as useRerunCell, l as useSaveAndRun, m as useTestCase, n as useCatalogModels, o as useRunHistory, p as useCreateTestCase, r as useRerunRun, s as useRunCells, t as useRunEventsSse, u as useCloneTestCase, v as useEvalSvc } from "./useRunEventsSse-DFnlXM_9.js";
 import React, { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { AxiosError } from "axios";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
@@ -928,6 +928,7 @@ function evalTypeIsProgrammaticOnly(evalType) {
 //#endregion
 //#region src/components/admin/TestCaseDetail/EditorTab/EvalTypePicker.tsx
 var STRINGS$12 = {
+	evalTypeLabel: "Eval type",
 	labels: {
 		[import_eval_type_enum.EvalTypeENUM.JSON_EXACT]: "JSON Exact",
 		[import_eval_type_enum.EvalTypeENUM.JSON_SCHEMA_ONLY]: "Schema Only",
@@ -955,8 +956,8 @@ var EVAL_TYPES = [
 ];
 function EvalTypePicker({ value, onChange, disabled = false }) {
 	return /* @__PURE__ */ jsx("div", {
-		role: "group",
-		"aria-label": "Eval type",
+		role: "radiogroup",
+		"aria-label": STRINGS$12.evalTypeLabel,
 		className: "flex flex-wrap gap-2",
 		children: EVAL_TYPES.map((type) => {
 			const isSelected = value === type;
@@ -1058,16 +1059,7 @@ var STRINGS$10 = {
 	placeholder: "Describe how the judge should compare the expected and actual output. E.g. \"Consider minor date formatting differences as equivalent.\""
 };
 function EvalPromptField({ register, errors, evalType, disabled }) {
-	if (!evalTypeRequiresJudge(evalType)) return /* @__PURE__ */ jsxs("div", {
-		className: "space-y-1",
-		children: [/* @__PURE__ */ jsx("label", {
-			className: "block text-sm font-medium text-gray-400",
-			children: STRINGS$10.label
-		}), /* @__PURE__ */ jsx("div", {
-			className: "rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-400 select-none",
-			children: STRINGS$10.hiddenHelper
-		})]
-	});
+	if (!evalTypeRequiresJudge(evalType)) return null;
 	return /* @__PURE__ */ jsxs("div", {
 		className: "space-y-1",
 		children: [
@@ -1922,7 +1914,7 @@ function StatusPill({ status }) {
 		}), label]
 	});
 }
-function ModelResultRow({ cell, expectedJson, onRerun }) {
+function ModelResultRow({ cell, expectedJson, evalType, onRerun }) {
 	const [expanded, setExpanded] = useState(false);
 	const isRunning = cell.status === import_eval_run_cell_status_enum.EvalRunCellStatusENUM.RUNNING;
 	const isPending = cell.status === import_eval_run_cell_status_enum.EvalRunCellStatusENUM.PENDING;
@@ -2012,19 +2004,17 @@ function ModelResultRow({ cell, expectedJson, onRerun }) {
 						children: cell.errorMessage
 					})]
 				}),
-				hasProgrammaticDiff && /* @__PURE__ */ jsx(ProgrammaticDiffView, {
+				evalType === import_eval_type_enum.EvalTypeENUM.AGENT ? /* @__PURE__ */ jsx(JudgeVerdictView, {
+					verdict: cell.judgeVerdict,
+					errorCode: cell.errorCode
+				}) : /* @__PURE__ */ jsxs(Fragment, { children: [hasProgrammaticDiff && /* @__PURE__ */ jsx(ProgrammaticDiffView, {
 					expectedJson,
 					capturedJson: cell.capturedJson,
 					diffSummary
-				}),
-				hasJudge && /* @__PURE__ */ jsx(JudgeVerdictView, {
+				}), hasJudge && /* @__PURE__ */ jsx(JudgeVerdictView, {
 					verdict: judgeVerdict,
 					errorCode: cell.errorCode
-				}),
-				cell.status !== import_eval_run_cell_status_enum.EvalRunCellStatusENUM.ERRORED && !hasProgrammaticDiff && !hasJudge && cell.capturedOutput && /* @__PURE__ */ jsx("pre", {
-					className: "overflow-auto max-h-64 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-mono whitespace-pre-wrap",
-					children: cell.capturedOutput
-				})
+				})] })
 			]
 		})]
 	});
@@ -2086,7 +2076,9 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 	const rerunCellMutation = useRerunCell();
 	const rerunRunMutation = useRerunRun();
 	const cells = cellsResp?.items ?? [];
-	const expectedJson = (run?.testCaseSnapshot)?.expectedJson ?? null;
+	const snapshot = run?.testCaseSnapshot;
+	const expectedJson = snapshot?.expectedJson ?? null;
+	const evalType = snapshot?.evalType ?? import_eval_type_enum.EvalTypeENUM.JSON_EXACT;
 	const handleRerunAll = async () => {
 		const result = await rerunRunMutation.mutateAsync({ testCaseId });
 		onRerunAll?.(result.runId);
@@ -2185,6 +2177,7 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 			children: cells.map((cell) => /* @__PURE__ */ jsx(ModelResultRow, {
 				cell,
 				expectedJson,
+				evalType,
 				onRerun: () => rerunCellMutation.mutate({
 					runId,
 					cellId: cell.id
@@ -3545,8 +3538,8 @@ function RunRow({ run, onClick }) {
 	});
 }
 function RunHistoryTable({ testCaseId, onSelectRun }) {
-	const { data, isLoading, isFetching, fetchNextPage, hasNextPage } = useRunHistory(testCaseId);
-	const runs = data?.items ?? [];
+	const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useRunHistory(testCaseId);
+	const runs = data?.pages.flatMap((p) => p.items) ?? [];
 	if (isLoading) return /* @__PURE__ */ jsx("div", {
 		"data-testid": "history-tab",
 		className: "flex items-center justify-center py-8 text-gray-400 text-sm",
@@ -3605,10 +3598,10 @@ function RunHistoryTable({ testCaseId, onSelectRun }) {
 			className: "flex justify-center",
 			children: /* @__PURE__ */ jsx("button", {
 				type: "button",
-				onClick: () => fetchNextPage?.(),
-				disabled: isFetching,
+				onClick: () => fetchNextPage(),
+				disabled: !hasNextPage || isFetchingNextPage,
 				className: "rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-blue-500",
-				children: isFetching ? STRINGS$2.loading : STRINGS$2.loadMore
+				children: isFetchingNextPage ? STRINGS$2.loading : STRINGS$2.loadMore
 			})
 		})]
 	});

@@ -2,6 +2,7 @@ import React from 'react';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-type.enum';
 
 const STRINGS = {
+  evalTypeLabel: 'Eval type',
   labels: {
     [EvalTypeENUM.JSON_EXACT]: 'JSON Exact',
     [EvalTypeENUM.JSON_SCHEMA_ONLY]: 'Schema Only',
@@ -37,7 +38,7 @@ export interface EvalTypePickerProps {
 
 export function EvalTypePicker({ value, onChange, disabled = false }: EvalTypePickerProps) {
   return (
-    <div role="group" aria-label="Eval type" className="flex flex-wrap gap-2">
+    <div role="radiogroup" aria-label={STRINGS.evalTypeLabel} className="flex flex-wrap gap-2">
       {EVAL_TYPES.map((type) => {
         const isSelected = value === type;
         return (

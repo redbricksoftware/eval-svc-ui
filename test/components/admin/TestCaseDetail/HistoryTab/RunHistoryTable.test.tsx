@@ -161,4 +161,43 @@ describe('RunHistoryTable', () => {
       expect(cells.length).toBeGreaterThan(0);
     });
   });
+
+  it('shows Load more button when nextCursor is present and fetches next page on click', async () => {
+    // First page returns a cursor; second page returns null cursor
+    const secondRun = {
+      ...mockRuns[1],
+      id: 'run-3',
+    };
+    server.use(
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs`, ({ request }) => {
+        const url = new URL(request.url);
+        const cursor = url.searchParams.get('cursor');
+        if (!cursor) {
+          return HttpResponse.json({ items: [mockRuns[0]], nextCursor: 'cursor-page-2' });
+        }
+        return HttpResponse.json({ items: [secondRun], nextCursor: null });
+      }),
+    );
+
+    render(
+      <RunHistoryTable testCaseId={TEST_CASE_ID} onSelectRun={vi.fn()} />,
+      { wrapper: makeWrapper() },
+    );
+
+    // First page loaded — Load more button should appear
+    await waitFor(() => {
+      expect(screen.getByText('Load more')).toBeTruthy();
+    });
+
+    // Click Load more
+    fireEvent.click(screen.getByText('Load more'));
+
+    // Both pages now rendered
+    await waitFor(() => {
+      expect(screen.getAllByRole('row').length).toBe(3); // header + 2 data rows
+    });
+
+    // Load more button gone after last page
+    expect(screen.queryByText('Load more')).toBeNull();
+  });
 });

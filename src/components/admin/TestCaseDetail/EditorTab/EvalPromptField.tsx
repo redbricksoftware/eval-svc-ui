@@ -23,14 +23,7 @@ export function EvalPromptField({ register, errors, evalType, disabled }: EvalPr
   const isVisible = evalTypeRequiresJudge(evalType);
 
   if (!isVisible) {
-    return (
-      <div className="space-y-1">
-        <label className="block text-sm font-medium text-gray-400">{STRINGS.label}</label>
-        <div className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-400 select-none">
-          {STRINGS.hiddenHelper}
-        </div>
-      </div>
-    );
+    return null;
   }
 
   return (

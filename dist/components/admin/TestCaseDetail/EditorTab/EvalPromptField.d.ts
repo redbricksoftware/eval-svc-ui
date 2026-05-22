@@ -7,5 +7,5 @@ export interface EvalPromptFieldProps {
     evalType: EvalTypeENUM;
     disabled?: boolean;
 }
-export declare function EvalPromptField({ register, errors, evalType, disabled }: EvalPromptFieldProps): import("react/jsx-runtime").JSX.Element;
+export declare function EvalPromptField({ register, errors, evalType, disabled }: EvalPromptFieldProps): import("react/jsx-runtime").JSX.Element | null;
 //# sourceMappingURL=EvalPromptField.d.ts.map

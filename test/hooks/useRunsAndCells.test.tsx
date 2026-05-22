@@ -182,7 +182,9 @@ describe('useRunHistory', () => {
 
     const { result } = renderHook(() => useRunHistory('tc1'), { wrapper: makeWrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.items).toHaveLength(1);
+    // Infinite query shape: data.pages is an array of pages, each with items
+    const allItems = result.current.data?.pages.flatMap((p) => p.items) ?? [];
+    expect(allItems).toHaveLength(1);
   });
 });
 
