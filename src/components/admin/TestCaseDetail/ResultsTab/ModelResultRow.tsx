@@ -201,7 +201,7 @@ export function ModelResultRow({ cell, expectedJson, evalType, onRerun }: ModelR
           onClick={onRerun}
           disabled={isRunning}
           aria-label={`${STRINGS.rerun} ${providerLabel}/${cell.modelId}`}
-          className="ml-1 rounded px-2 py-0.5 text-xs border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500"
+          className="ml-1 cursor-pointer rounded px-2 py-0.5 text-xs border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500"
         >
           {STRINGS.rerun}
         </button>

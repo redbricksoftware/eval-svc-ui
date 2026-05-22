@@ -295,10 +295,10 @@ const TabButton = React.forwardRef<HTMLButtonElement, Omit<TabButtonProps, 'ref'
         className={[
           'relative px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors',
           active
-            ? 'border-blue-600 text-blue-600'
+            ? 'cursor-pointer border-blue-600 text-blue-600'
             : disabled
             ? 'border-transparent text-gray-300 cursor-not-allowed'
-            : 'border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300',
+            : 'cursor-pointer border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300',
         ].join(' ')}
       >
         {children}
