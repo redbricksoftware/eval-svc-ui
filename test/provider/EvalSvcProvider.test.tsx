@@ -8,7 +8,7 @@ function wrap(children: React.ReactNode) {
   const qc = new QueryClient();
   return (
     <QueryClientProvider client={qc}>
-      <EvalSvcProvider config={{ baseUrl: '/api', auth: { mode: 'cookie' } }} queryClient={qc}>
+      <EvalSvcProvider config={{ baseURL: '/api', auth: { mode: 'cookie' } }} queryClient={qc}>
         {children}
       </EvalSvcProvider>
     </QueryClientProvider>
@@ -19,7 +19,7 @@ describe('EvalSvcProvider', () => {
   it('exposes http client + config via useEvalSvc', () => {
     const { result } = renderHook(() => useEvalSvc(), { wrapper: ({ children }) => wrap(children) });
     expect(result.current.http).toBeDefined();
-    expect(result.current.config.baseUrl).toBe('/api');
+    expect(result.current.config.baseURL).toBe('/api');
   });
 
   it('throws if used outside provider', () => {

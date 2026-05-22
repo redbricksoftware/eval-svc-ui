@@ -3,7 +3,7 @@ import { EvalSvcConfig } from './config';
 
 export function createHttpClient(config: EvalSvcConfig): AxiosInstance {
   const client = axios.create({
-    baseURL: config.baseUrl,
+    baseURL: config.baseURL,
     withCredentials: config.auth.mode === 'cookie',
     timeout: 15_000,
   });

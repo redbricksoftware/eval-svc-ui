@@ -27,9 +27,9 @@ export interface EvalSvcProviderProps {
 export function EvalSvcProvider({ config, queryClient, children }: EvalSvcProviderProps) {
   const value = useMemo<EvalSvcContextValue>(
     () => ({ config, http: createHttpClient(config) }),
-    // Recreate the axios client only when baseUrl/auth-mode change.
+    // Recreate the axios client only when baseURL/auth-mode change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [config.baseUrl, config.auth.mode],
+    [config.baseURL, config.auth.mode],
   );
 
   const qc = queryClient ?? defaultQueryClient;

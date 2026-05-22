@@ -168,4 +168,37 @@ describe('useRunEventsSse', () => {
 
     expect(mockFetchEventSource).not.toHaveBeenCalled();
   });
+
+  it('passes Authorization header to fetchEventSource in header (bearer) mode', async () => {
+    const token = 'test-token-abc123';
+    const headerConfig = {
+      baseURL: 'http://test.local/api',
+      auth: {
+        mode: 'header' as const,
+        getHeaders: () => Promise.resolve({ Authorization: `Bearer ${token}` }),
+      },
+    };
+
+    renderHook(() => useRunEventsSse('run1'), {
+      wrapper: makeWrapper({ config: headerConfig, queryClient: qc }),
+    });
+
+    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(1));
+
+    const [, options] = mockFetchEventSource.mock.calls[0];
+    expect(options.headers).toEqual({ Authorization: `Bearer ${token}` });
+    expect(options.credentials).toBe('same-origin');
+  });
+
+  it('uses credentials:include and no extra headers in cookie mode', async () => {
+    renderHook(() => useRunEventsSse('run1'), {
+      wrapper: makeWrapper({ queryClient: qc }), // TEST_CONFIG uses cookie mode
+    });
+
+    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(1));
+
+    const [, options] = mockFetchEventSource.mock.calls[0];
+    expect(options.credentials).toBe('include');
+    expect(options.headers).toEqual({});
+  });
 });

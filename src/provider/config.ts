@@ -3,7 +3,7 @@ export type EvalSvcAuthMode =
   | { mode: 'header'; getHeaders: () => Record<string, string> | Promise<Record<string, string>> };
 
 export interface EvalSvcConfig {
-  baseUrl: string;
+  baseURL: string;
   auth: EvalSvcAuthMode;
   onError?: (err: unknown) => void;
 }
