@@ -61,12 +61,14 @@ function TopNav() {
   const location = useLocation();
   // EvalAdminConsole is mounted at an arbitrary base path by the consumer
   // (e.g. `/admin/eval`); within those nested Routes we only see the
-  // current URL. Settings is `<base>/settings`. Strip the trailing
-  // `/settings` (or any other detail subroute) to recover the mount base
-  // so the Test Cases tab can navigate back to the index page absolutely.
-  const isSettings = /(\/|^)settings\/?$/.test(location.pathname);
-  const basePath = location.pathname.replace(/\/(settings|new|[^/]+)\/?$/, '');
-  const indexPath = basePath || location.pathname;
+  // current URL. Subroutes that we render are exactly `settings`, `new`,
+  // and `:id` (a UUID). Strip ONLY those tail segments to recover the
+  // mount base — never a generic segment, or a click on the Test Cases
+  // tab at the index page would strip "/eval" and route to /admin.
+  const SUBROUTE_RE =
+    /\/(settings|new|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
+  const isSettings = /\/settings\/?$/.test(location.pathname);
+  const indexPath = location.pathname.replace(SUBROUTE_RE, '') || '/';
   const settingsPath = `${indexPath}/settings`;
 
   return (

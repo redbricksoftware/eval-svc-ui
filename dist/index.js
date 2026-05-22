@@ -4307,8 +4307,9 @@ function EvalAdminConsoleInner({ requirePermission }) {
 function TopNav() {
 	const navigate = useNavigate();
 	const location = useLocation();
-	const isSettings = /(\/|^)settings\/?$/.test(location.pathname);
-	const indexPath = location.pathname.replace(/\/(settings|new|[^/]+)\/?$/, "") || location.pathname;
+	const SUBROUTE_RE = /\/(settings|new|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
+	const isSettings = /\/settings\/?$/.test(location.pathname);
+	const indexPath = location.pathname.replace(SUBROUTE_RE, "") || "/";
 	const settingsPath = `${indexPath}/settings`;
 	return /* @__PURE__ */ jsxs("div", {
 		role: "tablist",
