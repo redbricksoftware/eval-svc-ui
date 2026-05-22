@@ -1,0 +1,170 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import React from 'react';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { makeWrapper } from '../../test-utils';
+import { TestCaseDetailPage } from '../../../src/components/admin/TestCaseDetail/TestCaseDetailPage';
+
+// Mock useLatestRunForTestCase
+vi.mock('../../../src/hooks/useLatestRunForTestCase', () => ({
+  useLatestRunForTestCase: vi.fn(),
+}));
+
+// Mock the real tab components (Subagent 3b's implementations) to keep tests
+// focused on the shell behaviour (tab switching, routing, onSaveAndRun callback).
+vi.mock('../../../src/components/admin/TestCaseDetail/EditorTab/index', () => ({
+  EditorTab: ({
+    testCaseId,
+    mode,
+    onSaveAndRun,
+  }: {
+    testCaseId: string | undefined;
+    mode: string;
+    onSaveAndRun: (runId: string) => void;
+  }) => (
+    <div data-testid="editor-tab">
+      Editor stub — {mode} {testCaseId ?? 'new'}
+      <button type="button" onClick={() => onSaveAndRun('run-from-save')}>
+        Trigger save and run
+      </button>
+    </div>
+  ),
+}));
+
+vi.mock('../../../src/components/admin/TestCaseDetail/ResultsTab/index', () => ({
+  ResultsTab: ({ runId }: { runId: string }) => (
+    <div data-testid="results-tab">Results stub — {runId}</div>
+  ),
+}));
+
+vi.mock('../../../src/components/admin/TestCaseDetail/HistoryTab/index', () => ({
+  HistoryTab: ({ testCaseId }: { testCaseId: string }) => (
+    <div data-testid="history-tab">History stub — {testCaseId}</div>
+  ),
+}));
+
+import { useLatestRunForTestCase } from '../../../src/hooks/useLatestRunForTestCase';
+
+const mockUseLatestRun = useLatestRunForTestCase as ReturnType<typeof vi.fn>;
+
+function makeRun(overrides = {}) {
+  return {
+    id: 'run1',
+    testCaseId: 'tc1',
+    testCaseSnapshot: {},
+    kind: 'MANUAL',
+    triggeredByUserId: null,
+    status: 'COMPLETED',
+    totalCells: 2,
+    completedCells: 2,
+    passedCells: 2,
+    failedCells: 0,
+    erroredCells: 0,
+    totalCostUsd: 0,
+    startedAt: null,
+    completedAt: null,
+    createdAt: '2026-05-22T00:00:00Z',
+    ...overrides,
+  };
+}
+
+describe('TestCaseDetailPage', () => {
+  beforeEach(() => {
+    mockUseLatestRun.mockReturnValue({ data: null, isLoading: false });
+  });
+
+  it('defaults to Editor tab', () => {
+    render(<TestCaseDetailPage testCaseId="tc1" />, {
+      wrapper: makeWrapper({ initialEntries: ['/tc1'] }),
+    });
+    expect(screen.getByTestId('editor-tab')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Editor' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('switches to Results tab on click', () => {
+    // Give a latestRun so there's a runId to pass
+    mockUseLatestRun.mockReturnValue({
+      data: makeRun({ id: 'run1' }),
+      isLoading: false,
+    });
+    render(<TestCaseDetailPage testCaseId="tc1" />, {
+      wrapper: makeWrapper({ initialEntries: ['/tc1'] }),
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'Results' }));
+    expect(screen.getByTestId('results-tab')).toBeInTheDocument();
+  });
+
+  it('switches to History tab on click', () => {
+    render(<TestCaseDetailPage testCaseId="tc1" />, {
+      wrapper: makeWrapper({ initialEntries: ['/tc1'] }),
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }));
+    expect(screen.getByTestId('history-tab')).toBeInTheDocument();
+  });
+
+  it('disables Results and History tabs in create mode', () => {
+    render(<TestCaseDetailPage testCaseId={undefined} mode="create" />, {
+      wrapper: makeWrapper({ initialEntries: ['/new'] }),
+    });
+    expect(screen.getByRole('tab', { name: 'Results' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('tab', { name: 'History' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('shows live badge on Results tab when run is RUNNING', () => {
+    mockUseLatestRun.mockReturnValue({
+      data: makeRun({ status: 'RUNNING' }),
+      isLoading: false,
+    });
+    render(<TestCaseDetailPage testCaseId="tc1" />, {
+      wrapper: makeWrapper({ initialEntries: ['/tc1'] }),
+    });
+    expect(screen.getByText('live')).toBeInTheDocument();
+  });
+
+  it('does not show live badge when run is COMPLETED', () => {
+    mockUseLatestRun.mockReturnValue({
+      data: makeRun({ status: 'COMPLETED' }),
+      isLoading: false,
+    });
+    render(<TestCaseDetailPage testCaseId="tc1" />, {
+      wrapper: makeWrapper({ initialEntries: ['/tc1'] }),
+    });
+    expect(screen.queryByText('live')).not.toBeInTheDocument();
+  });
+
+  it('shows editor tab in create mode', () => {
+    render(<TestCaseDetailPage testCaseId={undefined} mode="create" />, {
+      wrapper: makeWrapper({ initialEntries: ['/new'] }),
+    });
+    expect(screen.getByTestId('editor-tab')).toBeInTheDocument();
+    expect(screen.getByText(/create/i)).toBeInTheDocument();
+  });
+
+  it('tab switching updates aria-selected', () => {
+    render(<TestCaseDetailPage testCaseId="tc1" />, {
+      wrapper: makeWrapper({ initialEntries: ['/tc1'] }),
+    });
+
+    // Start on editor
+    expect(screen.getByRole('tab', { name: 'Editor' })).toHaveAttribute('aria-selected', 'true');
+
+    // Switch to history
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }));
+    expect(screen.getByRole('tab', { name: 'History' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Editor' })).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('onSaveAndRun flips to results tab and passes runId', () => {
+    mockUseLatestRun.mockReturnValue({ data: null, isLoading: false });
+    render(<TestCaseDetailPage testCaseId="tc1" />, {
+      wrapper: makeWrapper({ initialEntries: ['/tc1'] }),
+    });
+
+    // Trigger save and run from the editor stub
+    fireEvent.click(screen.getByText('Trigger save and run'));
+
+    // Should now be on results tab
+    expect(screen.getByRole('tab', { name: 'Results' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('results-tab')).toBeInTheDocument();
+    expect(screen.getByText(/run-from-save/)).toBeInTheDocument();
+  });
+});
