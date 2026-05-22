@@ -5,8 +5,8 @@ import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import CodeMirror from "@uiw/react-codemirror";
 import { json, jsonParseLinter } from "@codemirror/lang-json";
 import { linter } from "@codemirror/lint";
-import { Route, Routes, useNavigate, useParams, useSearchParams } from "react-router";
-import { Controller, appendErrors, get, set, useForm } from "react-hook-form";
+import { Link, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router";
+import { Controller, appendErrors, get, set, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 //#region \0rolldown/runtime.js
 var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod), cb = null), mod.exports);
@@ -1371,7 +1371,10 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 			enabled: existing.enabled
 		});
 	}, [existing, reset]);
-	const evalType = watch("evalType");
+	const evalType = useWatch({
+		control,
+		name: "evalType"
+	});
 	const inputDataValue = watch("inputData");
 	watch("models");
 	const createMutation = useCreateTestCase();
@@ -1416,13 +1419,13 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 			if (isEdit && testCaseId) onSaveAndRun((await saveAndRunMutation.mutateAsync({
 				id: testCaseId,
 				dto: toDto(data)
-			})).runId);
+			})).runId, testCaseId);
 			else {
 				id = (await createMutation.mutateAsync(toDto(data))).id;
 				onSaveAndRun((await saveAndRunMutation.mutateAsync({
 					id,
 					dto: toDto(data)
-				})).runId);
+				})).runId, id);
 			}
 			setStatusMsg(null);
 		} catch (err) {
@@ -1893,7 +1896,11 @@ var STRINGS$4 = {
 	},
 	tokensLabel: "tokens",
 	costLabel: "cost",
-	latencyLabel: "ms"
+	latencyLabel: "ms",
+	failureDetails: "Failure details",
+	rawOutput: "Raw model output",
+	noRawOutput: "(no output captured)",
+	metrics: "Metrics"
 };
 function StatusPill({ status }) {
 	const color = {
@@ -1912,6 +1919,56 @@ function StatusPill({ status }) {
 			className: "mr-1 inline-block h-2 w-2 rounded-full bg-blue-500 animate-ping",
 			"aria-hidden": "true"
 		}), label]
+	});
+}
+function FailureDetailsView({ cell }) {
+	const costDisplay = cell.costUsd !== null && cell.costUsd !== void 0 ? `$${Number(cell.costUsd).toFixed(4)}` : "—";
+	return /* @__PURE__ */ jsxs("div", {
+		className: "space-y-3",
+		children: [
+			/* @__PURE__ */ jsxs("div", {
+				className: "rounded-md border border-red-200 bg-red-50 px-4 py-3",
+				children: [/* @__PURE__ */ jsx("p", {
+					className: "text-sm font-semibold text-red-800",
+					children: cell.errorCode ?? "FAILED"
+				}), cell.errorMessage && /* @__PURE__ */ jsx("p", {
+					className: "mt-1 text-xs text-red-700",
+					children: cell.errorMessage
+				})]
+			}),
+			(cell.latencyMs > 0 || cell.tokensIn > 0 || cell.tokensOut > 0) && /* @__PURE__ */ jsxs("div", {
+				className: "flex items-center gap-4 text-xs text-gray-500",
+				children: [
+					/* @__PURE__ */ jsx("span", {
+						className: "font-medium text-gray-600",
+						children: STRINGS$4.metrics
+					}),
+					/* @__PURE__ */ jsxs("span", { children: [cell.latencyMs, "ms"] }),
+					/* @__PURE__ */ jsxs("span", { children: [
+						cell.tokensIn,
+						"/",
+						cell.tokensOut,
+						" tokens"
+					] }),
+					/* @__PURE__ */ jsx("span", { children: costDisplay })
+				]
+			}),
+			/* @__PURE__ */ jsxs("div", {
+				className: "space-y-1",
+				children: [/* @__PURE__ */ jsx("p", {
+					className: "text-xs font-semibold text-gray-500 uppercase tracking-wide",
+					children: STRINGS$4.rawOutput
+				}), cell.capturedOutput ? /* @__PURE__ */ jsx("pre", {
+					className: "overflow-auto max-h-64 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-mono whitespace-pre-wrap break-all",
+					tabIndex: 0,
+					"aria-label": STRINGS$4.rawOutput,
+					children: cell.capturedOutput
+				}) : /* @__PURE__ */ jsx("p", {
+					className: "text-xs text-gray-400 italic",
+					children: STRINGS$4.noRawOutput
+				})]
+			})
+		]
 	});
 }
 function ModelResultRow({ cell, expectedJson, evalType, onRerun }) {
@@ -2004,6 +2061,7 @@ function ModelResultRow({ cell, expectedJson, evalType, onRerun }) {
 						children: cell.errorMessage
 					})]
 				}),
+				cell.status === import_eval_run_cell_status_enum.EvalRunCellStatusENUM.FAILED && !hasProgrammaticDiff && !hasJudge && /* @__PURE__ */ jsx(FailureDetailsView, { cell }),
 				evalType === import_eval_type_enum.EvalTypeENUM.AGENT ? /* @__PURE__ */ jsx(JudgeVerdictView, {
 					verdict: cell.judgeVerdict,
 					errorCode: cell.errorCode
@@ -3488,9 +3546,17 @@ function RunRow({ run, onClick }) {
 	const { relative, absolute } = formatRelativeTime(run.startedAt);
 	const statusLabel = STRINGS$2.statusLabels[run.status] ?? run.status;
 	const statusColor = STRINGS$2.statusColors[run.status] ?? "bg-gray-100 text-gray-500";
+	function handleKeyDown(e) {
+		if (e.key === "Enter" || e.key === " ") {
+			e.preventDefault();
+			onClick();
+		}
+	}
 	return /* @__PURE__ */ jsxs("tr", {
-		className: "cursor-pointer hover:bg-blue-50 transition-colors",
+		className: "cursor-pointer hover:bg-blue-50 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 focus-visible:outline-offset-[-2px]",
 		onClick,
+		onKeyDown: handleKeyDown,
+		tabIndex: 0,
 		"aria-label": `Run started ${absolute}`,
 		children: [
 			/* @__PURE__ */ jsx("td", {
@@ -3617,7 +3683,7 @@ function RunHistoryTable({ testCaseId, onSelectRun }) {
 *   <EditorTab
 *     testCaseId={testCaseId}
 *     mode={mode}
-*     onSaveAndRun={(runId) => { setActiveTab('results'); setActiveRunId(runId); }}
+*     onSaveAndRun={(runId, tcId) => { setActiveTab('results'); setActiveRunId(runId); }}
 *   />
 *
 *   <ResultsTab
@@ -3639,8 +3705,14 @@ var STRINGS$1 = {
 	backToList: "← Back to list",
 	liveLabel: "live"
 };
+var TAB_IDS = [
+	"editor",
+	"results",
+	"history"
+];
 function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 	const resolvedMode = testCaseId ? mode : "create";
+	const navigate = useNavigate();
 	const [searchParams, setSearchParams] = useSearchParams();
 	const tabParam = searchParams.get("tab");
 	const [activeTab, setActiveTabState] = useState(tabParam && [
@@ -3652,6 +3724,8 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 	const { data: latestRun } = useLatestRunForTestCase(testCaseId ?? "");
 	const latestRunId = latestRun?.id ?? null;
 	const isLiveRun = latestRun?.status === import_eval_run_status_enum.EvalRunStatusENUM.RUNNING || latestRun?.status === import_eval_run_status_enum.EvalRunStatusENUM.PENDING;
+	const { data: historyData } = useRunHistory(testCaseId ?? "");
+	const hasAnyRuns = (historyData?.pages.flatMap((p) => p.items).length ?? 0) > 0;
 	function setActiveTab(tab) {
 		setActiveTabState(tab);
 		setSearchParams((prev) => {
@@ -3660,48 +3734,94 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 			return next;
 		});
 	}
-	function handleSaveAndRun(runId) {
-		setActiveRunId(runId);
-		setActiveTab("results");
+	function handleSaveAndRun(runId, savedTestCaseId) {
+		if (resolvedMode === "create") navigate(`../${savedTestCaseId}?tab=results`, { replace: true });
+		else {
+			setActiveRunId(runId);
+			setActiveTab("results");
+		}
 	}
 	function handleSelectRun(runId) {
 		setActiveRunId(runId);
 		setActiveTab("results");
 	}
-	const resultsDisabled = resolvedMode === "create";
-	const historyDisabled = resolvedMode === "create";
+	const resultsDisabled = resolvedMode === "create" || latestRunId === null;
+	const historyDisabled = resolvedMode === "create" || !hasAnyRuns;
+	const tabRefs = useRef({
+		editor: null,
+		results: null,
+		history: null
+	});
+	function handleTablistKeyDown(e) {
+		const enabledTabs = TAB_IDS.filter((t) => {
+			if (t === "results") return !resultsDisabled;
+			if (t === "history") return !historyDisabled;
+			return true;
+		});
+		const currentIdx = enabledTabs.indexOf(activeTab);
+		let nextIdx = null;
+		if (e.key === "ArrowRight") nextIdx = currentIdx < enabledTabs.length - 1 ? currentIdx + 1 : 0;
+		else if (e.key === "ArrowLeft") nextIdx = currentIdx > 0 ? currentIdx - 1 : enabledTabs.length - 1;
+		else if (e.key === "Home") nextIdx = 0;
+		else if (e.key === "End") nextIdx = enabledTabs.length - 1;
+		if (nextIdx !== null) {
+			e.preventDefault();
+			const nextTab = enabledTabs[nextIdx];
+			setActiveTab(nextTab);
+			tabRefs.current[nextTab]?.focus();
+		}
+	}
 	return /* @__PURE__ */ jsxs("div", {
 		className: "flex flex-col h-full",
 		children: [/* @__PURE__ */ jsxs("div", {
-			role: "tablist",
-			"aria-label": "Test case detail tabs",
-			className: "flex items-center gap-0 border-b border-gray-200 px-6",
-			children: [
-				/* @__PURE__ */ jsx(TabButton, {
-					id: "tab-editor",
-					controls: "panel-editor",
-					active: activeTab === "editor",
-					onClick: () => setActiveTab("editor"),
-					children: STRINGS$1.tabs.editor
-				}),
-				/* @__PURE__ */ jsx(TabButton, {
-					id: "tab-results",
-					controls: "panel-results",
-					active: activeTab === "results",
-					disabled: resultsDisabled,
-					onClick: () => !resultsDisabled && setActiveTab("results"),
-					badge: isLiveRun ? STRINGS$1.liveLabel : void 0,
-					children: STRINGS$1.tabs.results
-				}),
-				/* @__PURE__ */ jsx(TabButton, {
-					id: "tab-history",
-					controls: "panel-history",
-					active: activeTab === "history",
-					disabled: historyDisabled,
-					onClick: () => !historyDisabled && setActiveTab("history"),
-					children: STRINGS$1.tabs.history
-				})
-			]
+			className: "flex items-center border-b border-gray-200 px-6",
+			children: [/* @__PURE__ */ jsx(Link, {
+				to: "..",
+				relative: "path",
+				className: "mr-4 text-sm text-gray-500 hover:text-gray-800 focus-visible:outline-2 focus-visible:outline-blue-500 shrink-0",
+				"aria-label": "Back to test cases list",
+				children: STRINGS$1.backToList
+			}), /* @__PURE__ */ jsxs("div", {
+				role: "tablist",
+				"aria-label": "Test case detail tabs",
+				className: "flex items-center gap-0",
+				onKeyDown: handleTablistKeyDown,
+				children: [
+					/* @__PURE__ */ jsx(TabButton, {
+						id: "tab-editor",
+						controls: "panel-editor",
+						active: activeTab === "editor",
+						onClick: () => setActiveTab("editor"),
+						ref: (el) => {
+							tabRefs.current.editor = el;
+						},
+						children: STRINGS$1.tabs.editor
+					}),
+					/* @__PURE__ */ jsx(TabButton, {
+						id: "tab-results",
+						controls: "panel-results",
+						active: activeTab === "results",
+						disabled: resultsDisabled,
+						onClick: () => !resultsDisabled && setActiveTab("results"),
+						badge: isLiveRun ? STRINGS$1.liveLabel : void 0,
+						ref: (el) => {
+							tabRefs.current.results = el;
+						},
+						children: STRINGS$1.tabs.results
+					}),
+					/* @__PURE__ */ jsx(TabButton, {
+						id: "tab-history",
+						controls: "panel-history",
+						active: activeTab === "history",
+						disabled: historyDisabled,
+						onClick: () => !historyDisabled && setActiveTab("history"),
+						ref: (el) => {
+							tabRefs.current.history = el;
+						},
+						children: STRINGS$1.tabs.history
+					})
+				]
+			})]
 		}), /* @__PURE__ */ jsxs("div", {
 			className: "flex-1 overflow-auto",
 			children: [
@@ -3740,14 +3860,16 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 		})]
 	});
 }
-function TabButton({ id, controls, active, disabled, onClick, badge, children }) {
+var TabButton = React.forwardRef(function TabButton({ id, controls, active, disabled, onClick, badge, children }, ref) {
 	return /* @__PURE__ */ jsxs("button", {
+		ref,
 		id,
 		role: "tab",
 		type: "button",
 		"aria-selected": active,
 		"aria-controls": controls,
 		"aria-disabled": disabled,
+		tabIndex: active ? 0 : -1,
 		onClick,
 		className: ["relative px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors", active ? "border-blue-600 text-blue-600" : disabled ? "border-transparent text-gray-300 cursor-not-allowed" : "border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300"].join(" "),
 		children: [children, badge && /* @__PURE__ */ jsx("span", {
@@ -3755,7 +3877,7 @@ function TabButton({ id, controls, active, disabled, onClick, badge, children })
 			children: badge
 		})]
 	});
-}
+});
 //#endregion
 //#region src/components/admin/EvalAdminConsole/index.tsx
 var STRINGS = { tabs: { testCases: "Test Cases" } };
