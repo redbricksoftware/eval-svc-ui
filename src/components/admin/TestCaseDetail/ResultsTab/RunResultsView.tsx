@@ -6,6 +6,7 @@ import { useRerunCell } from '../../../../hooks/useRerunCell';
 import { useRerunRun } from '../../../../hooks/useRerunRun';
 import { ModelResultRow } from './ModelResultRow';
 import { EvalRunStatusENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-run-status.enum';
+import { EvalTypeENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-type.enum';
 
 const STRINGS = {
   rerunAll: '↻ Re-run all',
@@ -80,8 +81,9 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
   const rerunRunMutation = useRerunRun();
 
   const cells = cellsResp?.items ?? [];
-  const snapshot = run?.testCaseSnapshot as { expectedJson?: unknown } | null | undefined;
+  const snapshot = run?.testCaseSnapshot as { expectedJson?: unknown; evalType?: EvalTypeENUM } | null | undefined;
   const expectedJson = snapshot?.expectedJson ?? null;
+  const evalType: EvalTypeENUM = snapshot?.evalType ?? EvalTypeENUM.JSON_EXACT;
 
   const handleRerunAll = async () => {
     const result = await rerunRunMutation.mutateAsync({ testCaseId });
@@ -174,6 +176,7 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
               key={cell.id}
               cell={cell}
               expectedJson={expectedJson}
+              evalType={evalType}
               onRerun={() =>
                 rerunCellMutation.mutate({ runId, cellId: cell.id })
               }

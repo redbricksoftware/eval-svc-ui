@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { RunCellDTO } from '@kineticflux/shared-dto/dist/eval/run-cell.dto';
 import { EvalRunCellStatusENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-run-cell-status.enum';
+import { EvalTypeENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-type.enum';
 import { ProgrammaticDiffView, type DiffSummary } from './ProgrammaticDiffView';
 import { JudgeVerdictView, type JudgeVerdict } from './JudgeVerdictView';
 
@@ -60,10 +61,11 @@ function StatusPill({ status }: { status: string }) {
 export interface ModelResultRowProps {
   cell: RunCellDTO;
   expectedJson: unknown;
+  evalType: EvalTypeENUM;
   onRerun: () => void;
 }
 
-export function ModelResultRow({ cell, expectedJson, onRerun }: ModelResultRowProps) {
+export function ModelResultRow({ cell, expectedJson, evalType, onRerun }: ModelResultRowProps) {
   const [expanded, setExpanded] = useState(false);
 
   const isRunning = cell.status === EvalRunCellStatusENUM.RUNNING;
@@ -171,28 +173,31 @@ export function ModelResultRow({ cell, expectedJson, onRerun }: ModelResultRowPr
             </div>
           )}
 
-          {/* Programmatic diff (PASSED/FAILED with diffSummary) */}
-          {hasProgrammaticDiff && (
-            <ProgrammaticDiffView
-              expectedJson={expectedJson}
-              capturedJson={cell.capturedJson}
-              diffSummary={diffSummary}
-            />
-          )}
-
-          {/* Judge verdict */}
-          {hasJudge && (
+          {/* AGENT mode: always use JudgeVerdictView (verdict may be null while pending) */}
+          {evalType === EvalTypeENUM.AGENT ? (
             <JudgeVerdictView
-              verdict={judgeVerdict}
+              verdict={cell.judgeVerdict as JudgeVerdict | null}
               errorCode={cell.errorCode}
             />
-          )}
+          ) : (
+            <>
+              {/* Programmatic diff (PASSED/FAILED with diffSummary) */}
+              {hasProgrammaticDiff && (
+                <ProgrammaticDiffView
+                  expectedJson={expectedJson}
+                  capturedJson={cell.capturedJson}
+                  diffSummary={diffSummary}
+                />
+              )}
 
-          {/* AGENT mode: raw captured output */}
-          {cell.status !== EvalRunCellStatusENUM.ERRORED && !hasProgrammaticDiff && !hasJudge && cell.capturedOutput && (
-            <pre className="overflow-auto max-h-64 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-mono whitespace-pre-wrap">
-              {cell.capturedOutput}
-            </pre>
+              {/* Judge verdict for hybrid modes (JSON_REQUIRED_CLOSE, JSON_EXACT_SHAPE_CLOSE) */}
+              {hasJudge && (
+                <JudgeVerdictView
+                  verdict={judgeVerdict}
+                  errorCode={cell.errorCode}
+                />
+              )}
+            </>
           )}
         </div>
       )}

@@ -4,6 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { ModelResultRow } from '../../../../../src/components/admin/TestCaseDetail/ResultsTab/ModelResultRow';
 import { EvalRunCellStatusENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-run-cell-status.enum';
 import { EvalProviderENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-provider.enum';
+import { EvalTypeENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-type.enum';
 import type { RunCellDTO } from '@kineticflux/shared-dto/dist/eval/run-cell.dto';
 
 function makeCell(overrides: Partial<RunCellDTO> = {}): RunCellDTO {
@@ -38,6 +39,7 @@ describe('ModelResultRow', () => {
       <ModelResultRow
         cell={makeCell()}
         expectedJson={expectedJson}
+        evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={vi.fn()}
       />,
     );
@@ -50,6 +52,7 @@ describe('ModelResultRow', () => {
       <ModelResultRow
         cell={makeCell({ status: EvalRunCellStatusENUM.PASSED })}
         expectedJson={expectedJson}
+        evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={vi.fn()}
       />,
     );
@@ -61,6 +64,7 @@ describe('ModelResultRow', () => {
       <ModelResultRow
         cell={makeCell({ status: EvalRunCellStatusENUM.RUNNING })}
         expectedJson={expectedJson}
+        evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={vi.fn()}
       />,
     );
@@ -72,6 +76,7 @@ describe('ModelResultRow', () => {
       <ModelResultRow
         cell={makeCell({ status: EvalRunCellStatusENUM.ERRORED, errorCode: 'PROVIDER_TIMEOUT', errorMessage: 'Request timed out' })}
         expectedJson={expectedJson}
+        evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={vi.fn()}
       />,
     );
@@ -88,6 +93,7 @@ describe('ModelResultRow', () => {
       <ModelResultRow
         cell={cell}
         expectedJson={expectedJson}
+        evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={vi.fn()}
       />,
     );
@@ -107,6 +113,7 @@ describe('ModelResultRow', () => {
       <ModelResultRow
         cell={cell}
         expectedJson={expectedJson}
+        evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={vi.fn()}
       />,
     );
@@ -124,6 +131,7 @@ describe('ModelResultRow', () => {
       <ModelResultRow
         cell={cell}
         expectedJson={expectedJson}
+        evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={vi.fn()}
       />,
     );
@@ -138,6 +146,7 @@ describe('ModelResultRow', () => {
       <ModelResultRow
         cell={makeCell()}
         expectedJson={expectedJson}
+        evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={onRerun}
       />,
     );
@@ -152,6 +161,7 @@ describe('ModelResultRow', () => {
       <ModelResultRow
         cell={makeCell({ status: EvalRunCellStatusENUM.RUNNING })}
         expectedJson={expectedJson}
+        evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={vi.fn()}
       />,
     );
@@ -163,6 +173,7 @@ describe('ModelResultRow', () => {
       <ModelResultRow
         cell={makeCell({ costUsd: 0.0042 })}
         expectedJson={expectedJson}
+        evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={vi.fn()}
       />,
     );
@@ -174,9 +185,48 @@ describe('ModelResultRow', () => {
       <ModelResultRow
         cell={makeCell({ costUsd: null })}
         expectedJson={expectedJson}
+        evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={vi.fn()}
       />,
     );
     expect(screen.getByLabelText(/cost: —/i)).toBeTruthy();
+  });
+
+  it('AGENT mode: renders JudgeVerdictView even when judgeVerdict is null', () => {
+    const cell = makeCell({
+      status: EvalRunCellStatusENUM.PASSED,
+      judgeVerdict: null,
+      capturedOutput: 'some output',
+    });
+    render(
+      <ModelResultRow
+        cell={cell}
+        expectedJson={null}
+        evalType={EvalTypeENUM.AGENT}
+        onRerun={vi.fn()}
+      />,
+    );
+    const expandBtn = document.querySelector('[aria-expanded]') as HTMLElement;
+    fireEvent.click(expandBtn);
+    // JudgeVerdictView renders even with null verdict — raw pre block must NOT appear
+    expect(screen.queryByText('some output')).toBeNull();
+  });
+
+  it('AGENT mode: renders JudgeVerdictView reasoning when verdict is present', () => {
+    const cell = makeCell({
+      status: EvalRunCellStatusENUM.PASSED,
+      judgeVerdict: { equivalent: true, reasoning: 'Agent output looks correct.' },
+    });
+    render(
+      <ModelResultRow
+        cell={cell}
+        expectedJson={null}
+        evalType={EvalTypeENUM.AGENT}
+        onRerun={vi.fn()}
+      />,
+    );
+    const expandBtn = document.querySelector('[aria-expanded]') as HTMLElement;
+    fireEvent.click(expandBtn);
+    expect(screen.getByText('Agent output looks correct.')).toBeTruthy();
   });
 });

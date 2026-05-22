@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { fetchEventSource } from '@microsoft/fetch-event-source';
 import type { RunDTO } from '@kineticflux/shared-dto/dist/eval/run.dto';
@@ -45,6 +45,13 @@ export function useRunEventsSse(runId: string | null | undefined) {
   const { config } = useEvalSvc();
   const qc = useQueryClient();
   const abortRef = useRef<AbortController | null>(null);
+  // Keep auth in a ref so we always read the latest without triggering reconnects.
+  const authRef = useRef(config.auth);
+  // Sync the ref after every render (outside the SSE effect) via useLayoutEffect
+  // so the effect always reads the current auth without including it in deps.
+  useLayoutEffect(() => {
+    authRef.current = config.auth;
+  });
 
   useEffect(() => {
     if (!runId) return;
@@ -56,7 +63,7 @@ export function useRunEventsSse(runId: string | null | undefined) {
     // Kick off the SSE connection. For header mode we resolve the auth headers
     // first so the initial request is authenticated.
     const connect = async () => {
-      const auth = config.auth;
+      const auth = authRef.current;
       const extraHeaders: Record<string, string> = auth.mode === 'header'
         ? await auth.getHeaders()
         : {};
@@ -102,7 +109,7 @@ export function useRunEventsSse(runId: string | null | undefined) {
     return () => {
       ctrl.abort();
     };
-  }, [runId, config.baseURL, config.auth, qc]);
+  }, [runId, config.baseURL, qc]);
 }
 
 function patchCellStatus(

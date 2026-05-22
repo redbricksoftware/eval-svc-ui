@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useMemo, useRef } from "react";
-import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { QueryClient, QueryClientProvider, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios, { AxiosError } from "axios";
 import { jsx } from "react/jsx-runtime";
 import { fetchEventSource } from "@microsoft/fetch-event-source";
@@ -235,16 +235,17 @@ function useRunCells(runId, args = {}) {
 }
 //#endregion
 //#region src/hooks/useRunHistory.ts
-function useRunHistory(testCaseId, args = {}) {
+function useRunHistory(testCaseId) {
 	const { http } = useEvalSvc();
-	const params = {};
-	if (args.limit !== void 0) params.limit = args.limit;
-	if (args.cursor) params.cursor = args.cursor;
-	return useQuery({
-		queryKey: [...cacheKeys.testCases.history(testCaseId), params],
-		queryFn: async () => {
+	return useInfiniteQuery({
+		queryKey: cacheKeys.testCases.history(testCaseId),
+		queryFn: async ({ pageParam }) => {
+			const params = { limit: 20 };
+			if (pageParam) params.cursor = pageParam;
 			return (await http.get(`/test-cases/${testCaseId}/runs`, { params })).data;
 		},
+		initialPageParam: void 0,
+		getNextPageParam: (lastPage) => lastPage.nextCursor ?? void 0,
 		enabled: Boolean(testCaseId)
 	});
 }
@@ -320,13 +321,17 @@ function useRunEventsSse(runId) {
 	const { config } = useEvalSvc();
 	const qc = useQueryClient();
 	const abortRef = useRef(null);
+	const authRef = useRef(config.auth);
+	useLayoutEffect(() => {
+		authRef.current = config.auth;
+	});
 	useEffect(() => {
 		if (!runId) return;
 		const ctrl = new AbortController();
 		abortRef.current = ctrl;
 		const url = `${config.baseURL}/runs/${runId}/events`;
 		const connect = async () => {
-			const auth = config.auth;
+			const auth = authRef.current;
 			const extraHeaders = auth.mode === "header" ? await auth.getHeaders() : {};
 			fetchEventSource(url, {
 				credentials: auth.mode === "header" ? "same-origin" : "include",
@@ -362,7 +367,6 @@ function useRunEventsSse(runId) {
 	}, [
 		runId,
 		config.baseURL,
-		config.auth,
 		qc
 	]);
 }
@@ -405,4 +409,4 @@ function patchRunStatus(qc, runId, status) {
 //#endregion
 export { EvalSvcProvider as _, useLatestRunForTestCase as a, useRun as c, useDeleteTestCase as d, useUpdateTestCase as f, cacheKeys as g, useTestCases as h, useRerunCell as i, useSaveAndRun as l, useTestCase as m, useCatalogModels as n, useRunHistory as o, useCreateTestCase as p, useRerunRun as r, useRunCells as s, useRunEventsSse as t, useCloneTestCase as u, useEvalSvc as v };
 
-//# sourceMappingURL=useRunEventsSse-B_SCGqe1.js.map
+//# sourceMappingURL=useRunEventsSse-DFnlXM_9.js.map

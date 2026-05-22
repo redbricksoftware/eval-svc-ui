@@ -33,10 +33,11 @@ function Wrapper({ evalType }: { evalType: EvalTypeENUM }) {
 
 describe('EvalPromptField', () => {
   PROGRAMMATIC_MODES.forEach((mode) => {
-    it(`is hidden (shows helper text, no textarea) for programmatic mode: ${mode}`, () => {
-      render(<Wrapper evalType={mode} />);
+    it(`is hidden (renders nothing) for programmatic mode: ${mode}`, () => {
+      const { container } = render(<Wrapper evalType={mode} />);
       expect(screen.queryByRole('textbox')).toBeNull();
-      expect(screen.getByText(/fully programmatic/i)).toBeTruthy();
+      // Component returns null — nothing rendered inside the wrapper
+      expect(container.firstChild).toBeNull();
     });
   });
 

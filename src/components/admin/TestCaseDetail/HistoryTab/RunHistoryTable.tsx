@@ -101,15 +101,12 @@ export function RunHistoryTable({ testCaseId, onSelectRun }: RunHistoryTableProp
   const {
     data,
     isLoading,
-    isFetching,
     fetchNextPage,
     hasNextPage,
-  } = useRunHistory(testCaseId) as ReturnType<typeof useRunHistory> & {
-    fetchNextPage?: () => void;
-    hasNextPage?: boolean;
-  };
+    isFetchingNextPage,
+  } = useRunHistory(testCaseId);
 
-  const runs: RunDTO[] = (data as { items?: RunDTO[] })?.items ?? [];
+  const runs: RunDTO[] = data?.pages.flatMap((p) => p.items) ?? [];
 
   if (isLoading) {
     return (
@@ -169,11 +166,11 @@ export function RunHistoryTable({ testCaseId, onSelectRun }: RunHistoryTableProp
         <div className="flex justify-center">
           <button
             type="button"
-            onClick={() => fetchNextPage?.()}
-            disabled={isFetching}
+            onClick={() => fetchNextPage()}
+            disabled={!hasNextPage || isFetchingNextPage}
             className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-blue-500"
           >
-            {isFetching ? STRINGS.loading : STRINGS.loadMore}
+            {isFetchingNextPage ? STRINGS.loading : STRINGS.loadMore}
           </button>
         </div>
       )}
