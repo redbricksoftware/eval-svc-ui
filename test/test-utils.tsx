@@ -15,7 +15,7 @@ export function makeQueryClient(): QueryClient {
 }
 
 export const TEST_CONFIG: EvalSvcConfig = {
-  baseUrl: 'http://test.local/api',
+  baseURL: 'http://test.local/api',
   auth: { mode: 'cookie' },
 };
 

@@ -52,43 +52,57 @@ export function useRunEventsSse(runId: string | null | undefined) {
     const ctrl = new AbortController();
     abortRef.current = ctrl;
 
-    const url = `${config.baseUrl}/runs/${runId}/events`;
+    const url = `${config.baseURL}/runs/${runId}/events`;
+    // Kick off the SSE connection. For header mode we resolve the auth headers
+    // first so the initial request is authenticated.
+    const connect = async () => {
+      const auth = config.auth;
+      const extraHeaders: Record<string, string> = auth.mode === 'header'
+        ? await auth.getHeaders()
+        : {};
+      const isHeader = auth.mode === 'header';
 
-    fetchEventSource(url, {
-      credentials: config.auth.mode === 'cookie' ? 'include' : 'same-origin',
-      signal: ctrl.signal,
-      onmessage(ev) {
-        if (!ev.data) return;
-        let event: SseEvent;
-        try {
-          event = JSON.parse(ev.data) as SseEvent;
-        } catch {
-          return;
-        }
+      fetchEventSource(url, {
+        credentials: isHeader ? 'same-origin' : 'include',
+        headers: extraHeaders,
+        signal: ctrl.signal,
+        onmessage(ev) {
+          if (!ev.data) return;
+          let event: SseEvent;
+          try {
+            event = JSON.parse(ev.data) as SseEvent;
+          } catch {
+            return;
+          }
 
-        if (event.type === 'cell.status') {
-          patchCellStatus(qc, runId, event.cellId, event.status);
-        } else if (event.type === 'cell.completed') {
-          patchCellStatus(qc, runId, event.cellId, event.status);
-          patchRunCounters(qc, runId, event);
-        } else if (event.type === 'run.completed') {
-          patchRunStatus(qc, runId, event.status);
-          ctrl.abort();
-        }
-      },
-      onerror(err) {
-        // fetchEventSource re-throws on abort; silence that case.
-        if (ctrl.signal.aborted) return;
-        throw err;
-      },
-    }).catch(() => {
-      // swallow — error already handled by onerror or it's an abort
+          if (event.type === 'cell.status') {
+            patchCellStatus(qc, runId, event.cellId, event.status);
+          } else if (event.type === 'cell.completed') {
+            patchCellStatus(qc, runId, event.cellId, event.status);
+            patchRunCounters(qc, runId, event);
+          } else if (event.type === 'run.completed') {
+            patchRunStatus(qc, runId, event.status);
+            ctrl.abort();
+          }
+        },
+        onerror(err) {
+          // fetchEventSource re-throws on abort; silence that case.
+          if (ctrl.signal.aborted) return;
+          throw err;
+        },
+      }).catch(() => {
+        // swallow — error already handled by onerror or it's an abort
+      });
+    };
+
+    connect().catch(() => {
+      // header resolution failure — swallow, caller can handle via onError
     });
 
     return () => {
       ctrl.abort();
     };
-  }, [runId, config.baseUrl, config.auth.mode, qc]);
+  }, [runId, config.baseURL, config.auth, qc]);
 }
 
 function patchCellStatus(
