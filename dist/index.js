@@ -2067,7 +2067,7 @@ function ModelResultRow({ cell, expectedJson, evalType, onRerun }) {
 				onClick: onRerun,
 				disabled: isRunning,
 				"aria-label": `${STRINGS$5.rerun} ${providerLabel}/${cell.modelId}`,
-				className: "ml-1 rounded px-2 py-0.5 text-xs border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500",
+				className: "ml-1 cursor-pointer rounded px-2 py-0.5 text-xs border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500",
 				children: STRINGS$5.rerun
 			})]
 		}), expanded && isTerminal && /* @__PURE__ */ jsxs("div", {
@@ -2259,7 +2259,7 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 					onClick: handleRerunAll,
 					disabled: rerunRunMutation.isPending || isRunning,
 					"aria-label": STRINGS$4.rerunAll,
-					className: "flex-shrink-0 rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500",
+					className: "flex-shrink-0 cursor-pointer rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500",
 					children: STRINGS$4.rerunAll
 				})]
 			})
@@ -3992,7 +3992,7 @@ var TabButton = React.forwardRef(function TabButton({ id, controls, active, disa
 		"aria-disabled": disabled,
 		tabIndex: active ? 0 : -1,
 		onClick,
-		className: ["relative px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors", active ? "border-blue-600 text-blue-600" : disabled ? "border-transparent text-gray-300 cursor-not-allowed" : "border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300"].join(" "),
+		className: ["relative px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors", active ? "cursor-pointer border-blue-600 text-blue-600" : disabled ? "border-transparent text-gray-300 cursor-not-allowed" : "cursor-pointer border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300"].join(" "),
 		children: [children, badge && /* @__PURE__ */ jsx("span", {
 			className: "ml-1.5 inline-flex items-center rounded-full bg-yellow-100 px-1.5 py-0.5 text-xs font-medium text-yellow-800",
 			children: badge
@@ -4067,7 +4067,7 @@ function SettingsPage() {
 		children: [STRINGS$1.loadError, /* @__PURE__ */ jsx("button", {
 			type: "button",
 			onClick: () => refetch(),
-			className: "ml-3 text-red-800 underline focus-visible:outline-2 focus-visible:outline-blue-500",
+			className: "ml-3 cursor-pointer text-red-800 underline focus-visible:outline-2 focus-visible:outline-blue-500",
 			children: "Retry"
 		})]
 	});
@@ -4191,7 +4191,7 @@ function SettingsPage() {
 						/* @__PURE__ */ jsx("button", {
 							type: "submit",
 							disabled: mutation.isPending,
-							className: "rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-white",
+							className: "cursor-pointer rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-white",
 							children: mutation.isPending ? STRINGS$1.saving : STRINGS$1.saveButton
 						}),
 						mutation.isSuccess && !mutation.isPending && /* @__PURE__ */ jsx("span", {
@@ -4228,7 +4228,7 @@ function ApiKeyField({ label, isStored, state, setState }) {
 				}), /* @__PURE__ */ jsx("button", {
 					type: "button",
 					onClick: () => setState({ pending: null }),
-					className: "rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-100",
+					className: "cursor-pointer rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-100",
 					children: "Cancel"
 				})]
 			}) : /* @__PURE__ */ jsxs("div", {
@@ -4241,13 +4241,13 @@ function ApiKeyField({ label, isStored, state, setState }) {
 					/* @__PURE__ */ jsx("button", {
 						type: "button",
 						onClick: () => setState({ pending: "" }),
-						className: "rounded px-2 py-1 text-xs border border-gray-300 text-gray-700 hover:bg-gray-100",
+						className: "cursor-pointer rounded px-2 py-1 text-xs border border-gray-300 text-gray-700 hover:bg-gray-100",
 						children: isStored ? "Replace" : "Set"
 					}),
 					isStored && /* @__PURE__ */ jsx("button", {
 						type: "button",
 						onClick: () => setState({ pending: "" }),
-						className: "rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50",
+						className: "cursor-pointer rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50",
 						"aria-label": STRINGS$1.keyClear,
 						children: STRINGS$1.keyClear
 					})
@@ -4308,17 +4308,19 @@ function TopNav() {
 	const navigate = useNavigate();
 	const location = useLocation();
 	const isSettings = /(\/|^)settings\/?$/.test(location.pathname);
+	const indexPath = location.pathname.replace(/\/(settings|new|[^/]+)\/?$/, "") || location.pathname;
+	const settingsPath = `${indexPath}/settings`;
 	return /* @__PURE__ */ jsxs("div", {
 		role: "tablist",
 		"aria-label": "Eval admin navigation",
 		className: "flex items-center border-b border-gray-200 px-4 bg-white",
 		children: [/* @__PURE__ */ jsx(TopNavTab, {
 			active: !isSettings,
-			onClick: () => navigate(".", { relative: "path" }),
+			onClick: () => navigate(indexPath),
 			children: STRINGS.tabs.testCases
 		}), /* @__PURE__ */ jsx(TopNavTab, {
 			active: isSettings,
-			onClick: () => navigate("settings", { relative: "path" }),
+			onClick: () => navigate(settingsPath),
 			children: STRINGS.tabs.settings
 		})]
 	});
@@ -4329,7 +4331,7 @@ function TopNavTab({ active, onClick, children }) {
 		type: "button",
 		"aria-selected": active,
 		onClick,
-		className: ["px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors", active ? "text-blue-600 border-blue-600" : "text-gray-600 border-transparent hover:text-gray-900"].join(" "),
+		className: ["cursor-pointer px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors", active ? "text-blue-600 border-blue-600" : "text-gray-600 border-transparent hover:text-gray-900"].join(" "),
 		children
 	});
 }

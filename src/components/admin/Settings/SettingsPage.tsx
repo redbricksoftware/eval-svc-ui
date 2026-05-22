@@ -85,7 +85,7 @@ export function SettingsPage() {
         <button
           type="button"
           onClick={() => refetch()}
-          className="ml-3 text-red-800 underline focus-visible:outline-2 focus-visible:outline-blue-500"
+          className="ml-3 cursor-pointer text-red-800 underline focus-visible:outline-2 focus-visible:outline-blue-500"
         >
           Retry
         </button>
@@ -215,7 +215,7 @@ export function SettingsPage() {
           <button
             type="submit"
             disabled={mutation.isPending}
-            className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-white"
+            className="cursor-pointer rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-white"
           >
             {mutation.isPending ? STRINGS.saving : STRINGS.saveButton}
           </button>
@@ -261,7 +261,7 @@ function ApiKeyField({ label, isStored, state, setState }: ApiKeyFieldProps) {
             <button
               type="button"
               onClick={() => setState({ pending: null })}
-              className="rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-100"
+              className="cursor-pointer rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-100"
             >
               Cancel
             </button>
@@ -274,7 +274,7 @@ function ApiKeyField({ label, isStored, state, setState }: ApiKeyFieldProps) {
             <button
               type="button"
               onClick={() => setState({ pending: '' })}
-              className="rounded px-2 py-1 text-xs border border-gray-300 text-gray-700 hover:bg-gray-100"
+              className="cursor-pointer rounded px-2 py-1 text-xs border border-gray-300 text-gray-700 hover:bg-gray-100"
             >
               {isStored ? 'Replace' : 'Set'}
             </button>
@@ -282,7 +282,7 @@ function ApiKeyField({ label, isStored, state, setState }: ApiKeyFieldProps) {
               <button
                 type="button"
                 onClick={() => setState({ pending: '' })}
-                className="rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50"
+                className="cursor-pointer rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50"
                 aria-label={STRINGS.keyClear}
               >
                 {STRINGS.keyClear}

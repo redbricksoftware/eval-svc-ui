@@ -61,10 +61,13 @@ function TopNav() {
   const location = useLocation();
   // EvalAdminConsole is mounted at an arbitrary base path by the consumer
   // (e.g. `/admin/eval`); within those nested Routes we only see the
-  // current URL. The Settings subroute is `settings` relative to the
-  // mount, so any URL whose path ends with `/settings` (or equals
-  // `settings`) means we're on the settings page.
+  // current URL. Settings is `<base>/settings`. Strip the trailing
+  // `/settings` (or any other detail subroute) to recover the mount base
+  // so the Test Cases tab can navigate back to the index page absolutely.
   const isSettings = /(\/|^)settings\/?$/.test(location.pathname);
+  const basePath = location.pathname.replace(/\/(settings|new|[^/]+)\/?$/, '');
+  const indexPath = basePath || location.pathname;
+  const settingsPath = `${indexPath}/settings`;
 
   return (
     <div
@@ -72,16 +75,10 @@ function TopNav() {
       aria-label="Eval admin navigation"
       className="flex items-center border-b border-gray-200 px-4 bg-white"
     >
-      <TopNavTab
-        active={!isSettings}
-        onClick={() => navigate('.', { relative: 'path' })}
-      >
+      <TopNavTab active={!isSettings} onClick={() => navigate(indexPath)}>
         {STRINGS.tabs.testCases}
       </TopNavTab>
-      <TopNavTab
-        active={isSettings}
-        onClick={() => navigate('settings', { relative: 'path' })}
-      >
+      <TopNavTab active={isSettings} onClick={() => navigate(settingsPath)}>
         {STRINGS.tabs.settings}
       </TopNavTab>
     </div>
@@ -102,7 +99,7 @@ function TopNavTab({ active, onClick, children }: TopNavTabProps) {
       aria-selected={active}
       onClick={onClick}
       className={[
-        'px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors',
+        'cursor-pointer px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors',
         active
           ? 'text-blue-600 border-blue-600'
           : 'text-gray-600 border-transparent hover:text-gray-900',

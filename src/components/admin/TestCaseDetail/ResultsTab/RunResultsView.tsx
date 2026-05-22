@@ -180,7 +180,7 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
             onClick={handleRerunAll}
             disabled={rerunRunMutation.isPending || isRunning}
             aria-label={STRINGS.rerunAll}
-            className="flex-shrink-0 rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500"
+            className="flex-shrink-0 cursor-pointer rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500"
           >
             {STRINGS.rerunAll}
           </button>
