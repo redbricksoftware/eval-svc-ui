@@ -1,0 +1,408 @@
+import { createContext, useContext, useEffect, useMemo, useRef } from "react";
+import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import axios, { AxiosError } from "axios";
+import { jsx } from "react/jsx-runtime";
+import { fetchEventSource } from "@microsoft/fetch-event-source";
+//#region src/provider/http.ts
+function createHttpClient(config) {
+	const client = axios.create({
+		baseURL: config.baseURL,
+		withCredentials: config.auth.mode === "cookie",
+		timeout: 15e3
+	});
+	client.interceptors.request.use(async (req) => {
+		if (config.auth.mode === "header") {
+			const headers = await config.auth.getHeaders();
+			for (const [k, v] of Object.entries(headers)) req.headers.set(k, v);
+		}
+		return req;
+	});
+	client.interceptors.response.use((res) => res, (err) => {
+		const status = err?.response?.status;
+		if (status === void 0 || status >= 500) config.onError?.(err);
+		return Promise.reject(err);
+	});
+	return client;
+}
+//#endregion
+//#region src/provider/EvalSvcProvider.tsx
+var EvalSvcContext = createContext(null);
+var defaultQueryClient = new QueryClient({ defaultOptions: {
+	queries: {
+		retry: 1,
+		staleTime: 3e4
+	},
+	mutations: { retry: 0 }
+} });
+function EvalSvcProvider({ config, queryClient, children }) {
+	const value = useMemo(() => ({
+		config,
+		http: createHttpClient(config)
+	}), [config.baseURL, config.auth.mode]);
+	return /* @__PURE__ */ jsx(QueryClientProvider, {
+		client: queryClient ?? defaultQueryClient,
+		children: /* @__PURE__ */ jsx(EvalSvcContext.Provider, {
+			value,
+			children
+		})
+	});
+}
+function useEvalSvc() {
+	const ctx = useContext(EvalSvcContext);
+	if (!ctx) throw new Error("useEvalSvc must be used inside <EvalSvcProvider>");
+	return ctx;
+}
+//#endregion
+//#region src/hooks/cacheKeys.ts
+var cacheKeys = {
+	testCases: {
+		all: ["evalSvc", "testCases"],
+		list: (q) => [
+			"evalSvc",
+			"testCases",
+			"list",
+			q
+		],
+		one: (id) => [
+			"evalSvc",
+			"testCases",
+			id
+		],
+		latestRun: (id) => [
+			"evalSvc",
+			"testCases",
+			id,
+			"runs",
+			"latest"
+		],
+		history: (id) => [
+			"evalSvc",
+			"testCases",
+			id,
+			"runs"
+		]
+	},
+	runs: {
+		one: (id) => [
+			"evalSvc",
+			"runs",
+			id
+		],
+		cells: (id) => [
+			"evalSvc",
+			"runs",
+			id,
+			"cells"
+		]
+	},
+	catalog: { models: [
+		"evalSvc",
+		"catalog",
+		"models"
+	] }
+};
+//#endregion
+//#region src/hooks/useTestCases.ts
+function useTestCases(args = {}) {
+	const { http } = useEvalSvc();
+	const params = {};
+	if (args.search) params.search = args.search;
+	if (args.evalType) params.evalType = args.evalType;
+	if (args.tags?.length) params.tags = args.tags.join(",");
+	if (args.enabledOnly !== void 0) params.enabledOnly = args.enabledOnly;
+	if (args.limit !== void 0) params.limit = args.limit;
+	if (args.cursor) params.cursor = args.cursor;
+	return useQuery({
+		queryKey: cacheKeys.testCases.list(params),
+		queryFn: async () => {
+			return (await http.get("/test-cases", { params })).data;
+		}
+	});
+}
+//#endregion
+//#region src/hooks/useTestCase.ts
+function useTestCase(id) {
+	const { http } = useEvalSvc();
+	return useQuery({
+		queryKey: cacheKeys.testCases.one(id),
+		queryFn: async () => {
+			return (await http.get(`/test-cases/${id}`)).data;
+		},
+		enabled: Boolean(id)
+	});
+}
+//#endregion
+//#region src/hooks/useCreateTestCase.ts
+function useCreateTestCase() {
+	const { http } = useEvalSvc();
+	const qc = useQueryClient();
+	return useMutation({
+		mutationFn: async (dto) => {
+			return (await http.post("/test-cases", dto)).data;
+		},
+		onSuccess: () => {
+			qc.invalidateQueries({ queryKey: cacheKeys.testCases.all });
+		}
+	});
+}
+//#endregion
+//#region src/hooks/useUpdateTestCase.ts
+function useUpdateTestCase() {
+	const { http } = useEvalSvc();
+	const qc = useQueryClient();
+	return useMutation({
+		mutationFn: async ({ id, dto }) => {
+			return (await http.patch(`/test-cases/${id}`, dto)).data;
+		},
+		onSuccess: (_data, { id }) => {
+			qc.invalidateQueries({ queryKey: cacheKeys.testCases.all });
+			qc.invalidateQueries({ queryKey: cacheKeys.testCases.one(id) });
+		}
+	});
+}
+//#endregion
+//#region src/hooks/useDeleteTestCase.ts
+function useDeleteTestCase() {
+	const { http } = useEvalSvc();
+	const qc = useQueryClient();
+	return useMutation({
+		mutationFn: async (id) => {
+			await http.delete(`/test-cases/${id}`);
+		},
+		onSuccess: () => {
+			qc.invalidateQueries({ queryKey: cacheKeys.testCases.all });
+		}
+	});
+}
+//#endregion
+//#region src/hooks/useCloneTestCase.ts
+function useCloneTestCase() {
+	const { http } = useEvalSvc();
+	const qc = useQueryClient();
+	return useMutation({
+		mutationFn: async ({ id, name }) => {
+			return (await http.post(`/test-cases/${id}/clone`, { name })).data;
+		},
+		onSuccess: () => {
+			qc.invalidateQueries({ queryKey: cacheKeys.testCases.all });
+		}
+	});
+}
+//#endregion
+//#region src/hooks/useSaveAndRun.ts
+function useSaveAndRun() {
+	const { http } = useEvalSvc();
+	const qc = useQueryClient();
+	return useMutation({
+		mutationFn: async ({ id, dto }) => {
+			await http.patch(`/test-cases/${id}`, dto);
+			return (await http.post(`/test-cases/${id}/run`)).data;
+		},
+		onSuccess: (_data, { id }) => {
+			qc.invalidateQueries({ queryKey: cacheKeys.testCases.one(id) });
+			qc.invalidateQueries({ queryKey: cacheKeys.testCases.latestRun(id) });
+			qc.invalidateQueries({ queryKey: cacheKeys.testCases.all });
+		}
+	});
+}
+//#endregion
+//#region src/hooks/useRun.ts
+function useRun(id) {
+	const { http } = useEvalSvc();
+	return useQuery({
+		queryKey: cacheKeys.runs.one(id),
+		queryFn: async () => {
+			return (await http.get(`/runs/${id}`)).data;
+		},
+		enabled: Boolean(id)
+	});
+}
+//#endregion
+//#region src/hooks/useRunCells.ts
+function useRunCells(runId, args = {}) {
+	const { http } = useEvalSvc();
+	const params = {};
+	if (args.status) params.status = args.status;
+	if (args.provider) params.provider = args.provider;
+	if (args.modelId) params.modelId = args.modelId;
+	return useQuery({
+		queryKey: [...cacheKeys.runs.cells(runId), params],
+		queryFn: async () => {
+			return (await http.get(`/runs/${runId}/cells`, { params })).data;
+		},
+		enabled: Boolean(runId)
+	});
+}
+//#endregion
+//#region src/hooks/useRunHistory.ts
+function useRunHistory(testCaseId, args = {}) {
+	const { http } = useEvalSvc();
+	const params = {};
+	if (args.limit !== void 0) params.limit = args.limit;
+	if (args.cursor) params.cursor = args.cursor;
+	return useQuery({
+		queryKey: [...cacheKeys.testCases.history(testCaseId), params],
+		queryFn: async () => {
+			return (await http.get(`/test-cases/${testCaseId}/runs`, { params })).data;
+		},
+		enabled: Boolean(testCaseId)
+	});
+}
+//#endregion
+//#region src/hooks/useLatestRunForTestCase.ts
+function useLatestRunForTestCase(testCaseId) {
+	const { http } = useEvalSvc();
+	return useQuery({
+		queryKey: cacheKeys.testCases.latestRun(testCaseId),
+		queryFn: async () => {
+			try {
+				return (await http.get(`/test-cases/${testCaseId}/runs/latest`)).data;
+			} catch (err) {
+				if (err instanceof AxiosError && err.response?.status === 404) return null;
+				throw err;
+			}
+		},
+		enabled: Boolean(testCaseId)
+	});
+}
+//#endregion
+//#region src/hooks/useRerunCell.ts
+function useRerunCell() {
+	const { http } = useEvalSvc();
+	const qc = useQueryClient();
+	return useMutation({
+		mutationFn: async ({ runId, cellId }) => {
+			return (await http.post(`/runs/${runId}/cells/${cellId}/rerun`)).data;
+		},
+		onSuccess: (_data, { runId }) => {
+			qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
+			qc.invalidateQueries({ queryKey: cacheKeys.runs.one(runId) });
+		}
+	});
+}
+//#endregion
+//#region src/hooks/useRerunRun.ts
+function useRerunRun() {
+	const { http } = useEvalSvc();
+	const qc = useQueryClient();
+	return useMutation({
+		mutationFn: async ({ testCaseId }) => {
+			return (await http.post(`/test-cases/${testCaseId}/run`)).data;
+		},
+		onSuccess: (_data, { testCaseId }) => {
+			qc.invalidateQueries({ queryKey: cacheKeys.testCases.latestRun(testCaseId) });
+			qc.invalidateQueries({ queryKey: cacheKeys.testCases.history(testCaseId) });
+		}
+	});
+}
+//#endregion
+//#region src/hooks/useCatalogModels.ts
+function useCatalogModels() {
+	const { http } = useEvalSvc();
+	return useQuery({
+		queryKey: cacheKeys.catalog.models,
+		queryFn: async () => {
+			return (await http.get("/catalog/models")).data;
+		},
+		staleTime: 600 * 1e3
+	});
+}
+//#endregion
+//#region src/hooks/useRunEventsSse.ts
+/**
+* Opens an SSE stream for a run and patches the TanStack Query cache in real time.
+* - `cell.status` → updates the matching cell's status in the cells cache
+* - `cell.completed` → updates cell + increments run counters
+* - `run.completed` → updates run status + closes the stream
+* Cleanup on unmount aborts the fetch.
+*/
+function useRunEventsSse(runId) {
+	const { config } = useEvalSvc();
+	const qc = useQueryClient();
+	const abortRef = useRef(null);
+	useEffect(() => {
+		if (!runId) return;
+		const ctrl = new AbortController();
+		abortRef.current = ctrl;
+		const url = `${config.baseURL}/runs/${runId}/events`;
+		const connect = async () => {
+			const auth = config.auth;
+			const extraHeaders = auth.mode === "header" ? await auth.getHeaders() : {};
+			fetchEventSource(url, {
+				credentials: auth.mode === "header" ? "same-origin" : "include",
+				headers: extraHeaders,
+				signal: ctrl.signal,
+				onmessage(ev) {
+					if (!ev.data) return;
+					let event;
+					try {
+						event = JSON.parse(ev.data);
+					} catch {
+						return;
+					}
+					if (event.type === "cell.status") patchCellStatus(qc, runId, event.cellId, event.status);
+					else if (event.type === "cell.completed") {
+						patchCellStatus(qc, runId, event.cellId, event.status);
+						patchRunCounters(qc, runId, event);
+					} else if (event.type === "run.completed") {
+						patchRunStatus(qc, runId, event.status);
+						ctrl.abort();
+					}
+				},
+				onerror(err) {
+					if (ctrl.signal.aborted) return;
+					throw err;
+				}
+			}).catch(() => {});
+		};
+		connect().catch(() => {});
+		return () => {
+			ctrl.abort();
+		};
+	}, [
+		runId,
+		config.baseURL,
+		config.auth,
+		qc
+	]);
+}
+function patchCellStatus(qc, runId, cellId, status) {
+	qc.getQueryCache().findAll({ queryKey: cacheKeys.runs.cells(runId) }).forEach((entry) => {
+		qc.setQueryData(entry.queryKey, (prev) => {
+			if (!prev) return prev;
+			return {
+				...prev,
+				items: prev.items.map((c) => c.id === cellId ? {
+					...c,
+					status
+				} : c)
+			};
+		});
+	});
+}
+function patchRunCounters(qc, runId, event) {
+	qc.setQueryData(cacheKeys.runs.one(runId), (prev) => {
+		if (!prev) return prev;
+		return {
+			...prev,
+			passedCells: prev.passedCells + (event.passedDelta ?? 0),
+			failedCells: prev.failedCells + (event.failedDelta ?? 0),
+			erroredCells: prev.erroredCells + (event.erroredDelta ?? 0),
+			totalCostUsd: prev.totalCostUsd + (event.costDelta ?? 0),
+			completedCells: prev.completedCells + 1
+		};
+	});
+}
+function patchRunStatus(qc, runId, status) {
+	qc.setQueryData(cacheKeys.runs.one(runId), (prev) => {
+		if (!prev) return prev;
+		return {
+			...prev,
+			status
+		};
+	});
+}
+//#endregion
+export { EvalSvcProvider as _, useLatestRunForTestCase as a, useRun as c, useDeleteTestCase as d, useUpdateTestCase as f, cacheKeys as g, useTestCases as h, useRerunCell as i, useSaveAndRun as l, useTestCase as m, useCatalogModels as n, useRunHistory as o, useCreateTestCase as p, useRerunRun as r, useRunCells as s, useRunEventsSse as t, useCloneTestCase as u, useEvalSvc as v };
+
+//# sourceMappingURL=useRunEventsSse-B_SCGqe1.js.map

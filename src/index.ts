@@ -32,3 +32,54 @@ export * from './hooks/useRerunCell';
 export * from './hooks/useRerunRun';
 export * from './hooks/useCatalogModels';
 export * from './hooks/useRunEventsSse';
+
+// Phase 3 — admin console + pages
+export { EvalAdminConsole } from './components/admin/EvalAdminConsole';
+export type { EvalAdminConsoleProps } from './components/admin/EvalAdminConsole';
+
+// Test cases — list view
+export { TestCasesListPage } from './components/admin/TestCases/TestCasesListPage';
+export type { TestCasesListPageProps } from './components/admin/TestCases/TestCasesListPage';
+export { TestCasesTable } from './components/admin/TestCases/TestCasesTable';
+export type { TestCasesTableProps } from './components/admin/TestCases/TestCasesTable';
+export { ModelsChips } from './components/admin/TestCases/ModelsChips';
+export type { ModelsChipsProps } from './components/admin/TestCases/ModelsChips';
+export { LastResultBadge } from './components/admin/TestCases/LastResultBadge';
+export type { LastResultBadgeProps } from './components/admin/TestCases/LastResultBadge';
+
+// Test case detail — shell + tabs (EditorTab/ResultsTab/HistoryTab are aliased in their index files)
+export { TestCaseDetailPage } from './components/admin/TestCaseDetail/TestCaseDetailPage';
+export type { TestCaseDetailPageProps } from './components/admin/TestCaseDetail/TestCaseDetailPage';
+export { EditorTab } from './components/admin/TestCaseDetail/EditorTab';
+export { ResultsTab } from './components/admin/TestCaseDetail/ResultsTab';
+export { HistoryTab } from './components/admin/TestCaseDetail/HistoryTab';
+
+// Editor sub-components (useful for consumers wanting to embed pieces)
+export { TestCaseEditor } from './components/admin/TestCaseDetail/EditorTab/TestCaseEditor';
+export type { TestCaseEditorProps } from './components/admin/TestCaseDetail/EditorTab/TestCaseEditor';
+export { EvalTypePicker } from './components/admin/TestCaseDetail/EditorTab/EvalTypePicker';
+export { ExpectedJsonField } from './components/admin/TestCaseDetail/EditorTab/ExpectedJsonField';
+export { EvalPromptField } from './components/admin/TestCaseDetail/EditorTab/EvalPromptField';
+export { ModelsPicker } from './components/admin/TestCaseDetail/EditorTab/ModelsPicker';
+export { InputDataField } from './components/admin/TestCaseDetail/EditorTab/InputDataField';
+export {
+  testCaseEditSchema,
+  evalTypeRequiresJudge,
+  evalTypeRequiresExpectedJson,
+  evalTypeIsProgrammaticOnly,
+} from './components/admin/TestCaseDetail/EditorTab/test-case-zod-schema';
+export type { TestCaseEditForm } from './components/admin/TestCaseDetail/EditorTab/test-case-zod-schema';
+
+// Results sub-components (useful for embedding diff/judge views standalone)
+export { RunResultsView } from './components/admin/TestCaseDetail/ResultsTab/RunResultsView';
+export type { RunResultsViewProps } from './components/admin/TestCaseDetail/ResultsTab/RunResultsView';
+export { ModelResultRow } from './components/admin/TestCaseDetail/ResultsTab/ModelResultRow';
+export type { ModelResultRowProps } from './components/admin/TestCaseDetail/ResultsTab/ModelResultRow';
+export { ProgrammaticDiffView } from './components/admin/TestCaseDetail/ResultsTab/ProgrammaticDiffView';
+export type { ProgrammaticDiffViewProps, DiffSummary } from './components/admin/TestCaseDetail/ResultsTab/ProgrammaticDiffView';
+export { JudgeVerdictView } from './components/admin/TestCaseDetail/ResultsTab/JudgeVerdictView';
+export type { JudgeVerdictViewProps, JudgeVerdict } from './components/admin/TestCaseDetail/ResultsTab/JudgeVerdictView';
+
+// History
+export { RunHistoryTable } from './components/admin/TestCaseDetail/HistoryTab/RunHistoryTable';
+export type { RunHistoryTableProps } from './components/admin/TestCaseDetail/HistoryTab/RunHistoryTable';

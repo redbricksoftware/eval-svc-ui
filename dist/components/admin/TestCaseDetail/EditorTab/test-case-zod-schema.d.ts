@@ -1,0 +1,27 @@
+import { z } from 'zod';
+import { EvalTypeENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-type.enum';
+import { EvalProviderENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-provider.enum';
+export declare const testCaseEditSchema: z.ZodObject<{
+    name: z.ZodString;
+    description: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    systemPrompt: z.ZodString;
+    userPrompt: z.ZodString;
+    inputData: z.ZodDefault<z.ZodString>;
+    evalType: z.ZodEnum<typeof EvalTypeENUM>;
+    expectedJson: z.ZodDefault<z.ZodNullable<z.ZodUnknown>>;
+    evalPrompt: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    models: z.ZodArray<z.ZodObject<{
+        provider: z.ZodEnum<typeof EvalProviderENUM>;
+        modelId: z.ZodString;
+    }, z.core.$strip>>;
+    tags: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    enabled: z.ZodDefault<z.ZodBoolean>;
+}, z.core.$strip>;
+export type TestCaseEditForm = z.infer<typeof testCaseEditSchema>;
+/** Eval types that should show the EvalPrompt field (judge-required modes). */
+export declare function evalTypeRequiresJudge(evalType: EvalTypeENUM): boolean;
+/** Eval types that should show the ExpectedJson field (all non-AGENT modes). */
+export declare function evalTypeRequiresExpectedJson(evalType: EvalTypeENUM): boolean;
+/** Eval types that use only programmatic comparison (no judge). */
+export declare function evalTypeIsProgrammaticOnly(evalType: EvalTypeENUM): boolean;
+//# sourceMappingURL=test-case-zod-schema.d.ts.map
