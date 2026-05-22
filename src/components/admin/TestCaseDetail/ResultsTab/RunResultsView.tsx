@@ -74,8 +74,12 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
   const { data: run, isLoading: runLoading } = useRun(runId);
   const { data: cellsResp, isLoading: cellsLoading } = useRunCells(runId);
 
-  // Subscribe to SSE — side-effect patches caches in real time
-  useRunEventsSse(runId);
+  // Subscribe to SSE only while the run is active. When a per-cell rerun flips
+  // the run from COMPLETED back to RUNNING, this re-mounts the connection so
+  // live worker events resume without a manual page refresh.
+  const sseEnabled =
+    run?.status === EvalRunStatusENUM.RUNNING || run?.status === EvalRunStatusENUM.PENDING;
+  useRunEventsSse(runId, sseEnabled);
 
   const rerunCellMutation = useRerunCell();
   const rerunRunMutation = useRerunRun();
