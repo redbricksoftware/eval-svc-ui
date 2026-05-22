@@ -4,7 +4,6 @@ import {
   Route,
   useParams,
   useLocation,
-  useResolvedPath,
   useNavigate,
 } from 'react-router';
 import { EvalSvcErrorBoundary } from '../../shared/EvalSvcErrorBoundary';
@@ -60,12 +59,12 @@ function EvalAdminConsoleInner({ requirePermission }: EvalAdminConsoleProps) {
 function TopNav() {
   const navigate = useNavigate();
   const location = useLocation();
-  // Resolve the absolute path of the "settings" subroute so the active
-  // check works regardless of where the consumer mounts EvalAdminConsole.
-  const settingsResolved = useResolvedPath('settings');
-  const isSettings = location.pathname.startsWith(
-    settingsResolved.pathname,
-  );
+  // EvalAdminConsole is mounted at an arbitrary base path by the consumer
+  // (e.g. `/admin/eval`); within those nested Routes we only see the
+  // current URL. The Settings subroute is `settings` relative to the
+  // mount, so any URL whose path ends with `/settings` (or equals
+  // `settings`) means we're on the settings page.
+  const isSettings = /(\/|^)settings\/?$/.test(location.pathname);
 
   return (
     <div

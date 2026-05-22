@@ -5,7 +5,7 @@ import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import CodeMirror from "@uiw/react-codemirror";
 import { json, jsonParseLinter } from "@codemirror/lang-json";
 import { linter } from "@codemirror/lint";
-import { Link, Route, Routes, useLocation, useNavigate, useParams, useResolvedPath, useSearchParams } from "react-router";
+import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { Controller, appendErrors, get, set, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 //#region \0rolldown/runtime.js
@@ -4307,8 +4307,7 @@ function EvalAdminConsoleInner({ requirePermission }) {
 function TopNav() {
 	const navigate = useNavigate();
 	const location = useLocation();
-	const settingsResolved = useResolvedPath("settings");
-	const isSettings = location.pathname.startsWith(settingsResolved.pathname);
+	const isSettings = /(\/|^)settings\/?$/.test(location.pathname);
 	return /* @__PURE__ */ jsxs("div", {
 		role: "tablist",
 		"aria-label": "Eval admin navigation",
