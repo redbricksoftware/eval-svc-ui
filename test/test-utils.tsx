@@ -19,8 +19,8 @@ export const TEST_CONFIG: EvalSvcConfig = {
   auth: { mode: 'cookie' },
 };
 
-export function makeWrapper(options?: { config?: EvalSvcConfig; initialEntries?: string[] }) {
-  const qc = makeQueryClient();
+export function makeWrapper(options?: { config?: EvalSvcConfig; initialEntries?: string[]; queryClient?: QueryClient }) {
+  const qc = options?.queryClient ?? makeQueryClient();
   return ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={qc}>
       <EvalSvcProvider config={options?.config ?? TEST_CONFIG} queryClient={qc}>
