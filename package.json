@@ -16,7 +16,9 @@
       "default": "./dist/hooks.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -25,6 +27,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@hookform/resolvers": "^5.4.0",
     "@kineticflux/shared-dto": "github:redbricksoftware/kineticflux-shared-dto",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
