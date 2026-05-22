@@ -7,7 +7,7 @@
  *   <EditorTab
  *     testCaseId={testCaseId}
  *     mode={mode}
- *     onSaveAndRun={(runId) => { setActiveTab('results'); setActiveRunId(runId); }}
+ *     onSaveAndRun={(runId, tcId) => { setActiveTab('results'); setActiveRunId(runId); }}
  *   />
  *
  *   <ResultsTab
@@ -20,9 +20,10 @@
  *     onSelectRun={(runId) => { setActiveTab('results'); setActiveRunId(runId); }}
  *   />
  */
-import React, { useState } from 'react';
-import { useSearchParams } from 'react-router';
+import React, { useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useLatestRunForTestCase } from '../../../hooks/useLatestRunForTestCase';
+import { useRunHistory } from '../../../hooks/useRunHistory';
 import { EvalRunStatusENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-run-status.enum';
 
 // Stub imports — Subagent 3b replaces these with real components from their directories
@@ -41,6 +42,7 @@ const STRINGS = {
 };
 
 type ActiveTab = 'editor' | 'results' | 'history';
+const TAB_IDS: ActiveTab[] = ['editor', 'results', 'history'];
 
 export interface TestCaseDetailPageProps {
   testCaseId: string | undefined;
@@ -49,6 +51,7 @@ export interface TestCaseDetailPageProps {
 
 export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetailPageProps) {
   const resolvedMode: 'create' | 'edit' = testCaseId ? mode : 'create';
+  const navigate = useNavigate();
 
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab') as ActiveTab | null;
@@ -64,6 +67,10 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
     latestRun?.status === EvalRunStatusENUM.RUNNING ||
     latestRun?.status === EvalRunStatusENUM.PENDING;
 
+  // B1: determine whether history tab has any runs (used to disable in edit mode)
+  const { data: historyData } = useRunHistory(testCaseId ?? '');
+  const hasAnyRuns = (historyData?.pages.flatMap((p) => p.items).length ?? 0) > 0;
+
   function setActiveTab(tab: ActiveTab) {
     setActiveTabState(tab);
     setSearchParams((prev) => {
@@ -73,9 +80,15 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
     });
   }
 
-  function handleSaveAndRun(runId: string) {
-    setActiveRunId(runId);
-    setActiveTab('results');
+  // A1: widen callback to receive both runId and testCaseId so create-mode can navigate
+  function handleSaveAndRun(runId: string, savedTestCaseId: string) {
+    if (resolvedMode === 'create') {
+      // Navigate to the newly-created test case's detail URL with results tab
+      navigate(`../${savedTestCaseId}?tab=results`, { replace: true });
+    } else {
+      setActiveRunId(runId);
+      setActiveTab('results');
+    }
   }
 
   function handleSelectRun(runId: string) {
@@ -83,45 +96,98 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
     setActiveTab('results');
   }
 
-  // Results and History tabs are disabled in create mode
-  const resultsDisabled = resolvedMode === 'create';
-  const historyDisabled = resolvedMode === 'create';
+  // B1: Results disabled in create mode, or in edit mode when no run exists yet
+  const resultsDisabled = resolvedMode === 'create' || latestRunId === null;
+  // B1: History disabled in create mode, or in edit mode when no runs at all
+  const historyDisabled = resolvedMode === 'create' || !hasAnyRuns;
+
+  // B3: arrow-key navigation refs for tablist
+  const tabRefs = useRef<Record<ActiveTab, HTMLButtonElement | null>>({
+    editor: null,
+    results: null,
+    history: null,
+  });
+
+  function handleTablistKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    const enabledTabs = TAB_IDS.filter((t) => {
+      if (t === 'results') return !resultsDisabled;
+      if (t === 'history') return !historyDisabled;
+      return true;
+    });
+
+    const currentIdx = enabledTabs.indexOf(activeTab);
+
+    let nextIdx: number | null = null;
+    if (e.key === 'ArrowRight') {
+      nextIdx = currentIdx < enabledTabs.length - 1 ? currentIdx + 1 : 0;
+    } else if (e.key === 'ArrowLeft') {
+      nextIdx = currentIdx > 0 ? currentIdx - 1 : enabledTabs.length - 1;
+    } else if (e.key === 'Home') {
+      nextIdx = 0;
+    } else if (e.key === 'End') {
+      nextIdx = enabledTabs.length - 1;
+    }
+
+    if (nextIdx !== null) {
+      e.preventDefault();
+      const nextTab = enabledTabs[nextIdx];
+      setActiveTab(nextTab);
+      tabRefs.current[nextTab]?.focus();
+    }
+  }
 
   return (
     <div className="flex flex-col h-full">
-      {/* Tab bar */}
-      <div
-        role="tablist"
-        aria-label="Test case detail tabs"
-        className="flex items-center gap-0 border-b border-gray-200 px-6"
-      >
-        <TabButton
-          id="tab-editor"
-          controls="panel-editor"
-          active={activeTab === 'editor'}
-          onClick={() => setActiveTab('editor')}
+      {/* A2: Back button + Tab bar */}
+      <div className="flex items-center border-b border-gray-200 px-6">
+        {/* Back button */}
+        <Link
+          to=".."
+          relative="path"
+          className="mr-4 text-sm text-gray-500 hover:text-gray-800 focus-visible:outline-2 focus-visible:outline-blue-500 shrink-0"
+          aria-label="Back to test cases list"
         >
-          {STRINGS.tabs.editor}
-        </TabButton>
-        <TabButton
-          id="tab-results"
-          controls="panel-results"
-          active={activeTab === 'results'}
-          disabled={resultsDisabled}
-          onClick={() => !resultsDisabled && setActiveTab('results')}
-          badge={isLiveRun ? STRINGS.liveLabel : undefined}
+          {STRINGS.backToList}
+        </Link>
+
+        {/* Tab list */}
+        <div
+          role="tablist"
+          aria-label="Test case detail tabs"
+          className="flex items-center gap-0"
+          onKeyDown={handleTablistKeyDown}
         >
-          {STRINGS.tabs.results}
-        </TabButton>
-        <TabButton
-          id="tab-history"
-          controls="panel-history"
-          active={activeTab === 'history'}
-          disabled={historyDisabled}
-          onClick={() => !historyDisabled && setActiveTab('history')}
-        >
-          {STRINGS.tabs.history}
-        </TabButton>
+          <TabButton
+            id="tab-editor"
+            controls="panel-editor"
+            active={activeTab === 'editor'}
+            onClick={() => setActiveTab('editor')}
+            ref={(el) => { tabRefs.current.editor = el; }}
+          >
+            {STRINGS.tabs.editor}
+          </TabButton>
+          <TabButton
+            id="tab-results"
+            controls="panel-results"
+            active={activeTab === 'results'}
+            disabled={resultsDisabled}
+            onClick={() => !resultsDisabled && setActiveTab('results')}
+            badge={isLiveRun ? STRINGS.liveLabel : undefined}
+            ref={(el) => { tabRefs.current.results = el; }}
+          >
+            {STRINGS.tabs.results}
+          </TabButton>
+          <TabButton
+            id="tab-history"
+            controls="panel-history"
+            active={activeTab === 'history'}
+            disabled={historyDisabled}
+            onClick={() => !historyDisabled && setActiveTab('history')}
+            ref={(el) => { tabRefs.current.history = el; }}
+          >
+            {STRINGS.tabs.history}
+          </TabButton>
+        </div>
       </div>
 
       {/* Tab panels */}
@@ -181,33 +247,38 @@ interface TabButtonProps {
   onClick: () => void;
   badge?: string;
   children: React.ReactNode;
+  ref?: React.Ref<HTMLButtonElement>;
 }
 
-function TabButton({ id, controls, active, disabled, onClick, badge, children }: TabButtonProps) {
-  return (
-    <button
-      id={id}
-      role="tab"
-      type="button"
-      aria-selected={active}
-      aria-controls={controls}
-      aria-disabled={disabled}
-      onClick={onClick}
-      className={[
-        'relative px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors',
-        active
-          ? 'border-blue-600 text-blue-600'
-          : disabled
-          ? 'border-transparent text-gray-300 cursor-not-allowed'
-          : 'border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300',
-      ].join(' ')}
-    >
-      {children}
-      {badge && (
-        <span className="ml-1.5 inline-flex items-center rounded-full bg-yellow-100 px-1.5 py-0.5 text-xs font-medium text-yellow-800">
-          {badge}
-        </span>
-      )}
-    </button>
-  );
-}
+const TabButton = React.forwardRef<HTMLButtonElement, Omit<TabButtonProps, 'ref'>>(
+  function TabButton({ id, controls, active, disabled, onClick, badge, children }, ref) {
+    return (
+      <button
+        ref={ref}
+        id={id}
+        role="tab"
+        type="button"
+        aria-selected={active}
+        aria-controls={controls}
+        aria-disabled={disabled}
+        tabIndex={active ? 0 : -1}
+        onClick={onClick}
+        className={[
+          'relative px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors',
+          active
+            ? 'border-blue-600 text-blue-600'
+            : disabled
+            ? 'border-transparent text-gray-300 cursor-not-allowed'
+            : 'border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300',
+        ].join(' ')}
+      >
+        {children}
+        {badge && (
+          <span className="ml-1.5 inline-flex items-center rounded-full bg-yellow-100 px-1.5 py-0.5 text-xs font-medium text-yellow-800">
+            {badge}
+          </span>
+        )}
+      </button>
+    );
+  }
+);

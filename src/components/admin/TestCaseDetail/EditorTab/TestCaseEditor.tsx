@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, Controller, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-type.enum';
 import { useTestCase } from '../../../../hooks/useTestCase';
@@ -66,7 +66,7 @@ const DEFAULT_VALUES: Partial<TestCaseEditForm> = {
 export interface TestCaseEditorProps {
   testCaseId: string | undefined;
   mode: 'create' | 'edit';
-  onSaveAndRun: (runId: string) => void;
+  onSaveAndRun: (runId: string, testCaseId: string) => void;
   onCancel?: () => void;
   onCloneSuccess?: (newId: string) => void;
 }
@@ -116,7 +116,7 @@ export function TestCaseEditor({
     }
   }, [existing, reset]);
 
-  const evalType = watch('evalType');
+  const evalType = useWatch({ control, name: 'evalType' });
   const inputDataValue = watch('inputData');
   const _models = watch('models'); // watched for ModelsPicker reactivity
 
@@ -169,12 +169,12 @@ export function TestCaseEditor({
       let id = testCaseId;
       if (isEdit && testCaseId) {
         const result = await saveAndRunMutation.mutateAsync({ id: testCaseId, dto: toDto(data) });
-        onSaveAndRun(result.runId);
+        onSaveAndRun(result.runId, testCaseId);
       } else {
         const created = await createMutation.mutateAsync(toDto(data));
         id = created.id;
         const runResult = await saveAndRunMutation.mutateAsync({ id: id!, dto: toDto(data) });
-        onSaveAndRun(runResult.runId);
+        onSaveAndRun(runResult.runId, id!);
       }
       setStatusMsg(null);
     } catch (err) {

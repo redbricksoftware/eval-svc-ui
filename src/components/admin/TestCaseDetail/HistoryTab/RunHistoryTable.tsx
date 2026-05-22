@@ -57,10 +57,19 @@ function RunRow({ run, onClick }: RunRowProps) {
   const statusLabel = STRINGS.statusLabels[run.status] ?? run.status;
   const statusColor = STRINGS.statusColors[run.status] ?? 'bg-gray-100 text-gray-500';
 
+  function handleKeyDown(e: React.KeyboardEvent<HTMLTableRowElement>) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onClick();
+    }
+  }
+
   return (
     <tr
-      className="cursor-pointer hover:bg-blue-50 transition-colors"
+      className="cursor-pointer hover:bg-blue-50 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 focus-visible:outline-offset-[-2px]"
       onClick={onClick}
+      onKeyDown={handleKeyDown}
+      tabIndex={0}
       aria-label={`Run started ${absolute}`}
     >
       <td className="px-4 py-3 text-sm text-gray-700" title={absolute}>

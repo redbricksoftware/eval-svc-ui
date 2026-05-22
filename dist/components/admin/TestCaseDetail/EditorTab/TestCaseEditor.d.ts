@@ -1,7 +1,7 @@
 export interface TestCaseEditorProps {
     testCaseId: string | undefined;
     mode: 'create' | 'edit';
-    onSaveAndRun: (runId: string) => void;
+    onSaveAndRun: (runId: string, testCaseId: string) => void;
     onCancel?: () => void;
     onCloneSuccess?: (newId: string) => void;
 }

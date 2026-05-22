@@ -9,6 +9,17 @@ vi.mock('../../../src/hooks/useLatestRunForTestCase', () => ({
   useLatestRunForTestCase: vi.fn(),
 }));
 
+// Mock useRunHistory — used by TestCaseDetailPage to determine if History tab should be enabled
+vi.mock('../../../src/hooks/useRunHistory', () => ({
+  useRunHistory: vi.fn().mockReturnValue({
+    data: { pages: [{ items: [{ id: 'run1' }], nextCursor: null }] },
+    isLoading: false,
+    fetchNextPage: vi.fn(),
+    hasNextPage: false,
+    isFetchingNextPage: false,
+  }),
+}));
+
 // Mock the real tab components (Subagent 3b's implementations) to keep tests
 // focused on the shell behaviour (tab switching, routing, onSaveAndRun callback).
 vi.mock('../../../src/components/admin/TestCaseDetail/EditorTab/index', () => ({
@@ -19,11 +30,11 @@ vi.mock('../../../src/components/admin/TestCaseDetail/EditorTab/index', () => ({
   }: {
     testCaseId: string | undefined;
     mode: string;
-    onSaveAndRun: (runId: string) => void;
+    onSaveAndRun: (runId: string, tcId: string) => void;
   }) => (
     <div data-testid="editor-tab">
       Editor stub — {mode} {testCaseId ?? 'new'}
-      <button type="button" onClick={() => onSaveAndRun('run-from-save')}>
+      <button type="button" onClick={() => onSaveAndRun('run-from-save', testCaseId ?? 'new-id')}>
         Trigger save and run
       </button>
     </div>
