@@ -5,7 +5,7 @@ import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import CodeMirror from "@uiw/react-codemirror";
 import { json, jsonParseLinter } from "@codemirror/lang-json";
 import { linter } from "@codemirror/lint";
-import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, Route, Routes, useLocation, useNavigate, useParams, useResolvedPath, useSearchParams } from "react-router";
 import { Controller, appendErrors, get, set, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 //#region \0rolldown/runtime.js
@@ -4278,23 +4278,7 @@ function EvalAdminConsoleInner({ requirePermission }) {
 	if (requirePermission === false) return /* @__PURE__ */ jsx(NotAuthorized, { missingPermission: "PLATFORM_ADMIN" });
 	return /* @__PURE__ */ jsxs("div", {
 		className: "flex flex-col h-full min-h-0",
-		children: [/* @__PURE__ */ jsxs("div", {
-			role: "tablist",
-			"aria-label": "Eval admin navigation",
-			className: "flex items-center border-b border-gray-200 px-4 bg-white",
-			children: [/* @__PURE__ */ jsx(NavLink, {
-				to: ".",
-				end: true,
-				role: "tab",
-				className: ({ isActive }) => `px-4 py-3 text-sm font-medium border-b-2 -mb-px ${isActive ? "text-blue-600 border-blue-600" : "text-gray-600 border-transparent hover:text-gray-900"}`,
-				children: STRINGS.tabs.testCases
-			}), /* @__PURE__ */ jsx(NavLink, {
-				to: "settings",
-				role: "tab",
-				className: ({ isActive }) => `px-4 py-3 text-sm font-medium border-b-2 -mb-px ${isActive ? "text-blue-600 border-blue-600" : "text-gray-600 border-transparent hover:text-gray-900"}`,
-				children: STRINGS.tabs.settings
-			})]
-		}), /* @__PURE__ */ jsx("div", {
+		children: [/* @__PURE__ */ jsx(TopNav, {}), /* @__PURE__ */ jsx("div", {
 			className: "flex-1 overflow-auto",
 			children: /* @__PURE__ */ jsxs(Routes, { children: [
 				/* @__PURE__ */ jsx(Route, {
@@ -4318,6 +4302,36 @@ function EvalAdminConsoleInner({ requirePermission }) {
 				})
 			] })
 		})]
+	});
+}
+function TopNav() {
+	const navigate = useNavigate();
+	const location = useLocation();
+	const settingsResolved = useResolvedPath("settings");
+	const isSettings = location.pathname.startsWith(settingsResolved.pathname);
+	return /* @__PURE__ */ jsxs("div", {
+		role: "tablist",
+		"aria-label": "Eval admin navigation",
+		className: "flex items-center border-b border-gray-200 px-4 bg-white",
+		children: [/* @__PURE__ */ jsx(TopNavTab, {
+			active: !isSettings,
+			onClick: () => navigate(".", { relative: "path" }),
+			children: STRINGS.tabs.testCases
+		}), /* @__PURE__ */ jsx(TopNavTab, {
+			active: isSettings,
+			onClick: () => navigate("settings", { relative: "path" }),
+			children: STRINGS.tabs.settings
+		})]
+	});
+}
+function TopNavTab({ active, onClick, children }) {
+	return /* @__PURE__ */ jsx("button", {
+		role: "tab",
+		type: "button",
+		"aria-selected": active,
+		onClick,
+		className: ["px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors", active ? "text-blue-600 border-blue-600" : "text-gray-600 border-transparent hover:text-gray-900"].join(" "),
+		children
 	});
 }
 function EvalAdminConsole(props) {
