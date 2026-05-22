@@ -1,5 +1,5 @@
 node_modules/
-dist/
+# dist/ is intentionally committed — downstream consumers pull built JS via GitHub URL
 *.tsbuildinfo
 coverage/
 .nyc_output/

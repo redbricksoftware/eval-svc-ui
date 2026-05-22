@@ -1,0 +1,3819 @@
+import { _ as EvalSvcProvider, a as useLatestRunForTestCase, c as useRun, d as useDeleteTestCase, f as useUpdateTestCase, g as cacheKeys, h as useTestCases, i as useRerunCell, l as useSaveAndRun, m as useTestCase, n as useCatalogModels, o as useRunHistory, p as useCreateTestCase, r as useRerunRun, s as useRunCells, t as useRunEventsSse, u as useCloneTestCase, v as useEvalSvc } from "./useRunEventsSse-B_SCGqe1.js";
+import React, { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { AxiosError } from "axios";
+import { Fragment, jsx, jsxs } from "react/jsx-runtime";
+import CodeMirror from "@uiw/react-codemirror";
+import { json, jsonParseLinter } from "@codemirror/lang-json";
+import { linter } from "@codemirror/lint";
+import { Route, Routes, useNavigate, useParams, useSearchParams } from "react-router";
+import { Controller, appendErrors, get, set, useForm } from "react-hook-form";
+import { z } from "zod";
+//#region \0rolldown/runtime.js
+var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod), cb = null), mod.exports);
+//#endregion
+//#region src/errors/parseEvalSvcError.ts
+function parseEvalSvcError(err) {
+	if (err instanceof AxiosError) {
+		const status = err.response?.status ?? null;
+		const data = err.response?.data;
+		if (data && typeof data === "object" && !Array.isArray(data)) {
+			const d = data;
+			return {
+				status,
+				code: typeof d.code === "string" ? d.code : "UNKNOWN",
+				field: typeof d.field === "string" ? d.field : null,
+				message: typeof d.message === "string" ? d.message : err.message
+			};
+		}
+		return {
+			status,
+			code: "UNKNOWN",
+			field: null,
+			message: err.message
+		};
+	}
+	if (err instanceof Error) return {
+		status: null,
+		code: "UNKNOWN",
+		field: null,
+		message: err.message
+	};
+	return {
+		status: null,
+		code: "UNKNOWN",
+		field: null,
+		message: "Unknown error"
+	};
+}
+//#endregion
+//#region src/components/shared/JsonEditor.tsx
+var extensions = [json(), linter(jsonParseLinter())];
+/**
+* A CodeMirror-based JSON editor with syntax highlighting and live lint diagnostics.
+* `onValidJsonChange` is called only when the current value is valid JSON.
+*/
+function JsonEditor({ value, onChange, onValidJsonChange, height = "200px", readOnly = false, className }) {
+	return /* @__PURE__ */ jsx(CodeMirror, {
+		value,
+		height,
+		extensions,
+		onChange: useCallback((v) => {
+			onChange(v);
+			if (onValidJsonChange) try {
+				onValidJsonChange(JSON.parse(v));
+			} catch {}
+		}, [onChange, onValidJsonChange]),
+		readOnly,
+		className,
+		basicSetup: {
+			lineNumbers: true,
+			foldGutter: true,
+			bracketMatching: true,
+			autocompletion: true
+		}
+	});
+}
+//#endregion
+//#region src/components/shared/EvalSvcErrorBoundary.tsx
+var EvalSvcErrorBoundary = class extends React.Component {
+	state = { error: null };
+	static getDerivedStateFromError(error) {
+		return { error };
+	}
+	reset = () => this.setState({ error: null });
+	render() {
+		if (this.state.error) {
+			if (this.props.fallback) return this.props.fallback(this.state.error, this.reset);
+			return /* @__PURE__ */ jsxs("div", {
+				role: "alert",
+				style: {
+					padding: "1rem",
+					color: "#b91c1c"
+				},
+				children: [
+					/* @__PURE__ */ jsx("p", { children: "Eval admin failed to render — refresh to try again." }),
+					/* @__PURE__ */ jsx("p", {
+						style: {
+							fontSize: "0.75rem",
+							color: "#6b7280",
+							marginTop: "0.25rem"
+						},
+						children: this.state.error.message
+					}),
+					/* @__PURE__ */ jsx("button", {
+						type: "button",
+						onClick: this.reset,
+						style: {
+							marginTop: "0.75rem",
+							padding: "0.25rem 0.75rem",
+							cursor: "pointer"
+						},
+						children: "Reset"
+					})
+				]
+			});
+		}
+		return this.props.children;
+	}
+};
+//#endregion
+//#region src/components/shared/NotAuthorized.tsx
+/**
+* Rendered when the user lacks the required PLATFORM_ADMIN permission to view the eval admin console.
+*/
+function NotAuthorized({ missingPermission, className }) {
+	return /* @__PURE__ */ jsxs("div", {
+		role: "alert",
+		className,
+		style: { padding: "1rem" },
+		children: [/* @__PURE__ */ jsx("p", { children: "You do not have access to this page." }), missingPermission && /* @__PURE__ */ jsxs("p", {
+			style: {
+				fontSize: "0.75rem",
+				color: "#6b7280",
+				marginTop: "0.25rem"
+			},
+			children: ["Missing permission: ", missingPermission]
+		})]
+	});
+}
+//#endregion
+//#region src/components/admin/TestCases/ModelsChips.tsx
+var import_eval_type_enum = (/* @__PURE__ */ __commonJSMin(((exports) => {
+	Object.defineProperty(exports, "__esModule", { value: true });
+	exports.EvalTypeENUM = void 0;
+	var EvalTypeENUM;
+	(function(EvalTypeENUM) {
+		EvalTypeENUM["JSON_EXACT"] = "JSON_EXACT";
+		EvalTypeENUM["JSON_SCHEMA_ONLY"] = "JSON_SCHEMA_ONLY";
+		EvalTypeENUM["JSON_REQUIRED_EXACT"] = "JSON_REQUIRED_EXACT";
+		EvalTypeENUM["JSON_REQUIRED_CLOSE"] = "JSON_REQUIRED_CLOSE";
+		EvalTypeENUM["JSON_EXACT_SHAPE_CLOSE"] = "JSON_EXACT_SHAPE_CLOSE";
+		EvalTypeENUM["AGENT"] = "AGENT";
+	})(EvalTypeENUM || (exports.EvalTypeENUM = EvalTypeENUM = {}));
+})))();
+var STRINGS$16 = { overflowLabel: (n) => `+${n}` };
+function ModelsChips({ models, maxVisible = 2 }) {
+	const visible = models.slice(0, maxVisible);
+	const overflow = models.length - visible.length;
+	return /* @__PURE__ */ jsxs("span", {
+		className: "flex flex-wrap gap-1 items-center",
+		children: [visible.map((m, i) => /* @__PURE__ */ jsxs("span", {
+			className: "inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700",
+			title: `${m.provider} / ${m.modelId}`,
+			children: [
+				m.provider.toLowerCase(),
+				" / ",
+				m.modelId
+			]
+		}, `${m.provider}:${m.modelId}:${i}`)), overflow > 0 && /* @__PURE__ */ jsx("span", {
+			className: "inline-flex items-center rounded-full bg-gray-200 px-2 py-0.5 text-xs font-medium text-gray-600",
+			children: STRINGS$16.overflowLabel(overflow)
+		})]
+	});
+}
+//#endregion
+//#region src/components/admin/TestCases/LastResultBadge.tsx
+var import_eval_run_status_enum = (/* @__PURE__ */ __commonJSMin(((exports) => {
+	Object.defineProperty(exports, "__esModule", { value: true });
+	exports.EvalRunStatusENUM = void 0;
+	/**
+	* Lifecycle of an eval run. PENDING → RUNNING → (COMPLETED | ABORTED | FAILED).
+	* FAILED is reached at runtime when erroredCells == totalCells (e.g. all auth-failed).
+	*/
+	var EvalRunStatusENUM;
+	(function(EvalRunStatusENUM) {
+		EvalRunStatusENUM["PENDING"] = "PENDING";
+		EvalRunStatusENUM["RUNNING"] = "RUNNING";
+		EvalRunStatusENUM["COMPLETED"] = "COMPLETED";
+		EvalRunStatusENUM["ABORTED"] = "ABORTED";
+		EvalRunStatusENUM["FAILED"] = "FAILED";
+	})(EvalRunStatusENUM || (exports.EvalRunStatusENUM = EvalRunStatusENUM = {}));
+})))();
+var STRINGS$15 = {
+	loading: "…",
+	noRuns: "—",
+	running: "running…",
+	pending: "pending…",
+	failed: "FAILED"
+};
+function LastResultBadge({ testCaseId }) {
+	const { data: run, isLoading } = useLatestRunForTestCase(testCaseId);
+	if (isLoading) return /* @__PURE__ */ jsx("span", {
+		className: "inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-400",
+		children: STRINGS$15.loading
+	});
+	if (!run) return /* @__PURE__ */ jsx("span", {
+		"aria-label": "no runs",
+		className: "inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-400",
+		children: STRINGS$15.noRuns
+	});
+	if (run.status === import_eval_run_status_enum.EvalRunStatusENUM.RUNNING || run.status === import_eval_run_status_enum.EvalRunStatusENUM.PENDING) return /* @__PURE__ */ jsx("span", {
+		"aria-label": `run ${run.status.toLowerCase()}`,
+		className: "inline-flex items-center rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-800",
+		children: run.status === import_eval_run_status_enum.EvalRunStatusENUM.RUNNING ? STRINGS$15.running : STRINGS$15.pending
+	});
+	if (run.status === import_eval_run_status_enum.EvalRunStatusENUM.FAILED) return /* @__PURE__ */ jsx("span", {
+		"aria-label": "run failed",
+		className: "inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700",
+		children: STRINGS$15.failed
+	});
+	const colorClass = run.failedCells === 0 && run.erroredCells === 0 ? "bg-green-100 text-green-800" : "bg-red-100 text-red-700";
+	return /* @__PURE__ */ jsxs("span", {
+		"aria-label": `${run.passedCells} of ${run.totalCells} passed`,
+		className: `inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${colorClass}`,
+		children: [
+			run.passedCells,
+			"/",
+			run.totalCells
+		]
+	});
+}
+//#endregion
+//#region src/components/admin/TestCases/TestCasesTable.tsx
+var STRINGS$14 = {
+	columns: {
+		name: "Name",
+		evalType: "Eval Type",
+		models: "Models",
+		tags: "Tags",
+		lastResult: "Last Result",
+		enabled: "Status",
+		actions: "Actions"
+	},
+	actions: {
+		open: "Open",
+		run: "Run"
+	},
+	enabled: "Enabled",
+	disabled: "Disabled"
+};
+function TestCasesTable({ items, onRowClick, onRunClick }) {
+	return /* @__PURE__ */ jsx("div", {
+		className: "overflow-x-auto rounded-lg border border-gray-200",
+		children: /* @__PURE__ */ jsxs("table", {
+			className: "min-w-full divide-y divide-gray-200 text-sm",
+			children: [/* @__PURE__ */ jsx("thead", {
+				className: "bg-gray-50",
+				children: /* @__PURE__ */ jsxs("tr", { children: [
+					/* @__PURE__ */ jsx("th", {
+						scope: "col",
+						className: "px-4 py-3 text-left font-medium text-gray-600",
+						children: STRINGS$14.columns.name
+					}),
+					/* @__PURE__ */ jsx("th", {
+						scope: "col",
+						className: "px-4 py-3 text-left font-medium text-gray-600",
+						children: STRINGS$14.columns.evalType
+					}),
+					/* @__PURE__ */ jsx("th", {
+						scope: "col",
+						className: "px-4 py-3 text-left font-medium text-gray-600",
+						children: STRINGS$14.columns.models
+					}),
+					/* @__PURE__ */ jsx("th", {
+						scope: "col",
+						className: "px-4 py-3 text-left font-medium text-gray-600",
+						children: STRINGS$14.columns.tags
+					}),
+					/* @__PURE__ */ jsx("th", {
+						scope: "col",
+						className: "px-4 py-3 text-left font-medium text-gray-600",
+						children: STRINGS$14.columns.lastResult
+					}),
+					/* @__PURE__ */ jsx("th", {
+						scope: "col",
+						className: "px-4 py-3 text-left font-medium text-gray-600",
+						children: STRINGS$14.columns.enabled
+					}),
+					/* @__PURE__ */ jsx("th", {
+						scope: "col",
+						className: "px-4 py-3 text-left font-medium text-gray-600",
+						children: STRINGS$14.columns.actions
+					})
+				] })
+			}), /* @__PURE__ */ jsx("tbody", {
+				className: "divide-y divide-gray-100 bg-white",
+				children: items.map((item) => /* @__PURE__ */ jsxs("tr", {
+					className: "hover:bg-gray-50 transition-colors",
+					children: [
+						/* @__PURE__ */ jsx("td", {
+							className: "px-4 py-3",
+							children: /* @__PURE__ */ jsx("button", {
+								type: "button",
+								onClick: () => onRowClick(item.id),
+								className: "font-medium text-blue-600 hover:underline text-left",
+								children: item.name
+							})
+						}),
+						/* @__PURE__ */ jsx("td", {
+							className: "px-4 py-3",
+							children: /* @__PURE__ */ jsx("span", {
+								className: "inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-200",
+								children: item.evalType
+							})
+						}),
+						/* @__PURE__ */ jsx("td", {
+							className: "px-4 py-3",
+							children: /* @__PURE__ */ jsx(ModelsChips, { models: item.models })
+						}),
+						/* @__PURE__ */ jsx("td", {
+							className: "px-4 py-3",
+							children: /* @__PURE__ */ jsx("span", {
+								className: "flex flex-wrap gap-1",
+								children: item.tags.map((tag) => /* @__PURE__ */ jsx("span", {
+									className: "inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600",
+									children: tag
+								}, tag))
+							})
+						}),
+						/* @__PURE__ */ jsx("td", {
+							className: "px-4 py-3",
+							children: /* @__PURE__ */ jsx(LastResultBadge, { testCaseId: item.id })
+						}),
+						/* @__PURE__ */ jsx("td", {
+							className: "px-4 py-3",
+							children: /* @__PURE__ */ jsx("span", {
+								className: `inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${item.enabled ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-500"}`,
+								children: item.enabled ? STRINGS$14.enabled : STRINGS$14.disabled
+							})
+						}),
+						/* @__PURE__ */ jsx("td", {
+							className: "px-4 py-3",
+							children: /* @__PURE__ */ jsxs("span", {
+								className: "flex items-center gap-2",
+								children: [/* @__PURE__ */ jsx("button", {
+									type: "button",
+									"aria-label": `Open ${item.name}`,
+									onClick: () => onRowClick(item.id),
+									className: "rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-colors",
+									children: STRINGS$14.actions.open
+								}), /* @__PURE__ */ jsx("button", {
+									type: "button",
+									"aria-label": `Run ${item.name}`,
+									onClick: () => onRunClick(item.id),
+									className: "rounded px-2 py-1 text-xs text-blue-600 hover:bg-blue-50 hover:text-blue-700 transition-colors",
+									children: STRINGS$14.actions.run
+								})]
+							})
+						})
+					]
+				}, item.id))
+			})]
+		})
+	});
+}
+//#endregion
+//#region src/components/admin/TestCases/TestCasesListPage.tsx
+var STRINGS$13 = {
+	pageTitle: "Test Cases",
+	newButton: "+ New Test Case",
+	filters: {
+		searchPlaceholder: "Search by name…",
+		evalTypeAll: "All eval types",
+		tagsPlaceholder: "Tags (comma-separated)",
+		enabledOnly: "Enabled only"
+	},
+	loadMore: "Load more",
+	empty: {
+		heading: "No test cases yet.",
+		cta: "Create your first."
+	},
+	loading: "Loading…",
+	error: "Failed to load test cases."
+};
+var EVAL_TYPE_OPTIONS = Object.values(import_eval_type_enum.EvalTypeENUM);
+function useDebounce(value, delay) {
+	const [debounced, setDebounced] = useState(value);
+	useEffect(() => {
+		const t = setTimeout(() => setDebounced(value), delay);
+		return () => clearTimeout(t);
+	}, [value, delay]);
+	return debounced;
+}
+function paginationReducer(state, action) {
+	switch (action.type) {
+		case "FILTER_CHANGED":
+			if (state.filterKey === action.filterKey) return state;
+			return {
+				cursor: void 0,
+				allItems: [],
+				filterKey: action.filterKey
+			};
+		case "PAGE_RECEIVED": {
+			if (state.filterKey !== action.filterKey) return state;
+			const existingIds = new Set(state.allItems.map((i) => i.id));
+			const incoming = action.items.filter((i) => !existingIds.has(i.id));
+			if (!incoming.length) return state;
+			return {
+				...state,
+				allItems: [...state.allItems, ...incoming]
+			};
+		}
+		case "LOAD_MORE": return {
+			...state,
+			cursor: action.nextCursor
+		};
+		default: return state;
+	}
+}
+function TestCasesListPage({ onCreateNew }) {
+	const navigate = useNavigate();
+	const [search, setSearch] = useState("");
+	const [evalType, setEvalType] = useState("");
+	const [tagsInput, setTagsInput] = useState("");
+	const [enabledOnly, setEnabledOnly] = useState(false);
+	const debouncedSearch = useDebounce(search, 300);
+	const tags = tagsInput.split(",").map((t) => t.trim()).filter(Boolean);
+	const filterKey = `${debouncedSearch}|${evalType}|${tags.join(",")}|${enabledOnly}`;
+	const [pagination, dispatch] = useReducer(paginationReducer, {
+		cursor: void 0,
+		allItems: [],
+		filterKey
+	});
+	useEffect(() => {
+		dispatch({
+			type: "FILTER_CHANGED",
+			filterKey
+		});
+	}, [filterKey]);
+	const { data, isLoading, isError } = useTestCases({
+		search: debouncedSearch || void 0,
+		evalType: evalType || void 0,
+		tags: tags.length ? tags : void 0,
+		enabledOnly: enabledOnly || void 0,
+		limit: 20,
+		cursor: pagination.cursor
+	});
+	useEffect(() => {
+		if (data?.items) dispatch({
+			type: "PAGE_RECEIVED",
+			items: data.items,
+			filterKey: pagination.filterKey
+		});
+	}, [data?.items]);
+	function handleRowClick(id) {
+		navigate(`/${id}`);
+	}
+	function handleRunClick(id) {
+		navigate(`/${id}?tab=results`);
+	}
+	function handleCreateNew() {
+		if (onCreateNew) onCreateNew();
+		else navigate("/new");
+	}
+	function handleLoadMore() {
+		if (data?.nextCursor) dispatch({
+			type: "LOAD_MORE",
+			nextCursor: data.nextCursor
+		});
+	}
+	const allItems = pagination.allItems;
+	return /* @__PURE__ */ jsxs("div", {
+		className: "flex flex-col gap-6 p-6",
+		children: [
+			/* @__PURE__ */ jsxs("div", {
+				className: "flex items-center justify-between",
+				children: [/* @__PURE__ */ jsx("h1", {
+					className: "text-2xl font-semibold text-gray-900",
+					children: STRINGS$13.pageTitle
+				}), /* @__PURE__ */ jsx("button", {
+					type: "button",
+					onClick: handleCreateNew,
+					className: "inline-flex items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors",
+					children: STRINGS$13.newButton
+				})]
+			}),
+			/* @__PURE__ */ jsxs("div", {
+				className: "flex flex-wrap gap-3 items-center",
+				children: [
+					/* @__PURE__ */ jsx("input", {
+						type: "search",
+						value: search,
+						onChange: (e) => setSearch(e.target.value),
+						placeholder: STRINGS$13.filters.searchPlaceholder,
+						"aria-label": STRINGS$13.filters.searchPlaceholder,
+						className: "rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 min-w-[200px]"
+					}),
+					/* @__PURE__ */ jsxs("select", {
+						value: evalType,
+						onChange: (e) => setEvalType(e.target.value),
+						"aria-label": STRINGS$13.filters.evalTypeAll,
+						className: "rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500",
+						children: [/* @__PURE__ */ jsx("option", {
+							value: "",
+							children: STRINGS$13.filters.evalTypeAll
+						}), EVAL_TYPE_OPTIONS.map((type) => /* @__PURE__ */ jsx("option", {
+							value: type,
+							children: type
+						}, type))]
+					}),
+					/* @__PURE__ */ jsx("input", {
+						type: "text",
+						value: tagsInput,
+						onChange: (e) => setTagsInput(e.target.value),
+						placeholder: STRINGS$13.filters.tagsPlaceholder,
+						"aria-label": STRINGS$13.filters.tagsPlaceholder,
+						className: "rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 min-w-[180px]"
+					}),
+					/* @__PURE__ */ jsxs("label", {
+						className: "flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none",
+						children: [/* @__PURE__ */ jsx("input", {
+							type: "checkbox",
+							checked: enabledOnly,
+							onChange: (e) => setEnabledOnly(e.target.checked),
+							className: "rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+						}), STRINGS$13.filters.enabledOnly]
+					})
+				]
+			}),
+			isError && /* @__PURE__ */ jsx("p", {
+				role: "alert",
+				className: "text-sm text-red-600",
+				children: STRINGS$13.error
+			}),
+			isLoading && allItems.length === 0 ? /* @__PURE__ */ jsx("p", {
+				className: "text-sm text-gray-500",
+				children: STRINGS$13.loading
+			}) : allItems.length === 0 ? /* @__PURE__ */ jsxs("div", {
+				className: "flex flex-col items-center justify-center py-16 text-center",
+				children: [/* @__PURE__ */ jsx("p", {
+					className: "text-gray-500 text-sm",
+					children: STRINGS$13.empty.heading
+				}), /* @__PURE__ */ jsx("button", {
+					type: "button",
+					onClick: handleCreateNew,
+					className: "mt-2 text-sm text-blue-600 hover:underline",
+					children: STRINGS$13.empty.cta
+				})]
+			}) : /* @__PURE__ */ jsx(TestCasesTable, {
+				items: allItems,
+				onRowClick: handleRowClick,
+				onRunClick: handleRunClick
+			}),
+			data?.nextCursor && /* @__PURE__ */ jsx("div", {
+				className: "flex justify-center",
+				children: /* @__PURE__ */ jsx("button", {
+					type: "button",
+					onClick: handleLoadMore,
+					disabled: isLoading,
+					className: "rounded-md border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50 transition-colors",
+					children: STRINGS$13.loadMore
+				})
+			})
+		]
+	});
+}
+//#endregion
+//#region node_modules/@hookform/resolvers/dist/resolvers.mjs
+var r = (t, r, o) => {
+	if (t && "reportValidity" in t) {
+		const s = get(o, r);
+		t.setCustomValidity(s && s.message || ""), t.reportValidity();
+	}
+}, o = (e, t) => {
+	for (const o in t.fields) {
+		const s = t.fields[o];
+		s && s.ref && "reportValidity" in s.ref ? r(s.ref, o, e) : s && s.refs && s.refs.forEach((t) => r(t, o, e));
+	}
+}, s$1 = (r, s) => {
+	s.shouldUseNativeValidation && o(r, s);
+	const n = {};
+	for (const o in r) {
+		const c = get(s.fields, o), f = Object.assign(r[o] || {}, { ref: c && c.ref });
+		if (i$1(s.names || Object.keys(r), o)) {
+			const r = Object.assign({}, get(n, o));
+			set(r, "root", f), set(n, o, r);
+		} else set(n, o, f);
+	}
+	return n;
+}, i$1 = (e, t) => {
+	const r = n(t).replace(/[.*+?^${}()|\\]/g, "\\$&");
+	return e.some((e) => n(e).match(`^${r}\\.\\d+`));
+};
+function n(e) {
+	return e.replace(/[\[\]]/g, "");
+}
+//#endregion
+//#region node_modules/zod/v4/core/core.js
+var _a;
+function $constructor(name, initializer, params) {
+	function init(inst, def) {
+		if (!inst._zod) Object.defineProperty(inst, "_zod", {
+			value: {
+				def,
+				constr: _,
+				traits: /* @__PURE__ */ new Set()
+			},
+			enumerable: false
+		});
+		if (inst._zod.traits.has(name)) return;
+		inst._zod.traits.add(name);
+		initializer(inst, def);
+		const proto = _.prototype;
+		const keys = Object.keys(proto);
+		for (let i = 0; i < keys.length; i++) {
+			const k = keys[i];
+			if (!(k in inst)) inst[k] = proto[k].bind(inst);
+		}
+	}
+	const Parent = params?.Parent ?? Object;
+	class Definition extends Parent {}
+	Object.defineProperty(Definition, "name", { value: name });
+	function _(def) {
+		var _a;
+		const inst = params?.Parent ? new Definition() : this;
+		init(inst, def);
+		(_a = inst._zod).deferred ?? (_a.deferred = []);
+		for (const fn of inst._zod.deferred) fn();
+		return inst;
+	}
+	Object.defineProperty(_, "init", { value: init });
+	Object.defineProperty(_, Symbol.hasInstance, { value: (inst) => {
+		if (params?.Parent && inst instanceof params.Parent) return true;
+		return inst?._zod?.traits?.has(name);
+	} });
+	Object.defineProperty(_, "name", { value: name });
+	return _;
+}
+var $ZodAsyncError = class extends Error {
+	constructor() {
+		super(`Encountered Promise during synchronous parse. Use .parseAsync() instead.`);
+	}
+};
+(_a = globalThis).__zod_globalConfig ?? (_a.__zod_globalConfig = {});
+var globalConfig = globalThis.__zod_globalConfig;
+function config(newConfig) {
+	if (newConfig) Object.assign(globalConfig, newConfig);
+	return globalConfig;
+}
+//#endregion
+//#region node_modules/zod/v4/core/util.js
+function jsonStringifyReplacer(_, value) {
+	if (typeof value === "bigint") return value.toString();
+	return value;
+}
+var captureStackTrace = "captureStackTrace" in Error ? Error.captureStackTrace : (..._args) => {};
+Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, -Number.MAX_VALUE, Number.MAX_VALUE;
+function unwrapMessage(message) {
+	return typeof message === "string" ? message : message?.message;
+}
+function finalizeIssue(iss, ctx, config) {
+	const message = iss.message ? iss.message : unwrapMessage(iss.inst?._zod.def?.error?.(iss)) ?? unwrapMessage(ctx?.error?.(iss)) ?? unwrapMessage(config.customError?.(iss)) ?? unwrapMessage(config.localeError?.(iss)) ?? "Invalid input";
+	const { inst: _inst, continue: _continue, input: _input, ...rest } = iss;
+	rest.path ?? (rest.path = []);
+	rest.message = message;
+	if (ctx?.reportInput) rest.input = _input;
+	return rest;
+}
+//#endregion
+//#region node_modules/zod/v4/core/errors.js
+var initializer = (inst, def) => {
+	inst.name = "$ZodError";
+	Object.defineProperty(inst, "_zod", {
+		value: inst._zod,
+		enumerable: false
+	});
+	Object.defineProperty(inst, "issues", {
+		value: def,
+		enumerable: false
+	});
+	inst.message = JSON.stringify(def, jsonStringifyReplacer, 2);
+	Object.defineProperty(inst, "toString", {
+		value: () => inst.message,
+		enumerable: false
+	});
+};
+var $ZodError = $constructor("$ZodError", initializer);
+var $ZodRealError = $constructor("$ZodError", initializer, { Parent: Error });
+//#endregion
+//#region node_modules/zod/v4/core/parse.js
+var _parse = (_Err) => (schema, value, _ctx, _params) => {
+	const ctx = _ctx ? {
+		..._ctx,
+		async: false
+	} : { async: false };
+	const result = schema._zod.run({
+		value,
+		issues: []
+	}, ctx);
+	if (result instanceof Promise) throw new $ZodAsyncError();
+	if (result.issues.length) {
+		const e = new (_params?.Err ?? _Err)(result.issues.map((iss) => finalizeIssue(iss, ctx, config())));
+		captureStackTrace(e, _params?.callee);
+		throw e;
+	}
+	return result.value;
+};
+var parse = /* @__PURE__ */ _parse($ZodRealError);
+var _parseAsync = (_Err) => async (schema, value, _ctx, params) => {
+	const ctx = _ctx ? {
+		..._ctx,
+		async: true
+	} : { async: true };
+	let result = schema._zod.run({
+		value,
+		issues: []
+	}, ctx);
+	if (result instanceof Promise) result = await result;
+	if (result.issues.length) {
+		const e = new (params?.Err ?? _Err)(result.issues.map((iss) => finalizeIssue(iss, ctx, config())));
+		captureStackTrace(e, params?.callee);
+		throw e;
+	}
+	return result.value;
+};
+var parseAsync = /* @__PURE__ */ _parseAsync($ZodRealError);
+//#endregion
+//#region node_modules/@hookform/resolvers/zod/dist/zod.mjs
+function t() {
+	return t = Object.assign ? Object.assign.bind() : function(r) {
+		for (var e = 1; e < arguments.length; e++) {
+			var n = arguments[e];
+			for (var o in n) ({}).hasOwnProperty.call(n, o) && (r[o] = n[o]);
+		}
+		return r;
+	}, t.apply(null, arguments);
+}
+function s(r, e) {
+	try {
+		var n = r();
+	} catch (r) {
+		return e(r);
+	}
+	return n && n.then ? n.then(void 0, e) : n;
+}
+function i(r, e) {
+	for (var o = {}; r.length;) {
+		var t = r[0], s = t.code, i = t.message, a = t.path.join(".");
+		if (!o[a]) if ("unionErrors" in t) {
+			var u = t.unionErrors[0].errors[0];
+			o[a] = {
+				message: u.message,
+				type: u.code
+			};
+		} else o[a] = {
+			message: i,
+			type: s
+		};
+		if ("unionErrors" in t && t.unionErrors.forEach(function(e) {
+			return e.errors.forEach(function(e) {
+				return r.push(e);
+			});
+		}), e) {
+			var c = o[a].types, f = c && c[t.code];
+			o[a] = appendErrors(a, e, o, s, f ? [].concat(f, t.message) : t.message);
+		}
+		r.shift();
+	}
+	return o;
+}
+function a(r, e) {
+	for (var o = {}, s = function() {
+		var s = r[0], i = s.code, a = s.message, u = s.path.join(".");
+		if (!o[u]) if ("invalid_union" === s.code && s.errors.length > 0) {
+			var c = s.errors[0][0];
+			o[u] = {
+				message: c.message,
+				type: c.code
+			};
+		} else o[u] = {
+			message: a,
+			type: i
+		};
+		if ("invalid_union" === s.code && s.errors.forEach(function(e) {
+			return e.forEach(function(e) {
+				return r.push(t({}, e, { path: [].concat(s.path, e.path) }));
+			});
+		}), e) {
+			var f = o[u].types, l = f && f[s.code];
+			o[u] = appendErrors(u, e, o, i, l ? [].concat(l, s.message) : s.message);
+		}
+		r.shift();
+	}; r.length;) s();
+	return o;
+}
+function u(n, t, u) {
+	if (void 0 === u && (u = {}), function(r) {
+		return "_def" in r && "object" == typeof r._def && "typeName" in r._def;
+	}(n)) return function(o$1, a, c) {
+		try {
+			return Promise.resolve(s(function() {
+				return Promise.resolve(n["sync" === u.mode ? "parse" : "parseAsync"](o$1, t)).then(function(e) {
+					return c.shouldUseNativeValidation && o({}, c), {
+						errors: {},
+						values: u.raw ? Object.assign({}, o$1) : e
+					};
+				});
+			}, function(r) {
+				if (function(r) {
+					return Array.isArray(null == r ? void 0 : r.issues);
+				}(r)) return {
+					values: {},
+					errors: s$1(i(r.errors, !c.shouldUseNativeValidation && "all" === c.criteriaMode), c)
+				};
+				throw r;
+			}));
+		} catch (r) {
+			return Promise.reject(r);
+		}
+	};
+	if (function(r) {
+		return "_zod" in r && "object" == typeof r._zod;
+	}(n)) return function(i, c, f) {
+		try {
+			return Promise.resolve(s(function() {
+				return Promise.resolve(("sync" === u.mode ? parse : parseAsync)(n, i, t)).then(function(e) {
+					return f.shouldUseNativeValidation && o({}, f), {
+						errors: {},
+						values: u.raw ? Object.assign({}, i) : e
+					};
+				});
+			}, function(r) {
+				if (function(r) {
+					return r instanceof $ZodError;
+				}(r)) return {
+					values: {},
+					errors: s$1(a(r.issues, !f.shouldUseNativeValidation && "all" === f.criteriaMode), f)
+				};
+				throw r;
+			}));
+		} catch (r) {
+			return Promise.reject(r);
+		}
+	};
+	throw new Error("Invalid input: not a Zod schema");
+}
+//#endregion
+//#region src/components/admin/TestCaseDetail/EditorTab/test-case-zod-schema.ts
+var import_eval_provider_enum = (/* @__PURE__ */ __commonJSMin(((exports) => {
+	Object.defineProperty(exports, "__esModule", { value: true });
+	exports.EvalProviderENUM = void 0;
+	/**
+	* LLM providers eval-svc supports for v1. Distinct from AssistProviderENUM
+	* (which lists Assist-specific providers) and any token-svc provider tracking.
+	*/
+	var EvalProviderENUM;
+	(function(EvalProviderENUM) {
+		EvalProviderENUM["ANTHROPIC"] = "ANTHROPIC";
+		EvalProviderENUM["OPENAI"] = "OPENAI";
+		EvalProviderENUM["GEMINI"] = "GEMINI";
+		EvalProviderENUM["OLLAMA"] = "OLLAMA";
+	})(EvalProviderENUM || (exports.EvalProviderENUM = EvalProviderENUM = {}));
+})))();
+var modelSelection = z.object({
+	provider: z.nativeEnum(import_eval_provider_enum.EvalProviderENUM),
+	modelId: z.string().min(1).max(200)
+});
+/** Eval types that use only programmatic comparison — no judge required. */
+var PROGRAMMATIC_ONLY = new Set([
+	import_eval_type_enum.EvalTypeENUM.JSON_EXACT,
+	import_eval_type_enum.EvalTypeENUM.JSON_SCHEMA_ONLY,
+	import_eval_type_enum.EvalTypeENUM.JSON_REQUIRED_EXACT
+]);
+/** Eval types that require a judge (evalPrompt is required). */
+var REQUIRES_JUDGE = new Set([
+	import_eval_type_enum.EvalTypeENUM.JSON_REQUIRED_CLOSE,
+	import_eval_type_enum.EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE,
+	import_eval_type_enum.EvalTypeENUM.AGENT
+]);
+var testCaseEditSchema = z.object({
+	name: z.string().min(1, "Name is required").max(200),
+	description: z.string().max(2e3).nullable().default(null),
+	systemPrompt: z.string().min(1, "System prompt is required").max(2e4),
+	userPrompt: z.string().min(1, "User prompt is required").max(2e4),
+	inputData: z.string().max(5e4).default(""),
+	evalType: z.nativeEnum(import_eval_type_enum.EvalTypeENUM),
+	expectedJson: z.unknown().nullable().default(null),
+	evalPrompt: z.string().max(2e4).nullable().default(null),
+	models: z.array(modelSelection).min(1, "At least one model is required"),
+	tags: z.array(z.string()).default([]),
+	enabled: z.boolean().default(true)
+}).superRefine((data, ctx) => {
+	if (data.evalType === import_eval_type_enum.EvalTypeENUM.AGENT) {
+		if (data.expectedJson !== null && data.expectedJson !== void 0) ctx.addIssue({
+			code: "custom",
+			path: ["expectedJson"],
+			message: "Expected JSON must be empty for AGENT mode"
+		});
+		if (!data.evalPrompt || !data.evalPrompt.trim()) ctx.addIssue({
+			code: "custom",
+			path: ["evalPrompt"],
+			message: "Eval Prompt is required for AGENT mode"
+		});
+		return;
+	}
+	if (data.expectedJson === null || data.expectedJson === void 0) ctx.addIssue({
+		code: "custom",
+		path: ["expectedJson"],
+		message: "Expected JSON is required for this eval type"
+	});
+	if (REQUIRES_JUDGE.has(data.evalType) && (!data.evalPrompt || !data.evalPrompt.trim())) ctx.addIssue({
+		code: "custom",
+		path: ["evalPrompt"],
+		message: "Eval Prompt is required for this eval mode"
+	});
+});
+/** Eval types that should show the EvalPrompt field (judge-required modes). */
+function evalTypeRequiresJudge(evalType) {
+	return REQUIRES_JUDGE.has(evalType);
+}
+/** Eval types that should show the ExpectedJson field (all non-AGENT modes). */
+function evalTypeRequiresExpectedJson(evalType) {
+	return evalType !== import_eval_type_enum.EvalTypeENUM.AGENT;
+}
+/** Eval types that use only programmatic comparison (no judge). */
+function evalTypeIsProgrammaticOnly(evalType) {
+	return PROGRAMMATIC_ONLY.has(evalType);
+}
+//#endregion
+//#region src/components/admin/TestCaseDetail/EditorTab/EvalTypePicker.tsx
+var STRINGS$12 = {
+	labels: {
+		[import_eval_type_enum.EvalTypeENUM.JSON_EXACT]: "JSON Exact",
+		[import_eval_type_enum.EvalTypeENUM.JSON_SCHEMA_ONLY]: "Schema Only",
+		[import_eval_type_enum.EvalTypeENUM.JSON_REQUIRED_EXACT]: "Required Exact",
+		[import_eval_type_enum.EvalTypeENUM.JSON_REQUIRED_CLOSE]: "Required Close",
+		[import_eval_type_enum.EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE]: "Exact Shape Close",
+		[import_eval_type_enum.EvalTypeENUM.AGENT]: "Agent"
+	},
+	descriptions: {
+		[import_eval_type_enum.EvalTypeENUM.JSON_EXACT]: "Deep-equal comparison, no extras or missing",
+		[import_eval_type_enum.EvalTypeENUM.JSON_SCHEMA_ONLY]: "Key-set equality (recursive), no extras",
+		[import_eval_type_enum.EvalTypeENUM.JSON_REQUIRED_EXACT]: "Required keys with exact values, extras allowed",
+		[import_eval_type_enum.EvalTypeENUM.JSON_REQUIRED_CLOSE]: "Required keys present + judge compares values",
+		[import_eval_type_enum.EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE]: "Shape matches + judge compares values",
+		[import_eval_type_enum.EvalTypeENUM.AGENT]: "Judge evaluates output against eval prompt"
+	}
+};
+var EVAL_TYPES = [
+	import_eval_type_enum.EvalTypeENUM.JSON_EXACT,
+	import_eval_type_enum.EvalTypeENUM.JSON_SCHEMA_ONLY,
+	import_eval_type_enum.EvalTypeENUM.JSON_REQUIRED_EXACT,
+	import_eval_type_enum.EvalTypeENUM.JSON_REQUIRED_CLOSE,
+	import_eval_type_enum.EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE,
+	import_eval_type_enum.EvalTypeENUM.AGENT
+];
+function EvalTypePicker({ value, onChange, disabled = false }) {
+	return /* @__PURE__ */ jsx("div", {
+		role: "group",
+		"aria-label": "Eval type",
+		className: "flex flex-wrap gap-2",
+		children: EVAL_TYPES.map((type) => {
+			const isSelected = value === type;
+			return /* @__PURE__ */ jsx("button", {
+				type: "button",
+				role: "radio",
+				"aria-checked": isSelected,
+				"aria-label": `${STRINGS$12.labels[type]}: ${STRINGS$12.descriptions[type]}`,
+				disabled,
+				onClick: () => onChange(type),
+				className: [
+					"px-3 py-1.5 rounded-full text-sm font-medium border transition-colors",
+					"focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500",
+					isSelected ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300 hover:border-blue-400 hover:text-blue-600",
+					disabled && "opacity-50 cursor-not-allowed"
+				].filter(Boolean).join(" "),
+				children: STRINGS$12.labels[type]
+			}, type);
+		})
+	});
+}
+//#endregion
+//#region src/components/admin/TestCaseDetail/EditorTab/ExpectedJsonField.tsx
+var STRINGS$11 = {
+	label: "Expected JSON",
+	required: "(required)",
+	optional: "(not used for Agent mode)",
+	invalidJson: "Invalid JSON — fix before saving",
+	agentHelper: "Expected JSON is not used in Agent mode. Leave this empty."
+};
+function ExpectedJsonField({ control, errors, evalType, disabled }) {
+	const isAgent = evalType === import_eval_type_enum.EvalTypeENUM.AGENT;
+	const [jsonError, setJsonError] = useState(null);
+	return /* @__PURE__ */ jsxs("div", {
+		className: "space-y-1",
+		children: [
+			/* @__PURE__ */ jsxs("label", {
+				className: "block text-sm font-medium text-gray-700",
+				children: [
+					STRINGS$11.label,
+					" ",
+					isAgent ? /* @__PURE__ */ jsx("span", {
+						className: "text-gray-400 font-normal text-xs",
+						children: STRINGS$11.optional
+					}) : /* @__PURE__ */ jsx("span", {
+						className: "text-red-500",
+						"aria-hidden": "true",
+						children: "*"
+					})
+				]
+			}),
+			isAgent ? /* @__PURE__ */ jsx("div", {
+				className: "rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-400 select-none",
+				children: STRINGS$11.agentHelper
+			}) : /* @__PURE__ */ jsx(Controller, {
+				name: "expectedJson",
+				control,
+				render: ({ field }) => {
+					return /* @__PURE__ */ jsx(JsonEditor, {
+						value: field.value === null || field.value === void 0 ? "" : typeof field.value === "string" ? field.value : JSON.stringify(field.value, null, 2),
+						onChange: (v) => {
+							setJsonError(null);
+							if (!v.trim()) {
+								field.onChange(null);
+								return;
+							}
+							try {
+								field.onChange(JSON.parse(v));
+								setJsonError(null);
+							} catch {
+								field.onChange(v);
+								setJsonError(STRINGS$11.invalidJson);
+							}
+						},
+						height: "200px",
+						readOnly: disabled
+					});
+				}
+			}),
+			jsonError && !isAgent && /* @__PURE__ */ jsx("p", {
+				className: "text-xs text-red-600",
+				role: "alert",
+				children: jsonError
+			}),
+			errors.expectedJson && /* @__PURE__ */ jsx("p", {
+				className: "text-xs text-red-600",
+				role: "alert",
+				children: errors.expectedJson.message
+			})
+		]
+	});
+}
+//#endregion
+//#region src/components/admin/TestCaseDetail/EditorTab/EvalPromptField.tsx
+var STRINGS$10 = {
+	label: "Eval Prompt",
+	required: "(required)",
+	hiddenHelper: "Not used for this eval mode — comparison is fully programmatic.",
+	placeholder: "Describe how the judge should compare the expected and actual output. E.g. \"Consider minor date formatting differences as equivalent.\""
+};
+function EvalPromptField({ register, errors, evalType, disabled }) {
+	if (!evalTypeRequiresJudge(evalType)) return /* @__PURE__ */ jsxs("div", {
+		className: "space-y-1",
+		children: [/* @__PURE__ */ jsx("label", {
+			className: "block text-sm font-medium text-gray-400",
+			children: STRINGS$10.label
+		}), /* @__PURE__ */ jsx("div", {
+			className: "rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-400 select-none",
+			children: STRINGS$10.hiddenHelper
+		})]
+	});
+	return /* @__PURE__ */ jsxs("div", {
+		className: "space-y-1",
+		children: [
+			/* @__PURE__ */ jsxs("label", {
+				htmlFor: "evalPrompt",
+				className: "block text-sm font-medium text-gray-700",
+				children: [
+					STRINGS$10.label,
+					" ",
+					/* @__PURE__ */ jsx("span", {
+						className: "text-red-500",
+						"aria-hidden": "true",
+						children: "*"
+					})
+				]
+			}),
+			/* @__PURE__ */ jsx("textarea", {
+				id: "evalPrompt",
+				rows: 10,
+				disabled,
+				placeholder: STRINGS$10.placeholder,
+				className: [
+					"w-full rounded-md border px-3 py-2 font-mono text-sm",
+					"focus:outline-none focus:ring-2 focus:ring-blue-500",
+					errors.evalPrompt ? "border-red-500" : "border-gray-300",
+					disabled && "bg-gray-50 opacity-60 cursor-not-allowed"
+				].filter(Boolean).join(" "),
+				"aria-required": "true",
+				"aria-invalid": Boolean(errors.evalPrompt),
+				"aria-describedby": errors.evalPrompt ? "evalPrompt-error" : void 0,
+				...register("evalPrompt")
+			}),
+			errors.evalPrompt && /* @__PURE__ */ jsx("p", {
+				id: "evalPrompt-error",
+				className: "text-xs text-red-600",
+				role: "alert",
+				children: errors.evalPrompt.message
+			})
+		]
+	});
+}
+//#endregion
+//#region src/components/admin/TestCaseDetail/EditorTab/ModelsPicker.tsx
+var STRINGS$9 = {
+	label: "Models",
+	required: "*",
+	addModel: "+ Add model",
+	removeModel: "Remove",
+	noModels: "No models available",
+	unconfigured: "API key not configured",
+	loading: "Loading models…",
+	providerLabels: {
+		ANTHROPIC: "Anthropic",
+		OPENAI: "OpenAI",
+		GEMINI: "Gemini",
+		OLLAMA: "Ollama"
+	},
+	emptyError: "At least one model is required"
+};
+function isModelSelected(models, provider, modelId) {
+	return models.some((m) => m.provider === provider && m.modelId === modelId);
+}
+function ModelsPicker({ value, onChange, error, disabled }) {
+	const { data: catalog, isLoading } = useCatalogModels();
+	const [open, setOpen] = useState(false);
+	const dropdownRef = useRef(null);
+	useEffect(() => {
+		if (!open) return;
+		const handler = (e) => {
+			if (dropdownRef.current && !dropdownRef.current.contains(e.target)) setOpen(false);
+		};
+		document.addEventListener("mousedown", handler);
+		return () => document.removeEventListener("mousedown", handler);
+	}, [open]);
+	const handleRemove = (provider, modelId) => {
+		onChange(value.filter((m) => !(m.provider === provider && m.modelId === modelId)));
+	};
+	const handleAdd = (provider, modelId) => {
+		if (!isModelSelected(value, provider, modelId)) onChange([...value, {
+			provider,
+			modelId
+		}]);
+		setOpen(false);
+	};
+	return /* @__PURE__ */ jsxs("div", {
+		className: "space-y-2",
+		children: [
+			/* @__PURE__ */ jsxs("label", {
+				className: "block text-sm font-medium text-gray-700",
+				children: [
+					STRINGS$9.label,
+					" ",
+					/* @__PURE__ */ jsx("span", {
+						className: "text-red-500",
+						"aria-hidden": "true",
+						children: STRINGS$9.required
+					})
+				]
+			}),
+			/* @__PURE__ */ jsx("div", {
+				className: "flex flex-wrap gap-2 min-h-[2rem]",
+				children: value.map(({ provider, modelId }) => /* @__PURE__ */ jsxs("span", {
+					className: "inline-flex items-center gap-1.5 rounded-full bg-blue-100 text-blue-800 text-xs font-medium px-3 py-1",
+					children: [
+						/* @__PURE__ */ jsx("span", {
+							className: "text-blue-500 text-xs",
+							children: STRINGS$9.providerLabels[provider] ?? provider
+						}),
+						/* @__PURE__ */ jsx("span", { children: "/" }),
+						/* @__PURE__ */ jsx("span", { children: modelId }),
+						!disabled && /* @__PURE__ */ jsx("button", {
+							type: "button",
+							onClick: () => handleRemove(provider, modelId),
+							"aria-label": `${STRINGS$9.removeModel} ${provider}/${modelId}`,
+							className: "ml-0.5 text-blue-400 hover:text-blue-700 focus-visible:outline-1 focus-visible:outline-blue-500 rounded-full",
+							children: "×"
+						})
+					]
+				}, `${provider}/${modelId}`))
+			}),
+			!disabled && /* @__PURE__ */ jsxs("div", {
+				className: "relative inline-block",
+				ref: dropdownRef,
+				children: [/* @__PURE__ */ jsx("button", {
+					type: "button",
+					onClick: () => setOpen((o) => !o),
+					"aria-haspopup": "listbox",
+					"aria-expanded": open,
+					className: "inline-flex items-center gap-1 rounded-md border border-dashed border-gray-400 px-3 py-1.5 text-sm text-gray-600 hover:border-blue-400 hover:text-blue-600 focus-visible:outline-2 focus-visible:outline-blue-500",
+					children: STRINGS$9.addModel
+				}), open && /* @__PURE__ */ jsxs("div", {
+					role: "listbox",
+					"aria-label": "Select model",
+					className: "absolute left-0 top-full mt-1 z-50 w-72 max-h-80 overflow-y-auto rounded-md border border-gray-200 bg-white shadow-lg",
+					children: [
+						isLoading && /* @__PURE__ */ jsx("div", {
+							className: "px-3 py-2 text-sm text-gray-400",
+							children: STRINGS$9.loading
+						}),
+						!isLoading && !catalog?.providers?.length && /* @__PURE__ */ jsx("div", {
+							className: "px-3 py-2 text-sm text-gray-400",
+							children: STRINGS$9.noModels
+						}),
+						catalog?.providers?.map((providerEntry) => {
+							const providerLabel = STRINGS$9.providerLabels[providerEntry.provider] ?? providerEntry.provider;
+							const isConfigured = providerEntry.configured;
+							return /* @__PURE__ */ jsxs("div", { children: [/* @__PURE__ */ jsxs("div", {
+								className: ["px-3 py-1.5 text-xs font-semibold uppercase tracking-wider", isConfigured ? "text-gray-500 bg-gray-50" : "text-gray-300 bg-gray-50"].join(" "),
+								children: [providerLabel, !isConfigured && /* @__PURE__ */ jsxs("span", {
+									className: "ml-1 normal-case font-normal tracking-normal text-gray-300",
+									children: ["— ", STRINGS$9.unconfigured]
+								})]
+							}), providerEntry.models.map((model) => {
+								const alreadySelected = isModelSelected(value, providerEntry.provider, model.modelId);
+								const isDisabled = !isConfigured || alreadySelected;
+								return /* @__PURE__ */ jsxs("button", {
+									type: "button",
+									role: "option",
+									"aria-selected": alreadySelected,
+									"aria-disabled": isDisabled,
+									disabled: isDisabled,
+									onClick: () => handleAdd(providerEntry.provider, model.modelId),
+									title: !isConfigured ? STRINGS$9.unconfigured : void 0,
+									className: ["w-full text-left px-4 py-2 text-sm", isDisabled ? "text-gray-300 cursor-not-allowed" : "text-gray-700 hover:bg-blue-50 hover:text-blue-700 cursor-pointer"].join(" "),
+									children: [model.label || model.modelId, alreadySelected && /* @__PURE__ */ jsx("span", {
+										className: "ml-2 text-blue-400 text-xs",
+										children: "✓ added"
+									})]
+								}, model.modelId);
+							})] }, providerEntry.provider);
+						})
+					]
+				})]
+			}),
+			error && /* @__PURE__ */ jsx("p", {
+				className: "text-xs text-red-600",
+				role: "alert",
+				children: error
+			})
+		]
+	});
+}
+//#endregion
+//#region src/components/admin/TestCaseDetail/EditorTab/InputDataField.tsx
+var STRINGS$8 = {
+	label: "Input Data",
+	toggleText: "Text",
+	toggleJson: "JSON",
+	placeholder: "Enter the input payload the model will receive…"
+};
+function InputDataField({ register, value, onChange, disabled }) {
+	const [mode, setMode] = useState("text");
+	const { ref, ...registerRest } = register("inputData");
+	return /* @__PURE__ */ jsxs("div", {
+		className: "space-y-1",
+		children: [/* @__PURE__ */ jsxs("div", {
+			className: "flex items-center justify-between",
+			children: [/* @__PURE__ */ jsx("label", {
+				htmlFor: "inputData",
+				className: "block text-sm font-medium text-gray-700",
+				children: STRINGS$8.label
+			}), /* @__PURE__ */ jsxs("div", {
+				role: "group",
+				"aria-label": "Input data format",
+				className: "inline-flex rounded-md border border-gray-300 overflow-hidden text-xs",
+				children: [/* @__PURE__ */ jsx("button", {
+					type: "button",
+					"aria-pressed": mode === "text",
+					onClick: () => setMode("text"),
+					className: ["px-2 py-0.5 font-medium transition-colors", mode === "text" ? "bg-blue-600 text-white" : "bg-white text-gray-600 hover:bg-gray-50"].join(" "),
+					children: STRINGS$8.toggleText
+				}), /* @__PURE__ */ jsx("button", {
+					type: "button",
+					"aria-pressed": mode === "json",
+					onClick: () => setMode("json"),
+					className: ["px-2 py-0.5 font-medium transition-colors", mode === "json" ? "bg-blue-600 text-white" : "bg-white text-gray-600 hover:bg-gray-50"].join(" "),
+					children: STRINGS$8.toggleJson
+				})]
+			})]
+		}), mode === "json" ? /* @__PURE__ */ jsx(JsonEditor, {
+			value,
+			onChange,
+			height: "160px",
+			readOnly: disabled
+		}) : /* @__PURE__ */ jsx("textarea", {
+			id: "inputData",
+			rows: 6,
+			disabled,
+			placeholder: STRINGS$8.placeholder,
+			value,
+			ref,
+			...registerRest,
+			onChange: (e) => onChange(e.target.value),
+			className: [
+				"w-full rounded-md border border-gray-300 px-3 py-2 text-sm",
+				"focus:outline-none focus:ring-2 focus:ring-blue-500",
+				disabled && "bg-gray-50 opacity-60 cursor-not-allowed"
+			].filter(Boolean).join(" ")
+		})]
+	});
+}
+//#endregion
+//#region src/components/admin/TestCaseDetail/EditorTab/TestCaseEditor.tsx
+var STRINGS$7 = {
+	labels: {
+		name: "Name",
+		description: "Description",
+		systemPrompt: "System Prompt",
+		userPrompt: "User Prompt",
+		evalType: "Eval Type",
+		tags: "Tags",
+		enabled: "Enabled"
+	},
+	placeholders: {
+		name: "e.g. billing-invoice-extraction-v1",
+		description: "Optional description of what this test case evaluates",
+		systemPrompt: "Instructions for the model under test…",
+		userPrompt: "The user message the model will receive…",
+		tags: "comma-separated tags, e.g. billing, invoice"
+	},
+	buttons: {
+		cancel: "Cancel",
+		clone: "Clone",
+		save: "Save",
+		saveAndRun: "Save & Run"
+	},
+	errors: {
+		saveFailed: "Save failed. Please try again.",
+		saveAndRunFailed: "Save & Run failed. Please try again.",
+		cloneFailed: "Clone failed. Please enter a name for the copy."
+	},
+	status: {
+		saving: "Saving…",
+		saved: "Saved"
+	}
+};
+var DEFAULT_VALUES = {
+	name: "",
+	description: null,
+	systemPrompt: "",
+	userPrompt: "",
+	inputData: "",
+	evalType: import_eval_type_enum.EvalTypeENUM.JSON_REQUIRED_CLOSE,
+	expectedJson: null,
+	evalPrompt: null,
+	models: [],
+	tags: [],
+	enabled: true
+};
+function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSuccess }) {
+	const isEdit = mode === "edit" && Boolean(testCaseId);
+	const { data: existing, isLoading } = useTestCase(testCaseId ?? "");
+	const { register, control, handleSubmit, watch, reset, setValue, setError, formState: { errors, isSubmitting } } = useForm({
+		resolver: u(testCaseEditSchema),
+		defaultValues: DEFAULT_VALUES
+	});
+	useEffect(() => {
+		if (existing) reset({
+			name: existing.name,
+			description: existing.description ?? null,
+			systemPrompt: existing.systemPrompt,
+			userPrompt: existing.userPrompt,
+			inputData: existing.inputData,
+			evalType: existing.evalType,
+			expectedJson: existing.expectedJson ?? null,
+			evalPrompt: existing.evalPrompt ?? null,
+			models: existing.models ?? [],
+			tags: existing.tags ?? [],
+			enabled: existing.enabled
+		});
+	}, [existing, reset]);
+	const evalType = watch("evalType");
+	const inputDataValue = watch("inputData");
+	watch("models");
+	const createMutation = useCreateTestCase();
+	const updateMutation = useUpdateTestCase();
+	const cloneMutation = useCloneTestCase();
+	const saveAndRunMutation = useSaveAndRun();
+	const [statusMsg, setStatusMsg] = React.useState(null);
+	const [globalError, setGlobalError] = React.useState(null);
+	const applyApiError = (err, fallbackMsg) => {
+		const parsed = parseEvalSvcError(err);
+		if (parsed.field) setError(parsed.field, { message: parsed.message });
+		else setGlobalError(parsed.message || fallbackMsg);
+	};
+	/** Convert form values (null for empty optionals) to DTO shape (undefined for empty optionals). */
+	const toDto = (data) => ({
+		...data,
+		description: data.description ?? void 0,
+		evalPrompt: data.evalPrompt ?? void 0,
+		expectedJson: data.expectedJson ?? void 0
+	});
+	const onSave = handleSubmit(async (data) => {
+		setGlobalError(null);
+		setStatusMsg(STRINGS$7.status.saving);
+		try {
+			if (isEdit && testCaseId) await updateMutation.mutateAsync({
+				id: testCaseId,
+				dto: toDto(data)
+			});
+			else await createMutation.mutateAsync(toDto(data));
+			setStatusMsg(STRINGS$7.status.saved);
+			setTimeout(() => setStatusMsg(null), 2e3);
+		} catch (err) {
+			setStatusMsg(null);
+			applyApiError(err, STRINGS$7.errors.saveFailed);
+		}
+	});
+	const onSaveAndRunClick = handleSubmit(async (data) => {
+		setGlobalError(null);
+		setStatusMsg(STRINGS$7.status.saving);
+		try {
+			let id = testCaseId;
+			if (isEdit && testCaseId) onSaveAndRun((await saveAndRunMutation.mutateAsync({
+				id: testCaseId,
+				dto: toDto(data)
+			})).runId);
+			else {
+				id = (await createMutation.mutateAsync(toDto(data))).id;
+				onSaveAndRun((await saveAndRunMutation.mutateAsync({
+					id,
+					dto: toDto(data)
+				})).runId);
+			}
+			setStatusMsg(null);
+		} catch (err) {
+			setStatusMsg(null);
+			applyApiError(err, STRINGS$7.errors.saveAndRunFailed);
+		}
+	});
+	const onClone = async () => {
+		if (!testCaseId) return;
+		const clonedName = prompt("Name for the cloned test case:", `Copy of ${existing?.name ?? ""}`);
+		if (!clonedName) return;
+		try {
+			const cloned = await cloneMutation.mutateAsync({
+				id: testCaseId,
+				name: clonedName
+			});
+			onCloneSuccess?.(cloned.id);
+		} catch {
+			setGlobalError(STRINGS$7.errors.cloneFailed);
+		}
+	};
+	if (isLoading && isEdit) return /* @__PURE__ */ jsx("div", {
+		"data-testid": "editor-tab",
+		className: "flex items-center justify-center py-12 text-gray-400 text-sm",
+		children: "Loading…"
+	});
+	const isBusy = isSubmitting || createMutation.isPending || updateMutation.isPending || saveAndRunMutation.isPending;
+	return /* @__PURE__ */ jsxs("form", {
+		"data-testid": "editor-tab",
+		onSubmit: onSave,
+		noValidate: true,
+		className: "space-y-6 max-w-4xl",
+		children: [
+			/* @__PURE__ */ jsxs("div", {
+				className: "space-y-1",
+				children: [
+					/* @__PURE__ */ jsxs("label", {
+						htmlFor: "name",
+						className: "block text-sm font-medium text-gray-700",
+						children: [
+							STRINGS$7.labels.name,
+							" ",
+							/* @__PURE__ */ jsx("span", {
+								className: "text-red-500",
+								"aria-hidden": "true",
+								children: "*"
+							})
+						]
+					}),
+					/* @__PURE__ */ jsx("input", {
+						id: "name",
+						type: "text",
+						placeholder: STRINGS$7.placeholders.name,
+						disabled: isBusy,
+						"aria-required": "true",
+						"aria-invalid": Boolean(errors.name),
+						className: ["w-full rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500", errors.name ? "border-red-500" : "border-gray-300"].join(" "),
+						...register("name")
+					}),
+					errors.name && /* @__PURE__ */ jsx("p", {
+						className: "text-xs text-red-600",
+						role: "alert",
+						children: errors.name.message
+					})
+				]
+			}),
+			/* @__PURE__ */ jsxs("div", {
+				className: "space-y-1",
+				children: [/* @__PURE__ */ jsx("label", {
+					htmlFor: "description",
+					className: "block text-sm font-medium text-gray-700",
+					children: STRINGS$7.labels.description
+				}), /* @__PURE__ */ jsx("textarea", {
+					id: "description",
+					rows: 2,
+					disabled: isBusy,
+					placeholder: STRINGS$7.placeholders.description,
+					className: "w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500",
+					...register("description")
+				})]
+			}),
+			/* @__PURE__ */ jsxs("div", {
+				className: "space-y-1",
+				children: [
+					/* @__PURE__ */ jsxs("label", {
+						htmlFor: "systemPrompt",
+						className: "block text-sm font-medium text-gray-700",
+						children: [
+							STRINGS$7.labels.systemPrompt,
+							" ",
+							/* @__PURE__ */ jsx("span", {
+								className: "text-red-500",
+								"aria-hidden": "true",
+								children: "*"
+							})
+						]
+					}),
+					/* @__PURE__ */ jsx("textarea", {
+						id: "systemPrompt",
+						rows: 5,
+						disabled: isBusy,
+						placeholder: STRINGS$7.placeholders.systemPrompt,
+						"aria-required": "true",
+						"aria-invalid": Boolean(errors.systemPrompt),
+						className: ["w-full rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500", errors.systemPrompt ? "border-red-500" : "border-gray-300"].join(" "),
+						...register("systemPrompt")
+					}),
+					errors.systemPrompt && /* @__PURE__ */ jsx("p", {
+						className: "text-xs text-red-600",
+						role: "alert",
+						children: errors.systemPrompt.message
+					})
+				]
+			}),
+			/* @__PURE__ */ jsxs("div", {
+				className: "space-y-1",
+				children: [
+					/* @__PURE__ */ jsxs("label", {
+						htmlFor: "userPrompt",
+						className: "block text-sm font-medium text-gray-700",
+						children: [
+							STRINGS$7.labels.userPrompt,
+							" ",
+							/* @__PURE__ */ jsx("span", {
+								className: "text-red-500",
+								"aria-hidden": "true",
+								children: "*"
+							})
+						]
+					}),
+					/* @__PURE__ */ jsx("textarea", {
+						id: "userPrompt",
+						rows: 5,
+						disabled: isBusy,
+						placeholder: STRINGS$7.placeholders.userPrompt,
+						"aria-required": "true",
+						"aria-invalid": Boolean(errors.userPrompt),
+						className: ["w-full rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500", errors.userPrompt ? "border-red-500" : "border-gray-300"].join(" "),
+						...register("userPrompt")
+					}),
+					errors.userPrompt && /* @__PURE__ */ jsx("p", {
+						className: "text-xs text-red-600",
+						role: "alert",
+						children: errors.userPrompt.message
+					})
+				]
+			}),
+			/* @__PURE__ */ jsxs("div", {
+				className: "space-y-2",
+				children: [/* @__PURE__ */ jsxs("label", {
+					className: "block text-sm font-medium text-gray-700",
+					children: [
+						STRINGS$7.labels.evalType,
+						" ",
+						/* @__PURE__ */ jsx("span", {
+							className: "text-red-500",
+							"aria-hidden": "true",
+							children: "*"
+						})
+					]
+				}), /* @__PURE__ */ jsx(Controller, {
+					name: "evalType",
+					control,
+					render: ({ field }) => /* @__PURE__ */ jsx(EvalTypePicker, {
+						value: field.value,
+						onChange: field.onChange,
+						disabled: isBusy
+					})
+				})]
+			}),
+			/* @__PURE__ */ jsx(InputDataField, {
+				register,
+				value: inputDataValue,
+				onChange: (v) => setValue("inputData", v, { shouldValidate: true }),
+				disabled: isBusy
+			}),
+			/* @__PURE__ */ jsx(ExpectedJsonField, {
+				control,
+				errors,
+				evalType,
+				disabled: isBusy
+			}),
+			/* @__PURE__ */ jsx(EvalPromptField, {
+				register,
+				errors,
+				evalType,
+				disabled: isBusy
+			}),
+			/* @__PURE__ */ jsx(Controller, {
+				name: "models",
+				control,
+				render: ({ field, fieldState }) => /* @__PURE__ */ jsx(ModelsPicker, {
+					value: field.value,
+					onChange: field.onChange,
+					error: fieldState.error?.message,
+					disabled: isBusy
+				})
+			}),
+			/* @__PURE__ */ jsxs("div", {
+				className: "space-y-1",
+				children: [/* @__PURE__ */ jsx("label", {
+					htmlFor: "tags",
+					className: "block text-sm font-medium text-gray-700",
+					children: STRINGS$7.labels.tags
+				}), /* @__PURE__ */ jsx("input", {
+					id: "tags",
+					type: "text",
+					disabled: isBusy,
+					placeholder: STRINGS$7.placeholders.tags,
+					className: "w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500",
+					value: (watch("tags") ?? []).join(", "),
+					onChange: (e) => {
+						setValue("tags", e.target.value.split(",").map((t) => t.trim()).filter(Boolean), { shouldValidate: true });
+					}
+				})]
+			}),
+			/* @__PURE__ */ jsxs("div", {
+				className: "flex items-center gap-2",
+				children: [/* @__PURE__ */ jsx(Controller, {
+					name: "enabled",
+					control,
+					render: ({ field }) => /* @__PURE__ */ jsx("input", {
+						id: "enabled",
+						type: "checkbox",
+						checked: field.value,
+						onChange: field.onChange,
+						disabled: isBusy,
+						className: "h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+					})
+				}), /* @__PURE__ */ jsx("label", {
+					htmlFor: "enabled",
+					className: "text-sm text-gray-700",
+					children: STRINGS$7.labels.enabled
+				})]
+			}),
+			globalError && /* @__PURE__ */ jsx("div", {
+				className: "rounded-md bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700",
+				role: "alert",
+				children: globalError
+			}),
+			/* @__PURE__ */ jsxs("div", {
+				className: "flex items-center gap-3 pt-2",
+				children: [
+					onCancel && /* @__PURE__ */ jsx("button", {
+						type: "button",
+						onClick: onCancel,
+						disabled: isBusy,
+						className: "rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50",
+						children: STRINGS$7.buttons.cancel
+					}),
+					isEdit && testCaseId && /* @__PURE__ */ jsx("button", {
+						type: "button",
+						onClick: onClone,
+						disabled: isBusy || cloneMutation.isPending,
+						className: "rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50",
+						children: STRINGS$7.buttons.clone
+					}),
+					/* @__PURE__ */ jsx("button", {
+						type: "submit",
+						disabled: isBusy,
+						className: "rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50",
+						children: statusMsg ?? STRINGS$7.buttons.save
+					}),
+					/* @__PURE__ */ jsx("button", {
+						type: "button",
+						onClick: onSaveAndRunClick,
+						disabled: isBusy,
+						className: "rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50",
+						children: STRINGS$7.buttons.saveAndRun
+					})
+				]
+			})
+		]
+	});
+}
+//#endregion
+//#region src/components/admin/TestCaseDetail/ResultsTab/ProgrammaticDiffView.tsx
+var import_eval_run_cell_status_enum = (/* @__PURE__ */ __commonJSMin(((exports) => {
+	Object.defineProperty(exports, "__esModule", { value: true });
+	exports.EvalRunCellStatusENUM = void 0;
+	/**
+	* Per-cell outcome. PASSED/FAILED are validation outcomes; ERRORED is a real
+	* error in the provider/judge call; SKIPPED means CostGuard drained this cell.
+	*/
+	var EvalRunCellStatusENUM;
+	(function(EvalRunCellStatusENUM) {
+		EvalRunCellStatusENUM["PENDING"] = "PENDING";
+		EvalRunCellStatusENUM["RUNNING"] = "RUNNING";
+		EvalRunCellStatusENUM["PASSED"] = "PASSED";
+		EvalRunCellStatusENUM["FAILED"] = "FAILED";
+		EvalRunCellStatusENUM["ERRORED"] = "ERRORED";
+		EvalRunCellStatusENUM["SKIPPED"] = "SKIPPED";
+	})(EvalRunCellStatusENUM || (exports.EvalRunCellStatusENUM = EvalRunCellStatusENUM = {}));
+})))();
+var STRINGS$6 = {
+	expected: "Expected",
+	captured: "Actual",
+	missingKeys: "Missing keys:",
+	extraKeys: "Extra keys:",
+	diffPaths: "Value differences:",
+	noExpected: "(none)",
+	noCaptured: "(none)",
+	noDiff: "No differences detected"
+};
+function prettyPrint(value) {
+	if (value === null || value === void 0) return "(empty)";
+	try {
+		return JSON.stringify(value, null, 2);
+	} catch {
+		return String(value);
+	}
+}
+function highlightDiffPaths(json, diffPaths) {
+	if (!diffPaths.length) return /* @__PURE__ */ jsx(Fragment, { children: json });
+	const lines = json.split("\n");
+	return /* @__PURE__ */ jsx(Fragment, { children: lines.map((line, i) => {
+		return /* @__PURE__ */ jsxs("span", { children: [diffPaths.some((path) => line.includes(`"${path.split(".").pop()}"`)) ? /* @__PURE__ */ jsx("span", {
+			className: "bg-red-100 text-red-800",
+			children: line
+		}) : line, i < lines.length - 1 ? "\n" : ""] }, i);
+	}) });
+}
+function ProgrammaticDiffView({ expectedJson, capturedJson, diffSummary }) {
+	const expectedStr = prettyPrint(expectedJson);
+	const capturedStr = prettyPrint(capturedJson);
+	const paths = diffSummary?.diffPaths ?? [];
+	return /* @__PURE__ */ jsxs("div", {
+		className: "space-y-3",
+		children: [/* @__PURE__ */ jsxs("div", {
+			className: "grid grid-cols-2 gap-3",
+			children: [/* @__PURE__ */ jsxs("div", {
+				className: "space-y-1",
+				children: [/* @__PURE__ */ jsx("div", {
+					className: "text-xs font-semibold text-gray-500 uppercase tracking-wide",
+					children: STRINGS$6.expected
+				}), /* @__PURE__ */ jsx("pre", {
+					className: "overflow-auto max-h-64 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-mono whitespace-pre",
+					tabIndex: 0,
+					"aria-label": STRINGS$6.expected,
+					children: highlightDiffPaths(expectedStr, paths)
+				})]
+			}), /* @__PURE__ */ jsxs("div", {
+				className: "space-y-1",
+				children: [/* @__PURE__ */ jsx("div", {
+					className: "text-xs font-semibold text-gray-500 uppercase tracking-wide",
+					children: STRINGS$6.captured
+				}), /* @__PURE__ */ jsx("pre", {
+					className: "overflow-auto max-h-64 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-mono whitespace-pre",
+					tabIndex: 0,
+					"aria-label": STRINGS$6.captured,
+					children: highlightDiffPaths(capturedStr, paths)
+				})]
+			})]
+		}), diffSummary ? /* @__PURE__ */ jsxs("div", {
+			className: "space-y-2 text-xs",
+			children: [
+				diffSummary.missingKeys.length > 0 && /* @__PURE__ */ jsxs("div", { children: [
+					/* @__PURE__ */ jsx("span", {
+						className: "font-semibold text-red-700",
+						children: STRINGS$6.missingKeys
+					}),
+					" ",
+					/* @__PURE__ */ jsx("span", {
+						className: "text-red-600",
+						children: diffSummary.missingKeys.join(", ")
+					})
+				] }),
+				diffSummary.extraKeys.length > 0 && /* @__PURE__ */ jsxs("div", { children: [
+					/* @__PURE__ */ jsx("span", {
+						className: "font-semibold text-yellow-700",
+						children: STRINGS$6.extraKeys
+					}),
+					" ",
+					/* @__PURE__ */ jsx("span", {
+						className: "text-yellow-600",
+						children: diffSummary.extraKeys.join(", ")
+					})
+				] }),
+				diffSummary.diffPaths.length > 0 && /* @__PURE__ */ jsxs("div", { children: [
+					/* @__PURE__ */ jsx("span", {
+						className: "font-semibold text-orange-700",
+						children: STRINGS$6.diffPaths
+					}),
+					" ",
+					/* @__PURE__ */ jsx("span", {
+						className: "text-orange-600",
+						children: diffSummary.diffPaths.join(", ")
+					})
+				] }),
+				!diffSummary.missingKeys.length && !diffSummary.extraKeys.length && !diffSummary.diffPaths.length && /* @__PURE__ */ jsx("div", {
+					className: "text-green-600",
+					children: STRINGS$6.noDiff
+				})
+			]
+		}) : null]
+	});
+}
+//#endregion
+//#region src/components/admin/TestCaseDetail/ResultsTab/JudgeVerdictView.tsx
+var STRINGS$5 = {
+	equivalent: "Equivalent",
+	notEquivalent: "Not Equivalent",
+	judgeLabel: "Judge:",
+	defaultJudge: "default",
+	nullVerdict: "Judge has not run yet",
+	judgeUnavailable: "Judge unavailable"
+};
+function JudgeVerdictView({ verdict, judgeModel, errorCode }) {
+	if (verdict === null || verdict === void 0) return /* @__PURE__ */ jsx("div", {
+		className: "rounded-md border border-gray-200 bg-gray-50 px-4 py-3",
+		children: /* @__PURE__ */ jsx("p", {
+			className: "text-sm text-gray-400",
+			children: errorCode === "JUDGE_UNAVAILABLE" ? STRINGS$5.judgeUnavailable : STRINGS$5.nullVerdict
+		})
+	});
+	return /* @__PURE__ */ jsxs("div", {
+		className: ["rounded-md border px-4 py-3 space-y-2", verdict.equivalent ? "border-green-200 bg-green-50" : "border-red-200 bg-red-50"].join(" "),
+		role: "region",
+		"aria-label": verdict.equivalent ? STRINGS$5.equivalent : STRINGS$5.notEquivalent,
+		children: [
+			/* @__PURE__ */ jsx("div", {
+				className: "flex items-center gap-2",
+				children: /* @__PURE__ */ jsx("span", {
+					className: ["text-sm font-semibold", verdict.equivalent ? "text-green-700" : "text-red-700"].join(" "),
+					"aria-live": "polite",
+					children: verdict.equivalent ? `✓ ${STRINGS$5.equivalent}` : `✗ ${STRINGS$5.notEquivalent}`
+				})
+			}),
+			verdict.reasoning && /* @__PURE__ */ jsx("p", {
+				className: ["text-sm", verdict.equivalent ? "text-green-800" : "text-red-800"].join(" "),
+				children: verdict.reasoning
+			}),
+			/* @__PURE__ */ jsxs("p", {
+				className: "text-xs text-gray-400",
+				children: [
+					STRINGS$5.judgeLabel,
+					" ",
+					judgeModel ?? STRINGS$5.defaultJudge
+				]
+			})
+		]
+	});
+}
+//#endregion
+//#region src/components/admin/TestCaseDetail/ResultsTab/ModelResultRow.tsx
+var STRINGS$4 = {
+	rerun: "↻ Re-run",
+	expand: "Expand",
+	collapse: "Collapse",
+	pending: "Pending",
+	running: "Running…",
+	passed: "Passed",
+	failed: "Failed",
+	errored: "Error",
+	statusLabels: {
+		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.PENDING]: "Pending",
+		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.RUNNING]: "Running",
+		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.PASSED]: "Passed",
+		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.FAILED]: "Failed",
+		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.ERRORED]: "Error",
+		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.SKIPPED]: "Skipped"
+	},
+	providerLabels: {
+		ANTHROPIC: "Anthropic",
+		OPENAI: "OpenAI",
+		GEMINI: "Gemini",
+		OLLAMA: "Ollama"
+	},
+	tokensLabel: "tokens",
+	costLabel: "cost",
+	latencyLabel: "ms"
+};
+function StatusPill({ status }) {
+	const color = {
+		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.PENDING]: "bg-gray-100 text-gray-600",
+		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.RUNNING]: "bg-blue-100 text-blue-700 animate-pulse",
+		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.PASSED]: "bg-green-100 text-green-700",
+		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.FAILED]: "bg-red-100 text-red-700",
+		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.ERRORED]: "bg-yellow-100 text-yellow-700",
+		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.SKIPPED]: "bg-gray-100 text-gray-400"
+	}[status] ?? "bg-gray-100 text-gray-500";
+	const label = STRINGS$4.statusLabels[status] ?? status;
+	return /* @__PURE__ */ jsxs("span", {
+		className: `inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${color}`,
+		"aria-label": `Status: ${label}`,
+		children: [status === import_eval_run_cell_status_enum.EvalRunCellStatusENUM.RUNNING && /* @__PURE__ */ jsx("span", {
+			className: "mr-1 inline-block h-2 w-2 rounded-full bg-blue-500 animate-ping",
+			"aria-hidden": "true"
+		}), label]
+	});
+}
+function ModelResultRow({ cell, expectedJson, onRerun }) {
+	const [expanded, setExpanded] = useState(false);
+	const isRunning = cell.status === import_eval_run_cell_status_enum.EvalRunCellStatusENUM.RUNNING;
+	const isPending = cell.status === import_eval_run_cell_status_enum.EvalRunCellStatusENUM.PENDING;
+	const isTerminal = !isRunning && !isPending;
+	const providerLabel = STRINGS$4.providerLabels[cell.provider] ?? cell.provider;
+	const costDisplay = cell.costUsd !== null && cell.costUsd !== void 0 ? `$${Number(cell.costUsd).toFixed(4)}` : "—";
+	const diffSummary = cell.diffSummary;
+	const judgeVerdict = cell.judgeVerdict;
+	const hasProgrammaticDiff = diffSummary !== null && diffSummary !== void 0 && isTerminal;
+	const hasJudge = judgeVerdict !== null && judgeVerdict !== void 0 && isTerminal;
+	return /* @__PURE__ */ jsxs("div", {
+		className: "rounded-md border border-gray-200 overflow-hidden",
+		children: [/* @__PURE__ */ jsxs("div", {
+			className: ["flex items-center gap-3 px-4 py-3", "hover:bg-gray-50 transition-colors"].join(" "),
+			children: [/* @__PURE__ */ jsxs("button", {
+				type: "button",
+				"aria-expanded": expanded,
+				"aria-label": `${providerLabel}/${cell.modelId} ${expanded ? STRINGS$4.collapse : STRINGS$4.expand}`,
+				onClick: () => isTerminal && setExpanded((e) => !e),
+				disabled: !isTerminal,
+				className: ["flex flex-1 items-center gap-3 min-w-0 text-left", !isTerminal && "cursor-default"].filter(Boolean).join(" "),
+				children: [
+					/* @__PURE__ */ jsxs("span", {
+						className: "flex-1 min-w-0",
+						children: [/* @__PURE__ */ jsx("span", {
+							className: "text-xs text-gray-400 mr-1",
+							children: providerLabel
+						}), /* @__PURE__ */ jsx("span", {
+							className: "text-sm font-medium text-gray-800 truncate",
+							children: cell.modelId
+						})]
+					}),
+					/* @__PURE__ */ jsx(StatusPill, { status: cell.status }),
+					isTerminal && /* @__PURE__ */ jsxs(Fragment, { children: [
+						/* @__PURE__ */ jsxs("span", {
+							className: "text-xs text-gray-400 tabular-nums",
+							"aria-label": `${STRINGS$4.latencyLabel} ${cell.latencyMs}`,
+							children: [cell.latencyMs, "ms"]
+						}),
+						/* @__PURE__ */ jsxs("span", {
+							className: "text-xs text-gray-400 tabular-nums",
+							"aria-label": `tokens in: ${cell.tokensIn}, out: ${cell.tokensOut}`,
+							children: [
+								cell.tokensIn,
+								"/",
+								cell.tokensOut,
+								"t"
+							]
+						}),
+						/* @__PURE__ */ jsx("span", {
+							className: "text-xs text-gray-500 font-medium tabular-nums",
+							"aria-label": `cost: ${costDisplay}`,
+							children: costDisplay
+						})
+					] }),
+					isTerminal && /* @__PURE__ */ jsx("span", {
+						className: "text-gray-400 text-xs",
+						"aria-hidden": "true",
+						children: expanded ? "▲" : "▼"
+					})
+				]
+			}), /* @__PURE__ */ jsx("button", {
+				type: "button",
+				onClick: onRerun,
+				disabled: isRunning,
+				"aria-label": `${STRINGS$4.rerun} ${providerLabel}/${cell.modelId}`,
+				className: "ml-1 rounded px-2 py-0.5 text-xs border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500",
+				children: STRINGS$4.rerun
+			})]
+		}), expanded && isTerminal && /* @__PURE__ */ jsxs("div", {
+			className: "border-t border-gray-200 px-4 py-4 space-y-4 bg-white",
+			children: [
+				(isRunning || isPending) && /* @__PURE__ */ jsxs("div", {
+					className: "flex items-center gap-2 text-sm text-blue-600",
+					children: [/* @__PURE__ */ jsx("span", {
+						className: "inline-block h-4 w-4 rounded-full border-2 border-blue-500 border-t-transparent animate-spin",
+						"aria-hidden": "true"
+					}), STRINGS$4.running]
+				}),
+				cell.status === import_eval_run_cell_status_enum.EvalRunCellStatusENUM.ERRORED && /* @__PURE__ */ jsxs("div", {
+					className: "rounded-md border border-yellow-200 bg-yellow-50 px-4 py-3",
+					children: [/* @__PURE__ */ jsx("p", {
+						className: "text-sm font-semibold text-yellow-800",
+						children: cell.errorCode ?? "UNKNOWN_ERROR"
+					}), cell.errorMessage && /* @__PURE__ */ jsx("p", {
+						className: "mt-1 text-xs text-yellow-700",
+						children: cell.errorMessage
+					})]
+				}),
+				hasProgrammaticDiff && /* @__PURE__ */ jsx(ProgrammaticDiffView, {
+					expectedJson,
+					capturedJson: cell.capturedJson,
+					diffSummary
+				}),
+				hasJudge && /* @__PURE__ */ jsx(JudgeVerdictView, {
+					verdict: judgeVerdict,
+					errorCode: cell.errorCode
+				}),
+				cell.status !== import_eval_run_cell_status_enum.EvalRunCellStatusENUM.ERRORED && !hasProgrammaticDiff && !hasJudge && cell.capturedOutput && /* @__PURE__ */ jsx("pre", {
+					className: "overflow-auto max-h-64 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-mono whitespace-pre-wrap",
+					children: cell.capturedOutput
+				})
+			]
+		})]
+	});
+}
+//#endregion
+//#region src/components/admin/TestCaseDetail/ResultsTab/RunResultsView.tsx
+var STRINGS$3 = {
+	rerunAll: "↻ Re-run all",
+	passedOf: "passed",
+	totalCost: "Total cost:",
+	triggeredBy: "Triggered by:",
+	startedAt: "Started:",
+	unknown: "unknown",
+	loading: "Loading results…",
+	waitingForCells: "Waiting for cells…",
+	runStatus: {
+		PENDING: "Pending",
+		RUNNING: "Running",
+		COMPLETED: "Completed",
+		FAILED: "Failed"
+	},
+	statusColors: {
+		PENDING: "bg-gray-100 text-gray-600",
+		RUNNING: "bg-blue-100 text-blue-700",
+		COMPLETED: "bg-green-100 text-green-700",
+		FAILED: "bg-red-100 text-red-700"
+	}
+};
+function formatCost$1(cost) {
+	return `$${cost.toFixed(4)}`;
+}
+function formatDate(dateStr) {
+	if (!dateStr) return "—";
+	try {
+		return new Date(dateStr).toLocaleString();
+	} catch {
+		return dateStr;
+	}
+}
+function RunHeaderSkeleton() {
+	return /* @__PURE__ */ jsxs("div", {
+		className: "rounded-md border border-gray-200 bg-gray-50 px-4 py-4 animate-pulse",
+		children: [/* @__PURE__ */ jsx("div", { className: "h-4 bg-gray-200 rounded w-1/3 mb-2" }), /* @__PURE__ */ jsx("div", { className: "h-3 bg-gray-200 rounded w-1/4" })]
+	});
+}
+function CellSkeleton() {
+	return /* @__PURE__ */ jsx("div", {
+		className: "rounded-md border border-gray-200 px-4 py-3 animate-pulse",
+		children: /* @__PURE__ */ jsxs("div", {
+			className: "flex items-center gap-3",
+			children: [/* @__PURE__ */ jsx("div", { className: "flex-1 h-4 bg-gray-200 rounded" }), /* @__PURE__ */ jsx("div", { className: "h-5 w-16 bg-gray-200 rounded-full" })]
+		})
+	});
+}
+function RunResultsView({ runId, testCaseId, onRerunAll }) {
+	const { data: run, isLoading: runLoading } = useRun(runId);
+	const { data: cellsResp, isLoading: cellsLoading } = useRunCells(runId);
+	useRunEventsSse(runId);
+	const rerunCellMutation = useRerunCell();
+	const rerunRunMutation = useRerunRun();
+	const cells = cellsResp?.items ?? [];
+	const expectedJson = (run?.testCaseSnapshot)?.expectedJson ?? null;
+	const handleRerunAll = async () => {
+		const result = await rerunRunMutation.mutateAsync({ testCaseId });
+		onRerunAll?.(result.runId);
+	};
+	if (runLoading) return /* @__PURE__ */ jsx("div", {
+		"data-testid": "results-tab",
+		children: /* @__PURE__ */ jsx(RunHeaderSkeleton, {})
+	});
+	if (!run) return /* @__PURE__ */ jsx("div", {
+		"data-testid": "results-tab",
+		className: "flex items-center justify-center py-12 text-gray-400 text-sm",
+		children: STRINGS$3.loading
+	});
+	const statusLabel = STRINGS$3.runStatus[run.status] ?? run.status;
+	const statusColor = STRINGS$3.statusColors[run.status] ?? "bg-gray-100 text-gray-600";
+	const isRunning = run.status === import_eval_run_status_enum.EvalRunStatusENUM.RUNNING || run.status === import_eval_run_status_enum.EvalRunStatusENUM.PENDING;
+	return /* @__PURE__ */ jsxs("div", {
+		"data-testid": "results-tab",
+		className: "space-y-4",
+		children: [/* @__PURE__ */ jsx("div", {
+			className: "rounded-md border border-gray-200 bg-white px-4 py-4",
+			children: /* @__PURE__ */ jsxs("div", {
+				className: "flex items-start justify-between gap-4",
+				children: [/* @__PURE__ */ jsxs("div", {
+					className: "space-y-2",
+					children: [/* @__PURE__ */ jsxs("div", {
+						className: "flex items-center gap-3",
+						children: [
+							/* @__PURE__ */ jsxs("span", {
+								className: `inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${statusColor}`,
+								children: [isRunning && /* @__PURE__ */ jsx("span", {
+									className: "mr-1 inline-block h-2 w-2 rounded-full bg-blue-500 animate-ping",
+									"aria-hidden": "true"
+								}), statusLabel]
+							}),
+							/* @__PURE__ */ jsxs("span", {
+								className: "text-sm text-gray-600",
+								"aria-live": "polite",
+								children: [
+									/* @__PURE__ */ jsx("strong", { children: run.passedCells }),
+									"/",
+									run.totalCells,
+									" ",
+									STRINGS$3.passedOf
+								]
+							}),
+							run.failedCells > 0 && /* @__PURE__ */ jsxs("span", {
+								className: "text-xs text-red-600",
+								children: [run.failedCells, " failed"]
+							}),
+							run.erroredCells > 0 && /* @__PURE__ */ jsxs("span", {
+								className: "text-xs text-yellow-600",
+								children: [run.erroredCells, " errored"]
+							})
+						]
+					}), /* @__PURE__ */ jsxs("div", {
+						className: "flex items-center gap-4 text-xs text-gray-400",
+						children: [
+							/* @__PURE__ */ jsxs("span", { children: [
+								STRINGS$3.totalCost,
+								" ",
+								/* @__PURE__ */ jsx("strong", {
+									className: "text-gray-600",
+									children: formatCost$1(run.totalCostUsd)
+								})
+							] }),
+							/* @__PURE__ */ jsxs("span", { children: [
+								STRINGS$3.startedAt,
+								" ",
+								formatDate(run.startedAt)
+							] }),
+							run.triggeredByUserId && /* @__PURE__ */ jsxs("span", { children: [
+								STRINGS$3.triggeredBy,
+								" ",
+								run.triggeredByUserId
+							] })
+						]
+					})]
+				}), /* @__PURE__ */ jsx("button", {
+					type: "button",
+					onClick: handleRerunAll,
+					disabled: rerunRunMutation.isPending || isRunning,
+					"aria-label": STRINGS$3.rerunAll,
+					className: "flex-shrink-0 rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500",
+					children: STRINGS$3.rerunAll
+				})]
+			})
+		}), cellsLoading ? /* @__PURE__ */ jsxs("div", {
+			className: "space-y-2",
+			children: [/* @__PURE__ */ jsx(CellSkeleton, {}), /* @__PURE__ */ jsx(CellSkeleton, {})]
+		}) : cells.length === 0 ? /* @__PURE__ */ jsx("div", {
+			className: "flex items-center justify-center py-8 text-gray-400 text-sm",
+			children: STRINGS$3.waitingForCells
+		}) : /* @__PURE__ */ jsx("div", {
+			className: "space-y-2",
+			children: cells.map((cell) => /* @__PURE__ */ jsx(ModelResultRow, {
+				cell,
+				expectedJson,
+				onRerun: () => rerunCellMutation.mutate({
+					runId,
+					cellId: cell.id
+				})
+			}, cell.id))
+		})]
+	});
+}
+//#endregion
+//#region node_modules/date-fns/constants.js
+/**
+* @constant
+* @name daysInYear
+* @summary Days in 1 year.
+*
+* @description
+* How many days in a year.
+*
+* One years equals 365.2425 days according to the formula:
+*
+* > Leap year occurs every 4 years, except for years that are divisible by 100 and not divisible by 400.
+* > 1 mean year = (365+1/4-1/100+1/400) days = 365.2425 days
+*/
+var daysInYear = 365.2425;
+-(Math.pow(10, 8) * 24 * 60 * 60 * 1e3);
+/**
+* @constant
+* @name minutesInMonth
+* @summary Minutes in 1 month.
+*/
+var minutesInMonth = 43200;
+/**
+* @constant
+* @name minutesInDay
+* @summary Minutes in 1 day.
+*/
+var minutesInDay = 1440;
+/**
+* @constant
+* @name secondsInDay
+* @summary Seconds in 1 day.
+*/
+var secondsInDay = 3600 * 24;
+secondsInDay * 7;
+secondsInDay * daysInYear / 12 * 3;
+/**
+* @constant
+* @name constructFromSymbol
+* @summary Symbol enabling Date extensions to inherit properties from the reference date.
+*
+* The symbol is used to enable the `constructFrom` function to construct a date
+* using a reference date and a value. It allows to transfer extra properties
+* from the reference date to the new date. It's useful for extensions like
+* [`TZDate`](https://github.com/date-fns/tz) that accept a time zone as
+* a constructor argument.
+*/
+var constructFromSymbol = Symbol.for("constructDateFrom");
+//#endregion
+//#region node_modules/date-fns/constructFrom.js
+/**
+* @name constructFrom
+* @category Generic Helpers
+* @summary Constructs a date using the reference date and the value
+*
+* @description
+* The function constructs a new date using the constructor from the reference
+* date and the given value. It helps to build generic functions that accept
+* date extensions.
+*
+* It defaults to `Date` if the passed reference date is a number or a string.
+*
+* Starting from v3.7.0, it allows to construct a date using `[Symbol.for("constructDateFrom")]`
+* enabling to transfer extra properties from the reference date to the new date.
+* It's useful for extensions like [`TZDate`](https://github.com/date-fns/tz)
+* that accept a time zone as a constructor argument.
+*
+* @typeParam DateType - The `Date` type, the function operates on. Gets inferred from passed arguments. Allows to use extensions like [`UTCDate`](https://github.com/date-fns/utc).
+*
+* @param date - The reference date to take constructor from
+* @param value - The value to create the date
+*
+* @returns Date initialized using the given date and value
+*
+* @example
+* import { constructFrom } from "./constructFrom/date-fns";
+*
+* // A function that clones a date preserving the original type
+* function cloneDate<DateType extends Date>(date: DateType): DateType {
+*   return constructFrom(
+*     date, // Use constructor from the given date
+*     date.getTime() // Use the date value to create a new date
+*   );
+* }
+*/
+function constructFrom(date, value) {
+	if (typeof date === "function") return date(value);
+	if (date && typeof date === "object" && constructFromSymbol in date) return date[constructFromSymbol](value);
+	if (date instanceof Date) return new date.constructor(value);
+	return new Date(value);
+}
+//#endregion
+//#region node_modules/date-fns/toDate.js
+/**
+* @name toDate
+* @category Common Helpers
+* @summary Convert the given argument to an instance of Date.
+*
+* @description
+* Convert the given argument to an instance of Date.
+*
+* If the argument is an instance of Date, the function returns its clone.
+*
+* If the argument is a number, it is treated as a timestamp.
+*
+* If the argument is none of the above, the function returns Invalid Date.
+*
+* Starting from v3.7.0, it clones a date using `[Symbol.for("constructDateFrom")]`
+* enabling to transfer extra properties from the reference date to the new date.
+* It's useful for extensions like [`TZDate`](https://github.com/date-fns/tz)
+* that accept a time zone as a constructor argument.
+*
+* **Note**: *all* Date arguments passed to any *date-fns* function is processed by `toDate`.
+*
+* @typeParam DateType - The `Date` type, the function operates on. Gets inferred from passed arguments. Allows to use extensions like [`UTCDate`](https://github.com/date-fns/utc).
+* @typeParam ResultDate - The result `Date` type, it is the type returned from the context function if it is passed, or inferred from the arguments.
+*
+* @param argument - The value to convert
+*
+* @returns The parsed date in the local time zone
+*
+* @example
+* // Clone the date:
+* const result = toDate(new Date(2014, 1, 11, 11, 30, 30))
+* //=> Tue Feb 11 2014 11:30:30
+*
+* @example
+* // Convert the timestamp to date:
+* const result = toDate(1392098430000)
+* //=> Tue Feb 11 2014 11:30:30
+*/
+function toDate(argument, context) {
+	return constructFrom(context || argument, argument);
+}
+//#endregion
+//#region node_modules/date-fns/_lib/defaultOptions.js
+var defaultOptions = {};
+function getDefaultOptions() {
+	return defaultOptions;
+}
+//#endregion
+//#region node_modules/date-fns/_lib/getTimezoneOffsetInMilliseconds.js
+/**
+* Google Chrome as of 67.0.3396.87 introduced timezones with offset that includes seconds.
+* They usually appear for dates that denote time before the timezones were introduced
+* (e.g. for 'Europe/Prague' timezone the offset is GMT+00:57:44 before 1 October 1891
+* and GMT+01:00:00 after that date)
+*
+* Date#getTimezoneOffset returns the offset in minutes and would return 57 for the example above,
+* which would lead to incorrect calculations.
+*
+* This function returns the timezone offset in milliseconds that takes seconds in account.
+*/
+function getTimezoneOffsetInMilliseconds(date) {
+	const _date = toDate(date);
+	const utcDate = new Date(Date.UTC(_date.getFullYear(), _date.getMonth(), _date.getDate(), _date.getHours(), _date.getMinutes(), _date.getSeconds(), _date.getMilliseconds()));
+	utcDate.setUTCFullYear(_date.getFullYear());
+	return +date - +utcDate;
+}
+//#endregion
+//#region node_modules/date-fns/_lib/normalizeDates.js
+function normalizeDates(context, ...dates) {
+	const normalize = constructFrom.bind(null, context || dates.find((date) => typeof date === "object"));
+	return dates.map(normalize);
+}
+//#endregion
+//#region node_modules/date-fns/compareAsc.js
+/**
+* @name compareAsc
+* @category Common Helpers
+* @summary Compare the two dates and return -1, 0 or 1.
+*
+* @description
+* Compare the two dates and return 1 if the first date is after the second,
+* -1 if the first date is before the second or 0 if dates are equal.
+*
+* @param dateLeft - The first date to compare
+* @param dateRight - The second date to compare
+*
+* @returns The result of the comparison
+*
+* @example
+* // Compare 11 February 1987 and 10 July 1989:
+* const result = compareAsc(new Date(1987, 1, 11), new Date(1989, 6, 10))
+* //=> -1
+*
+* @example
+* // Sort the array of dates:
+* const result = [
+*   new Date(1995, 6, 2),
+*   new Date(1987, 1, 11),
+*   new Date(1989, 6, 10)
+* ].sort(compareAsc)
+* //=> [
+* //   Wed Feb 11 1987 00:00:00,
+* //   Mon Jul 10 1989 00:00:00,
+* //   Sun Jul 02 1995 00:00:00
+* // ]
+*/
+function compareAsc(dateLeft, dateRight) {
+	const diff = +toDate(dateLeft) - +toDate(dateRight);
+	if (diff < 0) return -1;
+	else if (diff > 0) return 1;
+	return diff;
+}
+//#endregion
+//#region node_modules/date-fns/constructNow.js
+/**
+* @name constructNow
+* @category Generic Helpers
+* @summary Constructs a new current date using the passed value constructor.
+* @pure false
+*
+* @description
+* The function constructs a new current date using the constructor from
+* the reference date. It helps to build generic functions that accept date
+* extensions and use the current date.
+*
+* It defaults to `Date` if the passed reference date is a number or a string.
+*
+* @param date - The reference date to take constructor from
+*
+* @returns Current date initialized using the given date constructor
+*
+* @example
+* import { constructNow, isSameDay } from 'date-fns'
+*
+* function isToday<DateType extends Date>(
+*   date: DateArg<DateType>,
+* ): boolean {
+*   // If we were to use `new Date()` directly, the function would  behave
+*   // differently in different timezones and return false for the same date.
+*   return isSameDay(date, constructNow(date));
+* }
+*/
+function constructNow(date) {
+	return constructFrom(date, Date.now());
+}
+//#endregion
+//#region node_modules/date-fns/differenceInCalendarMonths.js
+/**
+* The {@link differenceInCalendarMonths} function options.
+*/
+/**
+* @name differenceInCalendarMonths
+* @category Month Helpers
+* @summary Get the number of calendar months between the given dates.
+*
+* @description
+* Get the number of calendar months between the given dates.
+*
+* @param laterDate - The later date
+* @param earlierDate - The earlier date
+* @param options - An object with options
+*
+* @returns The number of calendar months
+*
+* @example
+* // How many calendar months are between 31 January 2014 and 1 September 2014?
+* const result = differenceInCalendarMonths(
+*   new Date(2014, 8, 1),
+*   new Date(2014, 0, 31)
+* )
+* //=> 8
+*/
+function differenceInCalendarMonths(laterDate, earlierDate, options) {
+	const [laterDate_, earlierDate_] = normalizeDates(options?.in, laterDate, earlierDate);
+	const yearsDiff = laterDate_.getFullYear() - earlierDate_.getFullYear();
+	const monthsDiff = laterDate_.getMonth() - earlierDate_.getMonth();
+	return yearsDiff * 12 + monthsDiff;
+}
+//#endregion
+//#region node_modules/date-fns/_lib/getRoundingMethod.js
+function getRoundingMethod(method) {
+	return (number) => {
+		const result = (method ? Math[method] : Math.trunc)(number);
+		return result === 0 ? 0 : result;
+	};
+}
+//#endregion
+//#region node_modules/date-fns/differenceInMilliseconds.js
+/**
+* @name differenceInMilliseconds
+* @category Millisecond Helpers
+* @summary Get the number of milliseconds between the given dates.
+*
+* @description
+* Get the number of milliseconds between the given dates.
+*
+* @param laterDate - The later date
+* @param earlierDate - The earlier date
+*
+* @returns The number of milliseconds
+*
+* @example
+* // How many milliseconds are between
+* // 2 July 2014 12:30:20.600 and 2 July 2014 12:30:21.700?
+* const result = differenceInMilliseconds(
+*   new Date(2014, 6, 2, 12, 30, 21, 700),
+*   new Date(2014, 6, 2, 12, 30, 20, 600)
+* )
+* //=> 1100
+*/
+function differenceInMilliseconds(laterDate, earlierDate) {
+	return +toDate(laterDate) - +toDate(earlierDate);
+}
+//#endregion
+//#region node_modules/date-fns/endOfDay.js
+/**
+* The {@link endOfDay} function options.
+*/
+/**
+* @name endOfDay
+* @category Day Helpers
+* @summary Return the end of a day for the given date.
+*
+* @description
+* Return the end of a day for the given date.
+* The result will be in the local timezone.
+*
+* @typeParam DateType - The `Date` type, the function operates on. Gets inferred from passed arguments. Allows to use extensions like [`UTCDate`](https://github.com/date-fns/utc).
+* @typeParam ResultDate - The result `Date` type, it is the type returned from the context function if it is passed, or inferred from the arguments.
+*
+* @param date - The original date
+* @param options - An object with options
+*
+* @returns The end of a day
+*
+* @example
+* // The end of a day for 2 September 2014 11:55:00:
+* const result = endOfDay(new Date(2014, 8, 2, 11, 55, 0))
+* //=> Tue Sep 02 2014 23:59:59.999
+*/
+function endOfDay(date, options) {
+	const _date = toDate(date, options?.in);
+	_date.setHours(23, 59, 59, 999);
+	return _date;
+}
+//#endregion
+//#region node_modules/date-fns/endOfMonth.js
+/**
+* The {@link endOfMonth} function options.
+*/
+/**
+* @name endOfMonth
+* @category Month Helpers
+* @summary Return the end of a month for the given date.
+*
+* @description
+* Return the end of a month for the given date.
+* The result will be in the local timezone.
+*
+* @typeParam DateType - The `Date` type, the function operates on. Gets inferred from passed arguments. Allows to use extensions like [`UTCDate`](https://github.com/date-fns/utc).
+* @typeParam ResultDate - The result `Date` type, it is the type returned from the context function if it is passed, or inferred from the arguments.
+*
+* @param date - The original date
+* @param options - An object with options
+*
+* @returns The end of a month
+*
+* @example
+* // The end of a month for 2 September 2014 11:55:00:
+* const result = endOfMonth(new Date(2014, 8, 2, 11, 55, 0))
+* //=> Tue Sep 30 2014 23:59:59.999
+*/
+function endOfMonth(date, options) {
+	const _date = toDate(date, options?.in);
+	const month = _date.getMonth();
+	_date.setFullYear(_date.getFullYear(), month + 1, 0);
+	_date.setHours(23, 59, 59, 999);
+	return _date;
+}
+//#endregion
+//#region node_modules/date-fns/isLastDayOfMonth.js
+/**
+* @name isLastDayOfMonth
+* @category Month Helpers
+* @summary Is the given date the last day of a month?
+*
+* @description
+* Is the given date the last day of a month?
+*
+* @param date - The date to check
+* @param options - An object with options
+*
+* @returns The date is the last day of a month
+*
+* @example
+* // Is 28 February 2014 the last day of a month?
+* const result = isLastDayOfMonth(new Date(2014, 1, 28))
+* //=> true
+*/
+function isLastDayOfMonth(date, options) {
+	const _date = toDate(date, options?.in);
+	return +endOfDay(_date, options) === +endOfMonth(_date, options);
+}
+//#endregion
+//#region node_modules/date-fns/differenceInMonths.js
+/**
+* The {@link differenceInMonths} function options.
+*/
+/**
+* @name differenceInMonths
+* @category Month Helpers
+* @summary Get the number of full months between the given dates.
+*
+* @param laterDate - The later date
+* @param earlierDate - The earlier date
+* @param options - An object with options
+*
+* @returns The number of full months
+*
+* @example
+* // How many full months are between 31 January 2014 and 1 September 2014?
+* const result = differenceInMonths(new Date(2014, 8, 1), new Date(2014, 0, 31))
+* //=> 7
+*/
+function differenceInMonths(laterDate, earlierDate, options) {
+	const [laterDate_, workingLaterDate, earlierDate_] = normalizeDates(options?.in, laterDate, laterDate, earlierDate);
+	const sign = compareAsc(workingLaterDate, earlierDate_);
+	const difference = Math.abs(differenceInCalendarMonths(workingLaterDate, earlierDate_));
+	if (difference < 1) return 0;
+	if (workingLaterDate.getMonth() === 1 && workingLaterDate.getDate() > 27) workingLaterDate.setDate(30);
+	workingLaterDate.setMonth(workingLaterDate.getMonth() - sign * difference);
+	let isLastMonthNotFull = compareAsc(workingLaterDate, earlierDate_) === -sign;
+	if (isLastDayOfMonth(laterDate_) && difference === 1 && compareAsc(laterDate_, earlierDate_) === 1) isLastMonthNotFull = false;
+	const result = sign * (difference - +isLastMonthNotFull);
+	return result === 0 ? 0 : result;
+}
+//#endregion
+//#region node_modules/date-fns/differenceInSeconds.js
+/**
+* The {@link differenceInSeconds} function options.
+*/
+/**
+* @name differenceInSeconds
+* @category Second Helpers
+* @summary Get the number of seconds between the given dates.
+*
+* @description
+* Get the number of seconds between the given dates.
+*
+* @param laterDate - The later date
+* @param earlierDate - The earlier date
+* @param options - An object with options.
+*
+* @returns The number of seconds
+*
+* @example
+* // How many seconds are between
+* // 2 July 2014 12:30:07.999 and 2 July 2014 12:30:20.000?
+* const result = differenceInSeconds(
+*   new Date(2014, 6, 2, 12, 30, 20, 0),
+*   new Date(2014, 6, 2, 12, 30, 7, 999)
+* )
+* //=> 12
+*/
+function differenceInSeconds(laterDate, earlierDate, options) {
+	const diff = differenceInMilliseconds(laterDate, earlierDate) / 1e3;
+	return getRoundingMethod(options?.roundingMethod)(diff);
+}
+//#endregion
+//#region node_modules/date-fns/locale/en-US/_lib/formatDistance.js
+var formatDistanceLocale = {
+	lessThanXSeconds: {
+		one: "less than a second",
+		other: "less than {{count}} seconds"
+	},
+	xSeconds: {
+		one: "1 second",
+		other: "{{count}} seconds"
+	},
+	halfAMinute: "half a minute",
+	lessThanXMinutes: {
+		one: "less than a minute",
+		other: "less than {{count}} minutes"
+	},
+	xMinutes: {
+		one: "1 minute",
+		other: "{{count}} minutes"
+	},
+	aboutXHours: {
+		one: "about 1 hour",
+		other: "about {{count}} hours"
+	},
+	xHours: {
+		one: "1 hour",
+		other: "{{count}} hours"
+	},
+	xDays: {
+		one: "1 day",
+		other: "{{count}} days"
+	},
+	aboutXWeeks: {
+		one: "about 1 week",
+		other: "about {{count}} weeks"
+	},
+	xWeeks: {
+		one: "1 week",
+		other: "{{count}} weeks"
+	},
+	aboutXMonths: {
+		one: "about 1 month",
+		other: "about {{count}} months"
+	},
+	xMonths: {
+		one: "1 month",
+		other: "{{count}} months"
+	},
+	aboutXYears: {
+		one: "about 1 year",
+		other: "about {{count}} years"
+	},
+	xYears: {
+		one: "1 year",
+		other: "{{count}} years"
+	},
+	overXYears: {
+		one: "over 1 year",
+		other: "over {{count}} years"
+	},
+	almostXYears: {
+		one: "almost 1 year",
+		other: "almost {{count}} years"
+	}
+};
+var formatDistance$1 = (token, count, options) => {
+	let result;
+	const tokenValue = formatDistanceLocale[token];
+	if (typeof tokenValue === "string") result = tokenValue;
+	else if (count === 1) result = tokenValue.one;
+	else result = tokenValue.other.replace("{{count}}", count.toString());
+	if (options?.addSuffix) if (options.comparison && options.comparison > 0) return "in " + result;
+	else return result + " ago";
+	return result;
+};
+//#endregion
+//#region node_modules/date-fns/locale/_lib/buildFormatLongFn.js
+function buildFormatLongFn(args) {
+	return (options = {}) => {
+		const width = options.width ? String(options.width) : args.defaultWidth;
+		return args.formats[width] || args.formats[args.defaultWidth];
+	};
+}
+var formatLong = {
+	date: buildFormatLongFn({
+		formats: {
+			full: "EEEE, MMMM do, y",
+			long: "MMMM do, y",
+			medium: "MMM d, y",
+			short: "MM/dd/yyyy"
+		},
+		defaultWidth: "full"
+	}),
+	time: buildFormatLongFn({
+		formats: {
+			full: "h:mm:ss a zzzz",
+			long: "h:mm:ss a z",
+			medium: "h:mm:ss a",
+			short: "h:mm a"
+		},
+		defaultWidth: "full"
+	}),
+	dateTime: buildFormatLongFn({
+		formats: {
+			full: "{{date}} 'at' {{time}}",
+			long: "{{date}} 'at' {{time}}",
+			medium: "{{date}}, {{time}}",
+			short: "{{date}}, {{time}}"
+		},
+		defaultWidth: "full"
+	})
+};
+//#endregion
+//#region node_modules/date-fns/locale/en-US/_lib/formatRelative.js
+var formatRelativeLocale = {
+	lastWeek: "'last' eeee 'at' p",
+	yesterday: "'yesterday at' p",
+	today: "'today at' p",
+	tomorrow: "'tomorrow at' p",
+	nextWeek: "eeee 'at' p",
+	other: "P"
+};
+var formatRelative = (token, _date, _baseDate, _options) => formatRelativeLocale[token];
+//#endregion
+//#region node_modules/date-fns/locale/_lib/buildLocalizeFn.js
+/**
+* The localize function argument callback which allows to convert raw value to
+* the actual type.
+*
+* @param value - The value to convert
+*
+* @returns The converted value
+*/
+/**
+* The map of localized values for each width.
+*/
+/**
+* The index type of the locale unit value. It types conversion of units of
+* values that don't start at 0 (i.e. quarters).
+*/
+/**
+* Converts the unit value to the tuple of values.
+*/
+/**
+* The tuple of localized era values. The first element represents BC,
+* the second element represents AD.
+*/
+/**
+* The tuple of localized quarter values. The first element represents Q1.
+*/
+/**
+* The tuple of localized day values. The first element represents Sunday.
+*/
+/**
+* The tuple of localized month values. The first element represents January.
+*/
+function buildLocalizeFn(args) {
+	return (value, options) => {
+		const context = options?.context ? String(options.context) : "standalone";
+		let valuesArray;
+		if (context === "formatting" && args.formattingValues) {
+			const defaultWidth = args.defaultFormattingWidth || args.defaultWidth;
+			const width = options?.width ? String(options.width) : defaultWidth;
+			valuesArray = args.formattingValues[width] || args.formattingValues[defaultWidth];
+		} else {
+			const defaultWidth = args.defaultWidth;
+			const width = options?.width ? String(options.width) : args.defaultWidth;
+			valuesArray = args.values[width] || args.values[defaultWidth];
+		}
+		const index = args.argumentCallback ? args.argumentCallback(value) : value;
+		return valuesArray[index];
+	};
+}
+//#endregion
+//#region node_modules/date-fns/locale/en-US/_lib/localize.js
+var eraValues = {
+	narrow: ["B", "A"],
+	abbreviated: ["BC", "AD"],
+	wide: ["Before Christ", "Anno Domini"]
+};
+var quarterValues = {
+	narrow: [
+		"1",
+		"2",
+		"3",
+		"4"
+	],
+	abbreviated: [
+		"Q1",
+		"Q2",
+		"Q3",
+		"Q4"
+	],
+	wide: [
+		"1st quarter",
+		"2nd quarter",
+		"3rd quarter",
+		"4th quarter"
+	]
+};
+var monthValues = {
+	narrow: [
+		"J",
+		"F",
+		"M",
+		"A",
+		"M",
+		"J",
+		"J",
+		"A",
+		"S",
+		"O",
+		"N",
+		"D"
+	],
+	abbreviated: [
+		"Jan",
+		"Feb",
+		"Mar",
+		"Apr",
+		"May",
+		"Jun",
+		"Jul",
+		"Aug",
+		"Sep",
+		"Oct",
+		"Nov",
+		"Dec"
+	],
+	wide: [
+		"January",
+		"February",
+		"March",
+		"April",
+		"May",
+		"June",
+		"July",
+		"August",
+		"September",
+		"October",
+		"November",
+		"December"
+	]
+};
+var dayValues = {
+	narrow: [
+		"S",
+		"M",
+		"T",
+		"W",
+		"T",
+		"F",
+		"S"
+	],
+	short: [
+		"Su",
+		"Mo",
+		"Tu",
+		"We",
+		"Th",
+		"Fr",
+		"Sa"
+	],
+	abbreviated: [
+		"Sun",
+		"Mon",
+		"Tue",
+		"Wed",
+		"Thu",
+		"Fri",
+		"Sat"
+	],
+	wide: [
+		"Sunday",
+		"Monday",
+		"Tuesday",
+		"Wednesday",
+		"Thursday",
+		"Friday",
+		"Saturday"
+	]
+};
+var dayPeriodValues = {
+	narrow: {
+		am: "a",
+		pm: "p",
+		midnight: "mi",
+		noon: "n",
+		morning: "morning",
+		afternoon: "afternoon",
+		evening: "evening",
+		night: "night"
+	},
+	abbreviated: {
+		am: "AM",
+		pm: "PM",
+		midnight: "midnight",
+		noon: "noon",
+		morning: "morning",
+		afternoon: "afternoon",
+		evening: "evening",
+		night: "night"
+	},
+	wide: {
+		am: "a.m.",
+		pm: "p.m.",
+		midnight: "midnight",
+		noon: "noon",
+		morning: "morning",
+		afternoon: "afternoon",
+		evening: "evening",
+		night: "night"
+	}
+};
+var formattingDayPeriodValues = {
+	narrow: {
+		am: "a",
+		pm: "p",
+		midnight: "mi",
+		noon: "n",
+		morning: "in the morning",
+		afternoon: "in the afternoon",
+		evening: "in the evening",
+		night: "at night"
+	},
+	abbreviated: {
+		am: "AM",
+		pm: "PM",
+		midnight: "midnight",
+		noon: "noon",
+		morning: "in the morning",
+		afternoon: "in the afternoon",
+		evening: "in the evening",
+		night: "at night"
+	},
+	wide: {
+		am: "a.m.",
+		pm: "p.m.",
+		midnight: "midnight",
+		noon: "noon",
+		morning: "in the morning",
+		afternoon: "in the afternoon",
+		evening: "in the evening",
+		night: "at night"
+	}
+};
+var ordinalNumber = (dirtyNumber, _options) => {
+	const number = Number(dirtyNumber);
+	const rem100 = number % 100;
+	if (rem100 > 20 || rem100 < 10) switch (rem100 % 10) {
+		case 1: return number + "st";
+		case 2: return number + "nd";
+		case 3: return number + "rd";
+	}
+	return number + "th";
+};
+var localize = {
+	ordinalNumber,
+	era: buildLocalizeFn({
+		values: eraValues,
+		defaultWidth: "wide"
+	}),
+	quarter: buildLocalizeFn({
+		values: quarterValues,
+		defaultWidth: "wide",
+		argumentCallback: (quarter) => quarter - 1
+	}),
+	month: buildLocalizeFn({
+		values: monthValues,
+		defaultWidth: "wide"
+	}),
+	day: buildLocalizeFn({
+		values: dayValues,
+		defaultWidth: "wide"
+	}),
+	dayPeriod: buildLocalizeFn({
+		values: dayPeriodValues,
+		defaultWidth: "wide",
+		formattingValues: formattingDayPeriodValues,
+		defaultFormattingWidth: "wide"
+	})
+};
+//#endregion
+//#region node_modules/date-fns/locale/_lib/buildMatchFn.js
+function buildMatchFn(args) {
+	return (string, options = {}) => {
+		const width = options.width;
+		const matchPattern = width && args.matchPatterns[width] || args.matchPatterns[args.defaultMatchWidth];
+		const matchResult = string.match(matchPattern);
+		if (!matchResult) return null;
+		const matchedString = matchResult[0];
+		const parsePatterns = width && args.parsePatterns[width] || args.parsePatterns[args.defaultParseWidth];
+		const key = Array.isArray(parsePatterns) ? findIndex(parsePatterns, (pattern) => pattern.test(matchedString)) : findKey(parsePatterns, (pattern) => pattern.test(matchedString));
+		let value;
+		value = args.valueCallback ? args.valueCallback(key) : key;
+		value = options.valueCallback ? options.valueCallback(value) : value;
+		const rest = string.slice(matchedString.length);
+		return {
+			value,
+			rest
+		};
+	};
+}
+function findKey(object, predicate) {
+	for (const key in object) if (Object.prototype.hasOwnProperty.call(object, key) && predicate(object[key])) return key;
+}
+function findIndex(array, predicate) {
+	for (let key = 0; key < array.length; key++) if (predicate(array[key])) return key;
+}
+//#endregion
+//#region node_modules/date-fns/locale/_lib/buildMatchPatternFn.js
+function buildMatchPatternFn(args) {
+	return (string, options = {}) => {
+		const matchResult = string.match(args.matchPattern);
+		if (!matchResult) return null;
+		const matchedString = matchResult[0];
+		const parseResult = string.match(args.parsePattern);
+		if (!parseResult) return null;
+		let value = args.valueCallback ? args.valueCallback(parseResult[0]) : parseResult[0];
+		value = options.valueCallback ? options.valueCallback(value) : value;
+		const rest = string.slice(matchedString.length);
+		return {
+			value,
+			rest
+		};
+	};
+}
+//#endregion
+//#region node_modules/date-fns/locale/en-US.js
+/**
+* @category Locales
+* @summary English locale (United States).
+* @language English
+* @iso-639-2 eng
+* @author Sasha Koss [@kossnocorp](https://github.com/kossnocorp)
+* @author Lesha Koss [@leshakoss](https://github.com/leshakoss)
+*/
+var enUS = {
+	code: "en-US",
+	formatDistance: formatDistance$1,
+	formatLong,
+	formatRelative,
+	localize,
+	match: {
+		ordinalNumber: buildMatchPatternFn({
+			matchPattern: /^(\d+)(th|st|nd|rd)?/i,
+			parsePattern: /\d+/i,
+			valueCallback: (value) => parseInt(value, 10)
+		}),
+		era: buildMatchFn({
+			matchPatterns: {
+				narrow: /^(b|a)/i,
+				abbreviated: /^(b\.?\s?c\.?|b\.?\s?c\.?\s?e\.?|a\.?\s?d\.?|c\.?\s?e\.?)/i,
+				wide: /^(before christ|before common era|anno domini|common era)/i
+			},
+			defaultMatchWidth: "wide",
+			parsePatterns: { any: [/^b/i, /^(a|c)/i] },
+			defaultParseWidth: "any"
+		}),
+		quarter: buildMatchFn({
+			matchPatterns: {
+				narrow: /^[1234]/i,
+				abbreviated: /^q[1234]/i,
+				wide: /^[1234](th|st|nd|rd)? quarter/i
+			},
+			defaultMatchWidth: "wide",
+			parsePatterns: { any: [
+				/1/i,
+				/2/i,
+				/3/i,
+				/4/i
+			] },
+			defaultParseWidth: "any",
+			valueCallback: (index) => index + 1
+		}),
+		month: buildMatchFn({
+			matchPatterns: {
+				narrow: /^[jfmasond]/i,
+				abbreviated: /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i,
+				wide: /^(january|february|march|april|may|june|july|august|september|october|november|december)/i
+			},
+			defaultMatchWidth: "wide",
+			parsePatterns: {
+				narrow: [
+					/^j/i,
+					/^f/i,
+					/^m/i,
+					/^a/i,
+					/^m/i,
+					/^j/i,
+					/^j/i,
+					/^a/i,
+					/^s/i,
+					/^o/i,
+					/^n/i,
+					/^d/i
+				],
+				any: [
+					/^ja/i,
+					/^f/i,
+					/^mar/i,
+					/^ap/i,
+					/^may/i,
+					/^jun/i,
+					/^jul/i,
+					/^au/i,
+					/^s/i,
+					/^o/i,
+					/^n/i,
+					/^d/i
+				]
+			},
+			defaultParseWidth: "any"
+		}),
+		day: buildMatchFn({
+			matchPatterns: {
+				narrow: /^[smtwf]/i,
+				short: /^(su|mo|tu|we|th|fr|sa)/i,
+				abbreviated: /^(sun|mon|tue|wed|thu|fri|sat)/i,
+				wide: /^(sunday|monday|tuesday|wednesday|thursday|friday|saturday)/i
+			},
+			defaultMatchWidth: "wide",
+			parsePatterns: {
+				narrow: [
+					/^s/i,
+					/^m/i,
+					/^t/i,
+					/^w/i,
+					/^t/i,
+					/^f/i,
+					/^s/i
+				],
+				any: [
+					/^su/i,
+					/^m/i,
+					/^tu/i,
+					/^w/i,
+					/^th/i,
+					/^f/i,
+					/^sa/i
+				]
+			},
+			defaultParseWidth: "any"
+		}),
+		dayPeriod: buildMatchFn({
+			matchPatterns: {
+				narrow: /^(a|p|mi|n|(in the|at) (morning|afternoon|evening|night))/i,
+				any: /^([ap]\.?\s?m\.?|midnight|noon|(in the|at) (morning|afternoon|evening|night))/i
+			},
+			defaultMatchWidth: "any",
+			parsePatterns: { any: {
+				am: /^a/i,
+				pm: /^p/i,
+				midnight: /^mi/i,
+				noon: /^no/i,
+				morning: /morning/i,
+				afternoon: /afternoon/i,
+				evening: /evening/i,
+				night: /night/i
+			} },
+			defaultParseWidth: "any"
+		})
+	},
+	options: {
+		weekStartsOn: 0,
+		firstWeekContainsDate: 1
+	}
+};
+//#endregion
+//#region node_modules/date-fns/formatDistance.js
+/**
+* The {@link formatDistance} function options.
+*/
+/**
+* @name formatDistance
+* @category Common Helpers
+* @summary Return the distance between the given dates in words.
+*
+* @description
+* Return the distance between the given dates in words.
+*
+* | Distance between dates                                            | Result              |
+* |-------------------------------------------------------------------|---------------------|
+* | 0 ... 30 secs                                                     | less than a minute  |
+* | 30 secs ... 1 min 30 secs                                         | 1 minute            |
+* | 1 min 30 secs ... 44 mins 30 secs                                 | [2..44] minutes     |
+* | 44 mins ... 30 secs ... 89 mins 30 secs                           | about 1 hour        |
+* | 89 mins 30 secs ... 23 hrs 59 mins 30 secs                        | about [2..24] hours |
+* | 23 hrs 59 mins 30 secs ... 41 hrs 59 mins 30 secs                 | 1 day               |
+* | 41 hrs 59 mins 30 secs ... 29 days 23 hrs 59 mins 30 secs         | [2..30] days        |
+* | 29 days 23 hrs 59 mins 30 secs ... 44 days 23 hrs 59 mins 30 secs | about 1 month       |
+* | 44 days 23 hrs 59 mins 30 secs ... 59 days 23 hrs 59 mins 30 secs | about 2 months      |
+* | 59 days 23 hrs 59 mins 30 secs ... 1 yr                           | [2..12] months      |
+* | 1 yr ... 1 yr 3 months                                            | about 1 year        |
+* | 1 yr 3 months ... 1 yr 9 month s                                  | over 1 year         |
+* | 1 yr 9 months ... 2 yrs                                           | almost 2 years      |
+* | N yrs ... N yrs 3 months                                          | about N years       |
+* | N yrs 3 months ... N yrs 9 months                                 | over N years        |
+* | N yrs 9 months ... N+1 yrs                                        | almost N+1 years    |
+*
+* With `options.includeSeconds == true`:
+* | Distance between dates | Result               |
+* |------------------------|----------------------|
+* | 0 secs ... 5 secs      | less than 5 seconds  |
+* | 5 secs ... 10 secs     | less than 10 seconds |
+* | 10 secs ... 20 secs    | less than 20 seconds |
+* | 20 secs ... 40 secs    | half a minute        |
+* | 40 secs ... 60 secs    | less than a minute   |
+* | 60 secs ... 90 secs    | 1 minute             |
+*
+* @param laterDate - The date
+* @param earlierDate - The date to compare with
+* @param options - An object with options
+*
+* @returns The distance in words
+*
+* @throws `date` must not be Invalid Date
+* @throws `baseDate` must not be Invalid Date
+* @throws `options.locale` must contain `formatDistance` property
+*
+* @example
+* // What is the distance between 2 July 2014 and 1 January 2015?
+* const result = formatDistance(new Date(2014, 6, 2), new Date(2015, 0, 1))
+* //=> '6 months'
+*
+* @example
+* // What is the distance between 1 January 2015 00:00:15
+* // and 1 January 2015 00:00:00, including seconds?
+* const result = formatDistance(
+*   new Date(2015, 0, 1, 0, 0, 15),
+*   new Date(2015, 0, 1, 0, 0, 0),
+*   { includeSeconds: true }
+* )
+* //=> 'less than 20 seconds'
+*
+* @example
+* // What is the distance from 1 January 2016
+* // to 1 January 2015, with a suffix?
+* const result = formatDistance(new Date(2015, 0, 1), new Date(2016, 0, 1), {
+*   addSuffix: true
+* })
+* //=> 'about 1 year ago'
+*
+* @example
+* // What is the distance between 1 August 2016 and 1 January 2015 in Esperanto?
+* import { eoLocale } from 'date-fns/locale/eo'
+* const result = formatDistance(new Date(2016, 7, 1), new Date(2015, 0, 1), {
+*   locale: eoLocale
+* })
+* //=> 'pli ol 1 jaro'
+*/
+function formatDistance(laterDate, earlierDate, options) {
+	const defaultOptions = getDefaultOptions();
+	const locale = options?.locale ?? defaultOptions.locale ?? enUS;
+	const minutesInAlmostTwoDays = 2520;
+	const comparison = compareAsc(laterDate, earlierDate);
+	if (isNaN(comparison)) throw new RangeError("Invalid time value");
+	const localizeOptions = Object.assign({}, options, {
+		addSuffix: options?.addSuffix,
+		comparison
+	});
+	const [laterDate_, earlierDate_] = normalizeDates(options?.in, ...comparison > 0 ? [earlierDate, laterDate] : [laterDate, earlierDate]);
+	const seconds = differenceInSeconds(earlierDate_, laterDate_);
+	const offsetInSeconds = (getTimezoneOffsetInMilliseconds(earlierDate_) - getTimezoneOffsetInMilliseconds(laterDate_)) / 1e3;
+	const minutes = Math.round((seconds - offsetInSeconds) / 60);
+	let months;
+	if (minutes < 2) if (options?.includeSeconds) if (seconds < 5) return locale.formatDistance("lessThanXSeconds", 5, localizeOptions);
+	else if (seconds < 10) return locale.formatDistance("lessThanXSeconds", 10, localizeOptions);
+	else if (seconds < 20) return locale.formatDistance("lessThanXSeconds", 20, localizeOptions);
+	else if (seconds < 40) return locale.formatDistance("halfAMinute", 0, localizeOptions);
+	else if (seconds < 60) return locale.formatDistance("lessThanXMinutes", 1, localizeOptions);
+	else return locale.formatDistance("xMinutes", 1, localizeOptions);
+	else if (minutes === 0) return locale.formatDistance("lessThanXMinutes", 1, localizeOptions);
+	else return locale.formatDistance("xMinutes", minutes, localizeOptions);
+	else if (minutes < 45) return locale.formatDistance("xMinutes", minutes, localizeOptions);
+	else if (minutes < 90) return locale.formatDistance("aboutXHours", 1, localizeOptions);
+	else if (minutes < 1440) {
+		const hours = Math.round(minutes / 60);
+		return locale.formatDistance("aboutXHours", hours, localizeOptions);
+	} else if (minutes < minutesInAlmostTwoDays) return locale.formatDistance("xDays", 1, localizeOptions);
+	else if (minutes < 43200) {
+		const days = Math.round(minutes / minutesInDay);
+		return locale.formatDistance("xDays", days, localizeOptions);
+	} else if (minutes < 43200 * 2) {
+		months = Math.round(minutes / minutesInMonth);
+		return locale.formatDistance("aboutXMonths", months, localizeOptions);
+	}
+	months = differenceInMonths(earlierDate_, laterDate_);
+	if (months < 12) {
+		const nearestMonth = Math.round(minutes / minutesInMonth);
+		return locale.formatDistance("xMonths", nearestMonth, localizeOptions);
+	} else {
+		const monthsSinceStartOfYear = months % 12;
+		const years = Math.trunc(months / 12);
+		if (monthsSinceStartOfYear < 3) return locale.formatDistance("aboutXYears", years, localizeOptions);
+		else if (monthsSinceStartOfYear < 9) return locale.formatDistance("overXYears", years, localizeOptions);
+		else return locale.formatDistance("almostXYears", years + 1, localizeOptions);
+	}
+}
+//#endregion
+//#region node_modules/date-fns/formatDistanceToNow.js
+/**
+* The {@link formatDistanceToNow} function options.
+*/
+/**
+* @name formatDistanceToNow
+* @category Common Helpers
+* @summary Return the distance between the given date and now in words.
+* @pure false
+*
+* @description
+* Return the distance between the given date and now in words.
+*
+* | Distance to now                                                   | Result              |
+* |-------------------------------------------------------------------|---------------------|
+* | 0 ... 30 secs                                                     | less than a minute  |
+* | 30 secs ... 1 min 30 secs                                         | 1 minute            |
+* | 1 min 30 secs ... 44 mins 30 secs                                 | [2..44] minutes     |
+* | 44 mins ... 30 secs ... 89 mins 30 secs                           | about 1 hour        |
+* | 89 mins 30 secs ... 23 hrs 59 mins 30 secs                        | about [2..24] hours |
+* | 23 hrs 59 mins 30 secs ... 41 hrs 59 mins 30 secs                 | 1 day               |
+* | 41 hrs 59 mins 30 secs ... 29 days 23 hrs 59 mins 30 secs         | [2..30] days        |
+* | 29 days 23 hrs 59 mins 30 secs ... 44 days 23 hrs 59 mins 30 secs | about 1 month       |
+* | 44 days 23 hrs 59 mins 30 secs ... 59 days 23 hrs 59 mins 30 secs | about 2 months      |
+* | 59 days 23 hrs 59 mins 30 secs ... 1 yr                           | [2..12] months      |
+* | 1 yr ... 1 yr 3 months                                            | about 1 year        |
+* | 1 yr 3 months ... 1 yr 9 month s                                  | over 1 year         |
+* | 1 yr 9 months ... 2 yrs                                           | almost 2 years      |
+* | N yrs ... N yrs 3 months                                          | about N years       |
+* | N yrs 3 months ... N yrs 9 months                                 | over N years        |
+* | N yrs 9 months ... N+1 yrs                                        | almost N+1 years    |
+*
+* With `options.includeSeconds == true`:
+* | Distance to now     | Result               |
+* |---------------------|----------------------|
+* | 0 secs ... 5 secs   | less than 5 seconds  |
+* | 5 secs ... 10 secs  | less than 10 seconds |
+* | 10 secs ... 20 secs | less than 20 seconds |
+* | 20 secs ... 40 secs | half a minute        |
+* | 40 secs ... 60 secs | less than a minute   |
+* | 60 secs ... 90 secs | 1 minute             |
+*
+* @param date - The given date
+* @param options - The object with options
+*
+* @returns The distance in words
+*
+* @throws `date` must not be Invalid Date
+* @throws `options.locale` must contain `formatDistance` property
+*
+* @example
+* // If today is 1 January 2015, what is the distance to 2 July 2014?
+* const result = formatDistanceToNow(
+*   new Date(2014, 6, 2)
+* )
+* //=> '6 months'
+*
+* @example
+* // If now is 1 January 2015 00:00:00,
+* // what is the distance to 1 January 2015 00:00:15, including seconds?
+* const result = formatDistanceToNow(
+*   new Date(2015, 0, 1, 0, 0, 15),
+*   {includeSeconds: true}
+* )
+* //=> 'less than 20 seconds'
+*
+* @example
+* // If today is 1 January 2015,
+* // what is the distance to 1 January 2016, with a suffix?
+* const result = formatDistanceToNow(
+*   new Date(2016, 0, 1),
+*   {addSuffix: true}
+* )
+* //=> 'in about 1 year'
+*
+* @example
+* // If today is 1 January 2015,
+* // what is the distance to 1 August 2016 in Esperanto?
+* const eoLocale = require('date-fns/locale/eo')
+* const result = formatDistanceToNow(
+*   new Date(2016, 7, 1),
+*   {locale: eoLocale}
+* )
+* //=> 'pli ol 1 jaro'
+*/
+function formatDistanceToNow(date, options) {
+	return formatDistance(date, constructNow(date), options);
+}
+//#endregion
+//#region src/components/admin/TestCaseDetail/HistoryTab/RunHistoryTable.tsx
+var STRINGS$2 = {
+	columns: {
+		startedAt: "Started",
+		status: "Status",
+		passedOf: "Passed",
+		erroredCells: "Errors",
+		totalCost: "Cost",
+		triggeredBy: "Triggered by"
+	},
+	empty: "No runs yet.",
+	loadMore: "Load more",
+	loading: "Loading…",
+	statusLabels: {
+		[import_eval_run_status_enum.EvalRunStatusENUM.PENDING]: "Pending",
+		[import_eval_run_status_enum.EvalRunStatusENUM.RUNNING]: "Running",
+		[import_eval_run_status_enum.EvalRunStatusENUM.COMPLETED]: "Completed",
+		[import_eval_run_status_enum.EvalRunStatusENUM.FAILED]: "Failed"
+	},
+	statusColors: {
+		[import_eval_run_status_enum.EvalRunStatusENUM.PENDING]: "bg-gray-100 text-gray-600",
+		[import_eval_run_status_enum.EvalRunStatusENUM.RUNNING]: "bg-blue-100 text-blue-700",
+		[import_eval_run_status_enum.EvalRunStatusENUM.COMPLETED]: "bg-green-100 text-green-700",
+		[import_eval_run_status_enum.EvalRunStatusENUM.FAILED]: "bg-red-100 text-red-700"
+	}
+};
+function formatRelativeTime(dateStr) {
+	if (!dateStr) return {
+		relative: "—",
+		absolute: "—"
+	};
+	try {
+		const date = new Date(dateStr);
+		return {
+			relative: formatDistanceToNow(date, { addSuffix: true }),
+			absolute: date.toLocaleString()
+		};
+	} catch {
+		return {
+			relative: dateStr,
+			absolute: dateStr
+		};
+	}
+}
+function formatCost(cost) {
+	return `$${cost.toFixed(4)}`;
+}
+function RunRow({ run, onClick }) {
+	const { relative, absolute } = formatRelativeTime(run.startedAt);
+	const statusLabel = STRINGS$2.statusLabels[run.status] ?? run.status;
+	const statusColor = STRINGS$2.statusColors[run.status] ?? "bg-gray-100 text-gray-500";
+	return /* @__PURE__ */ jsxs("tr", {
+		className: "cursor-pointer hover:bg-blue-50 transition-colors",
+		onClick,
+		"aria-label": `Run started ${absolute}`,
+		children: [
+			/* @__PURE__ */ jsx("td", {
+				className: "px-4 py-3 text-sm text-gray-700",
+				title: absolute,
+				children: /* @__PURE__ */ jsx("time", {
+					dateTime: run.startedAt ?? "",
+					title: absolute,
+					children: relative
+				})
+			}),
+			/* @__PURE__ */ jsx("td", {
+				className: "px-4 py-3",
+				children: /* @__PURE__ */ jsx("span", {
+					className: `inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${statusColor}`,
+					children: statusLabel
+				})
+			}),
+			/* @__PURE__ */ jsxs("td", {
+				className: "px-4 py-3 text-sm tabular-nums",
+				children: [/* @__PURE__ */ jsx("span", {
+					className: "text-green-700 font-medium",
+					children: run.passedCells
+				}), /* @__PURE__ */ jsxs("span", {
+					className: "text-gray-400",
+					children: ["/", run.totalCells]
+				})]
+			}),
+			/* @__PURE__ */ jsx("td", {
+				className: "px-4 py-3 text-sm tabular-nums text-yellow-600",
+				children: run.erroredCells > 0 ? run.erroredCells : /* @__PURE__ */ jsx("span", {
+					className: "text-gray-300",
+					children: "—"
+				})
+			}),
+			/* @__PURE__ */ jsx("td", {
+				className: "px-4 py-3 text-sm tabular-nums text-gray-700",
+				children: formatCost(run.totalCostUsd)
+			}),
+			/* @__PURE__ */ jsx("td", {
+				className: "px-4 py-3 text-sm text-gray-500",
+				children: run.triggeredByUserId ?? "—"
+			})
+		]
+	});
+}
+function RunHistoryTable({ testCaseId, onSelectRun }) {
+	const { data, isLoading, isFetching, fetchNextPage, hasNextPage } = useRunHistory(testCaseId);
+	const runs = data?.items ?? [];
+	if (isLoading) return /* @__PURE__ */ jsx("div", {
+		"data-testid": "history-tab",
+		className: "flex items-center justify-center py-8 text-gray-400 text-sm",
+		children: STRINGS$2.loading
+	});
+	if (!runs.length) return /* @__PURE__ */ jsx("div", {
+		"data-testid": "history-tab",
+		className: "flex items-center justify-center py-8 text-gray-400 text-sm",
+		children: STRINGS$2.empty
+	});
+	return /* @__PURE__ */ jsxs("div", {
+		"data-testid": "history-tab",
+		className: "space-y-3",
+		children: [/* @__PURE__ */ jsx("div", {
+			className: "overflow-x-auto rounded-md border border-gray-200",
+			children: /* @__PURE__ */ jsxs("table", {
+				className: "min-w-full divide-y divide-gray-200",
+				"aria-label": "Run history",
+				children: [/* @__PURE__ */ jsx("thead", {
+					className: "bg-gray-50",
+					children: /* @__PURE__ */ jsxs("tr", { children: [
+						/* @__PURE__ */ jsx("th", {
+							className: "px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider",
+							children: STRINGS$2.columns.startedAt
+						}),
+						/* @__PURE__ */ jsx("th", {
+							className: "px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider",
+							children: STRINGS$2.columns.status
+						}),
+						/* @__PURE__ */ jsx("th", {
+							className: "px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider",
+							children: STRINGS$2.columns.passedOf
+						}),
+						/* @__PURE__ */ jsx("th", {
+							className: "px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider",
+							children: STRINGS$2.columns.erroredCells
+						}),
+						/* @__PURE__ */ jsx("th", {
+							className: "px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider",
+							children: STRINGS$2.columns.totalCost
+						}),
+						/* @__PURE__ */ jsx("th", {
+							className: "px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider",
+							children: STRINGS$2.columns.triggeredBy
+						})
+					] })
+				}), /* @__PURE__ */ jsx("tbody", {
+					className: "bg-white divide-y divide-gray-100",
+					children: runs.map((run) => /* @__PURE__ */ jsx(RunRow, {
+						run,
+						onClick: () => onSelectRun(run.id)
+					}, run.id))
+				})]
+			})
+		}), hasNextPage && /* @__PURE__ */ jsx("div", {
+			className: "flex justify-center",
+			children: /* @__PURE__ */ jsx("button", {
+				type: "button",
+				onClick: () => fetchNextPage?.(),
+				disabled: isFetching,
+				className: "rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-blue-500",
+				children: isFetching ? STRINGS$2.loading : STRINGS$2.loadMore
+			})
+		})]
+	});
+}
+//#endregion
+//#region src/components/admin/TestCaseDetail/TestCaseDetailPage.tsx
+/**
+* TestCaseDetailPage — tab shell (Editor / Results / History).
+*
+* Subagent 3b's EditorTab, ResultsTab, HistoryTab implementations will replace
+* the placeholder imports below. The interface each tab receives is stable:
+*
+*   <EditorTab
+*     testCaseId={testCaseId}
+*     mode={mode}
+*     onSaveAndRun={(runId) => { setActiveTab('results'); setActiveRunId(runId); }}
+*   />
+*
+*   <ResultsTab
+*     runId={activeRunId ?? latestRunId}
+*     testCaseId={testCaseId ?? ''}
+*   />
+*
+*   <HistoryTab
+*     testCaseId={testCaseId ?? ''}
+*     onSelectRun={(runId) => { setActiveTab('results'); setActiveRunId(runId); }}
+*   />
+*/
+var STRINGS$1 = {
+	tabs: {
+		editor: "Editor",
+		results: "Results",
+		history: "History"
+	},
+	backToList: "← Back to list",
+	liveLabel: "live"
+};
+function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
+	const resolvedMode = testCaseId ? mode : "create";
+	const [searchParams, setSearchParams] = useSearchParams();
+	const tabParam = searchParams.get("tab");
+	const [activeTab, setActiveTabState] = useState(tabParam && [
+		"editor",
+		"results",
+		"history"
+	].includes(tabParam) ? tabParam : "editor");
+	const [activeRunId, setActiveRunId] = useState(null);
+	const { data: latestRun } = useLatestRunForTestCase(testCaseId ?? "");
+	const latestRunId = latestRun?.id ?? null;
+	const isLiveRun = latestRun?.status === import_eval_run_status_enum.EvalRunStatusENUM.RUNNING || latestRun?.status === import_eval_run_status_enum.EvalRunStatusENUM.PENDING;
+	function setActiveTab(tab) {
+		setActiveTabState(tab);
+		setSearchParams((prev) => {
+			const next = new URLSearchParams(prev);
+			next.set("tab", tab);
+			return next;
+		});
+	}
+	function handleSaveAndRun(runId) {
+		setActiveRunId(runId);
+		setActiveTab("results");
+	}
+	function handleSelectRun(runId) {
+		setActiveRunId(runId);
+		setActiveTab("results");
+	}
+	const resultsDisabled = resolvedMode === "create";
+	const historyDisabled = resolvedMode === "create";
+	return /* @__PURE__ */ jsxs("div", {
+		className: "flex flex-col h-full",
+		children: [/* @__PURE__ */ jsxs("div", {
+			role: "tablist",
+			"aria-label": "Test case detail tabs",
+			className: "flex items-center gap-0 border-b border-gray-200 px-6",
+			children: [
+				/* @__PURE__ */ jsx(TabButton, {
+					id: "tab-editor",
+					controls: "panel-editor",
+					active: activeTab === "editor",
+					onClick: () => setActiveTab("editor"),
+					children: STRINGS$1.tabs.editor
+				}),
+				/* @__PURE__ */ jsx(TabButton, {
+					id: "tab-results",
+					controls: "panel-results",
+					active: activeTab === "results",
+					disabled: resultsDisabled,
+					onClick: () => !resultsDisabled && setActiveTab("results"),
+					badge: isLiveRun ? STRINGS$1.liveLabel : void 0,
+					children: STRINGS$1.tabs.results
+				}),
+				/* @__PURE__ */ jsx(TabButton, {
+					id: "tab-history",
+					controls: "panel-history",
+					active: activeTab === "history",
+					disabled: historyDisabled,
+					onClick: () => !historyDisabled && setActiveTab("history"),
+					children: STRINGS$1.tabs.history
+				})
+			]
+		}), /* @__PURE__ */ jsxs("div", {
+			className: "flex-1 overflow-auto",
+			children: [
+				/* @__PURE__ */ jsx("div", {
+					id: "panel-editor",
+					role: "tabpanel",
+					"aria-labelledby": "tab-editor",
+					hidden: activeTab !== "editor",
+					children: activeTab === "editor" && /* @__PURE__ */ jsx(TestCaseEditor, {
+						testCaseId,
+						mode: resolvedMode,
+						onSaveAndRun: handleSaveAndRun
+					})
+				}),
+				/* @__PURE__ */ jsx("div", {
+					id: "panel-results",
+					role: "tabpanel",
+					"aria-labelledby": "tab-results",
+					hidden: activeTab !== "results",
+					children: activeTab === "results" && testCaseId && (activeRunId ?? latestRunId) && /* @__PURE__ */ jsx(RunResultsView, {
+						runId: activeRunId ?? latestRunId,
+						testCaseId
+					})
+				}),
+				/* @__PURE__ */ jsx("div", {
+					id: "panel-history",
+					role: "tabpanel",
+					"aria-labelledby": "tab-history",
+					hidden: activeTab !== "history",
+					children: activeTab === "history" && testCaseId && /* @__PURE__ */ jsx(RunHistoryTable, {
+						testCaseId,
+						onSelectRun: handleSelectRun
+					})
+				})
+			]
+		})]
+	});
+}
+function TabButton({ id, controls, active, disabled, onClick, badge, children }) {
+	return /* @__PURE__ */ jsxs("button", {
+		id,
+		role: "tab",
+		type: "button",
+		"aria-selected": active,
+		"aria-controls": controls,
+		"aria-disabled": disabled,
+		onClick,
+		className: ["relative px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors", active ? "border-blue-600 text-blue-600" : disabled ? "border-transparent text-gray-300 cursor-not-allowed" : "border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300"].join(" "),
+		children: [children, badge && /* @__PURE__ */ jsx("span", {
+			className: "ml-1.5 inline-flex items-center rounded-full bg-yellow-100 px-1.5 py-0.5 text-xs font-medium text-yellow-800",
+			children: badge
+		})]
+	});
+}
+//#endregion
+//#region src/components/admin/EvalAdminConsole/index.tsx
+var STRINGS = { tabs: { testCases: "Test Cases" } };
+function DetailPageWrapper() {
+	const { id } = useParams();
+	return /* @__PURE__ */ jsx(TestCaseDetailPage, { testCaseId: id });
+}
+function EvalAdminConsoleInner({ requirePermission }) {
+	if (requirePermission === false) return /* @__PURE__ */ jsx(NotAuthorized, { missingPermission: "PLATFORM_ADMIN" });
+	return /* @__PURE__ */ jsxs("div", {
+		className: "flex flex-col h-full min-h-0",
+		children: [/* @__PURE__ */ jsx("div", {
+			role: "tablist",
+			"aria-label": "Eval admin navigation",
+			className: "flex items-center border-b border-gray-200 px-4 bg-white",
+			children: /* @__PURE__ */ jsx("button", {
+				role: "tab",
+				type: "button",
+				"aria-selected": true,
+				className: "px-4 py-3 text-sm font-medium text-blue-600 border-b-2 border-blue-600 -mb-px",
+				children: STRINGS.tabs.testCases
+			})
+		}), /* @__PURE__ */ jsx("div", {
+			className: "flex-1 overflow-auto",
+			children: /* @__PURE__ */ jsxs(Routes, { children: [
+				/* @__PURE__ */ jsx(Route, {
+					index: true,
+					element: /* @__PURE__ */ jsx(TestCasesListPage, {})
+				}),
+				/* @__PURE__ */ jsx(Route, {
+					path: "new",
+					element: /* @__PURE__ */ jsx(TestCaseDetailPage, {
+						testCaseId: void 0,
+						mode: "create"
+					})
+				}),
+				/* @__PURE__ */ jsx(Route, {
+					path: ":id",
+					element: /* @__PURE__ */ jsx(DetailPageWrapper, {})
+				})
+			] })
+		})]
+	});
+}
+function EvalAdminConsole(props) {
+	return /* @__PURE__ */ jsx(EvalSvcErrorBoundary, { children: /* @__PURE__ */ jsx(EvalAdminConsoleInner, { ...props }) });
+}
+//#endregion
+//#region src/index.ts
+var evalSvcUiVersion = "0.1.0";
+//#endregion
+export { TestCaseEditor as EditorTab, TestCaseEditor, EvalAdminConsole, EvalPromptField, EvalSvcErrorBoundary, EvalSvcProvider, EvalTypePicker, ExpectedJsonField, RunHistoryTable as HistoryTab, RunHistoryTable, InputDataField, JsonEditor, JudgeVerdictView, LastResultBadge, ModelResultRow, ModelsChips, ModelsPicker, NotAuthorized, ProgrammaticDiffView, RunResultsView as ResultsTab, RunResultsView, TestCaseDetailPage, TestCasesListPage, TestCasesTable, cacheKeys, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, testCaseEditSchema, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSvc, useLatestRunForTestCase, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useSaveAndRun, useTestCase, useTestCases, useUpdateTestCase };
+
+//# sourceMappingURL=index.js.map

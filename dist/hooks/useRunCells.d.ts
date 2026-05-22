@@ -1,0 +1,12 @@
+import { RunCellDTO } from '@kineticflux/shared-dto/dist/eval/run-cell.dto';
+export interface RunCellsArgs {
+    status?: string;
+    provider?: string;
+    modelId?: string;
+}
+export interface RunCellsResponse {
+    items: RunCellDTO[];
+    nextCursor: string | null;
+}
+export declare function useRunCells(runId: string, args?: RunCellsArgs): import('@tanstack/react-query').UseQueryResult<RunCellsResponse, Error>;
+//# sourceMappingURL=useRunCells.d.ts.map

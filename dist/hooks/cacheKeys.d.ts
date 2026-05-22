@@ -1,0 +1,17 @@
+export declare const cacheKeys: {
+    readonly testCases: {
+        readonly all: readonly ["evalSvc", "testCases"];
+        readonly list: (q: Record<string, unknown>) => readonly ["evalSvc", "testCases", "list", Record<string, unknown>];
+        readonly one: (id: string) => readonly ["evalSvc", "testCases", string];
+        readonly latestRun: (id: string) => readonly ["evalSvc", "testCases", string, "runs", "latest"];
+        readonly history: (id: string) => readonly ["evalSvc", "testCases", string, "runs"];
+    };
+    readonly runs: {
+        readonly one: (id: string) => readonly ["evalSvc", "runs", string];
+        readonly cells: (id: string) => readonly ["evalSvc", "runs", string, "cells"];
+    };
+    readonly catalog: {
+        readonly models: readonly ["evalSvc", "catalog", "models"];
+    };
+};
+//# sourceMappingURL=cacheKeys.d.ts.map

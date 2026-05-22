@@ -1,0 +1,1 @@
+{"version":3,"file":"ModelsChips.d.ts","sourceRoot":"","sources":["../../../../src/components/admin/TestCases/ModelsChips.tsx"],"names":[],"mappings":"AACA,OAAO,KAAK,EAAE,iBAAiB,EAAE,MAAM,uDAAuD,CAAC;AAM/F,MAAM,WAAW,gBAAgB;IAC/B,MAAM,EAAE,iBAAiB,EAAE,CAAC;IAC5B,UAAU,CAAC,EAAE,MAAM,CAAC;CACrB;AAED,wBAAgB,WAAW,CAAC,EAAE,MAAM,EAAE,UAAc,EAAE,EAAE,gBAAgB,2CAsBvE"}
