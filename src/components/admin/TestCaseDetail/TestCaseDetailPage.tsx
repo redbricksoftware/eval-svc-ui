@@ -20,7 +20,7 @@
  *     onSelectRun={(runId) => { setActiveTab('results'); setActiveRunId(runId); }}
  *   />
  */
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useLatestRunForTestCase } from '../../../hooks/useLatestRunForTestCase';
 import { useRunHistory } from '../../../hooks/useRunHistory';
@@ -42,7 +42,10 @@ const STRINGS = {
 };
 
 type ActiveTab = 'editor' | 'results' | 'history';
-const TAB_IDS: ActiveTab[] = ['editor', 'results', 'history'];
+// Visual / keyboard order. Results is first so the operator lands on it when
+// revisiting an existing test case — Editor is reachable by one keystroke or
+// click for the less-frequent "I need to change this test case" workflow.
+const TAB_IDS: ActiveTab[] = ['results', 'editor', 'history'];
 
 export interface TestCaseDetailPageProps {
   testCaseId: string | undefined;
@@ -55,8 +58,13 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
 
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab') as ActiveTab | null;
+  // Default-tab heuristic: an explicit ?tab=X URL wins. Otherwise existing
+  // test cases (`mode === 'edit'`) land on Results; new test cases land on
+  // Editor. If Results turns out to be disabled (no runs yet) the useEffect
+  // below auto-switches to Editor once the runs query resolves.
+  const initialDefault: ActiveTab = resolvedMode === 'edit' ? 'results' : 'editor';
   const [activeTab, setActiveTabState] = useState<ActiveTab>(
-    tabParam && ['editor', 'results', 'history'].includes(tabParam) ? tabParam : 'editor',
+    tabParam && ['editor', 'results', 'history'].includes(tabParam) ? tabParam : initialDefault,
   );
 
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
@@ -72,6 +80,7 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
   const hasAnyRuns = (historyData?.pages.flatMap((p) => p.items).length ?? 0) > 0;
 
   function setActiveTab(tab: ActiveTab) {
+    userPickedTabRef.current = true;
     setActiveTabState(tab);
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -100,6 +109,19 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
   const resultsDisabled = resolvedMode === 'create' || latestRunId === null;
   // B1: History disabled in create mode, or in edit mode when no runs at all
   const historyDisabled = resolvedMode === 'create' || !hasAnyRuns;
+
+  // Auto-correct the default landing when Results is disabled: an existing
+  // test case with no runs starts on Results (initialDefault), but Results
+  // would render an empty panel. Once the runs query resolves and confirms
+  // no runs exist, snap to Editor. Only fires when the user hasn't
+  // explicitly chosen a tab via URL or click.
+  const userPickedTabRef = useRef(tabParam !== null);
+  useEffect(() => {
+    if (userPickedTabRef.current) return;
+    if (activeTab === 'results' && resultsDisabled) {
+      setActiveTabState('editor');
+    }
+  }, [activeTab, resultsDisabled]);
 
   // B3: arrow-key navigation refs for tablist
   const tabRefs = useRef<Record<ActiveTab, HTMLButtonElement | null>>({
@@ -158,15 +180,6 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
           onKeyDown={handleTablistKeyDown}
         >
           <TabButton
-            id="tab-editor"
-            controls="panel-editor"
-            active={activeTab === 'editor'}
-            onClick={() => setActiveTab('editor')}
-            ref={(el) => { tabRefs.current.editor = el; }}
-          >
-            {STRINGS.tabs.editor}
-          </TabButton>
-          <TabButton
             id="tab-results"
             controls="panel-results"
             active={activeTab === 'results'}
@@ -176,6 +189,15 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
             ref={(el) => { tabRefs.current.results = el; }}
           >
             {STRINGS.tabs.results}
+          </TabButton>
+          <TabButton
+            id="tab-editor"
+            controls="panel-editor"
+            active={activeTab === 'editor'}
+            onClick={() => setActiveTab('editor')}
+            ref={(el) => { tabRefs.current.editor = el; }}
+          >
+            {STRINGS.tabs.editor}
           </TabButton>
           <TabButton
             id="tab-history"

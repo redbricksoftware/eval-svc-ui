@@ -354,8 +354,10 @@ function useRunEventsSse(runId, enabled = true) {
 					else if (event.type === "cell.completed") {
 						patchCellStatus(qc, runId, event.cellId, event.status);
 						patchRunCounters(qc, runId, event);
+						qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
 					} else if (event.type === "run.completed") {
 						patchRunStatus(qc, runId, event.status);
+						qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
 						ctrl.abort();
 					}
 				},
@@ -415,4 +417,4 @@ function patchRunStatus(qc, runId, status) {
 //#endregion
 export { EvalSvcProvider as _, useLatestRunForTestCase as a, useRun as c, useDeleteTestCase as d, useUpdateTestCase as f, cacheKeys as g, useTestCases as h, useRerunCell as i, useSaveAndRun as l, useTestCase as m, useCatalogModels as n, useRunHistory as o, useCreateTestCase as p, useRerunRun as r, useRunCells as s, useRunEventsSse as t, useCloneTestCase as u, useEvalSvc as v };
 
-//# sourceMappingURL=useRunEventsSse-De6FvNZ0.js.map
+//# sourceMappingURL=useRunEventsSse-CkZf7flB.js.map

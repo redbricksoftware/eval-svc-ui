@@ -4,9 +4,12 @@ import { useRunCells } from '../../../../hooks/useRunCells';
 import { useRunEventsSse } from '../../../../hooks/useRunEventsSse';
 import { useRerunCell } from '../../../../hooks/useRerunCell';
 import { useRerunRun } from '../../../../hooks/useRerunRun';
+import { useTestCase } from '../../../../hooks/useTestCase';
 import { ModelResultRow } from './ModelResultRow';
 import { EvalRunStatusENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-run-status.enum';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-type.enum';
+import type { EvalProviderENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-provider.enum';
+import type { RunCellDTO } from '@kineticflux/shared-dto/dist/eval/run-cell.dto';
 
 const STRINGS = {
   rerunAll: '↻ Re-run all',
@@ -17,6 +20,14 @@ const STRINGS = {
   unknown: 'unknown',
   loading: 'Loading results…',
   waitingForCells: 'Waiting for cells…',
+  notYetTested: 'Not yet tested',
+  notYetTestedHint: 'Click "Re-run all" to test this model.',
+  providerLabels: {
+    ANTHROPIC: 'Anthropic',
+    OPENAI: 'OpenAI',
+    GEMINI: 'Gemini',
+    OLLAMA: 'Ollama',
+  } as Record<string, string>,
   runStatus: {
     PENDING: 'Pending',
     RUNNING: 'Running',
@@ -73,6 +84,12 @@ export interface RunResultsViewProps {
 export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsViewProps) {
   const { data: run, isLoading: runLoading } = useRun(runId);
   const { data: cellsResp, isLoading: cellsLoading } = useRunCells(runId);
+  // testCase.models is the source of truth for "which models should appear
+  // in the Results list" so newly-added models surface immediately instead
+  // of waiting for the next run. The run's cells fill in actual results
+  // where available; any model in the config without a matching cell renders
+  // as a "Not yet tested" placeholder row.
+  const { data: testCase } = useTestCase(testCaseId);
 
   // Subscribe to SSE only while the run is active. When a per-cell rerun flips
   // the run from COMPLETED back to RUNNING, this re-mounts the connection so
@@ -88,6 +105,13 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
   const snapshot = run?.testCaseSnapshot as { expectedJson?: unknown; evalType?: EvalTypeENUM } | null | undefined;
   const expectedJson = snapshot?.expectedJson ?? null;
   const evalType: EvalTypeENUM = snapshot?.evalType ?? EvalTypeENUM.JSON_EXACT;
+
+  // Build the row list: every currently-configured model in testCase.models
+  // plus any cells the run produced that aren't in the current config (e.g.
+  // a model was removed from the test case after the run kicked off). Each
+  // row is either a real RunCellDTO or a synthesized placeholder marked
+  // `placeholder: true`.
+  const mergedRows = buildMergedRows(testCase?.models ?? null, cells);
 
   const handleRerunAll = async () => {
     const result = await rerunRunMutation.mutateAsync({ testCaseId });
@@ -169,25 +193,115 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
           <CellSkeleton />
           <CellSkeleton />
         </div>
-      ) : cells.length === 0 ? (
+      ) : mergedRows.length === 0 ? (
         <div className="flex items-center justify-center py-8 text-gray-400 text-sm">
           {STRINGS.waitingForCells}
         </div>
       ) : (
         <div className="space-y-2">
-          {cells.map((cell) => (
-            <ModelResultRow
-              key={cell.id}
-              cell={cell}
-              expectedJson={expectedJson}
-              evalType={evalType}
-              onRerun={() =>
-                rerunCellMutation.mutate({ runId, cellId: cell.id })
-              }
-            />
-          ))}
+          {mergedRows.map((row) =>
+            row.kind === 'cell' ? (
+              <ModelResultRow
+                key={row.cell.id}
+                cell={row.cell}
+                expectedJson={expectedJson}
+                evalType={evalType}
+                onRerun={() =>
+                  rerunCellMutation.mutate({ runId, cellId: row.cell.id })
+                }
+              />
+            ) : (
+              <PlaceholderModelRow
+                key={`pseudo-${row.provider}-${row.modelId}`}
+                provider={row.provider}
+                modelId={row.modelId}
+              />
+            ),
+          )}
         </div>
       )}
+    </div>
+  );
+}
+
+// ─── helpers ────────────────────────────────────────────────────────────────────
+
+interface ConfiguredModel {
+  provider: EvalProviderENUM;
+  modelId: string;
+}
+
+type MergedRow =
+  | { kind: 'cell'; cell: RunCellDTO }
+  | { kind: 'placeholder'; provider: EvalProviderENUM; modelId: string };
+
+/**
+ * Build the union of (a) every model currently configured on the test case
+ * and (b) every cell produced by the displayed run. Order:
+ *   1. configured models in their declared order (placeholder if no cell yet)
+ *   2. cells from the run whose model isn't in the current config (orphans
+ *      from a model that was removed after the run kicked off)
+ *
+ * Exported for unit testing.
+ */
+export function buildMergedRows(
+  configuredModels: readonly ConfiguredModel[] | null,
+  cells: readonly RunCellDTO[],
+): MergedRow[] {
+  const cellByKey = new Map<string, RunCellDTO>();
+  for (const c of cells) {
+    cellByKey.set(`${c.provider}::${c.modelId}`, c);
+  }
+  const consumed = new Set<string>();
+  const rows: MergedRow[] = [];
+
+  if (configuredModels) {
+    for (const m of configuredModels) {
+      const key = `${m.provider}::${m.modelId}`;
+      const cell = cellByKey.get(key);
+      if (cell) {
+        rows.push({ kind: 'cell', cell });
+        consumed.add(key);
+      } else {
+        rows.push({ kind: 'placeholder', provider: m.provider, modelId: m.modelId });
+      }
+    }
+  }
+
+  // Orphan cells: in the run but no longer configured on the test case.
+  for (const c of cells) {
+    const key = `${c.provider}::${c.modelId}`;
+    if (consumed.has(key)) continue;
+    rows.push({ kind: 'cell', cell: c });
+  }
+
+  return rows;
+}
+
+// ─── PlaceholderModelRow ───────────────────────────────────────────────────────
+
+interface PlaceholderModelRowProps {
+  provider: EvalProviderENUM;
+  modelId: string;
+}
+
+function PlaceholderModelRow({ provider, modelId }: PlaceholderModelRowProps) {
+  const providerLabel = STRINGS.providerLabels[provider] ?? provider;
+  return (
+    <div
+      className="rounded-md border border-dashed border-gray-200 px-4 py-3 bg-gray-50"
+      aria-label={`${providerLabel}/${modelId} ${STRINGS.notYetTested}`}
+    >
+      <div className="flex items-center gap-3">
+        <span className="flex-1 min-w-0">
+          <span className="text-xs text-gray-400 mr-1">{providerLabel}</span>
+          <span className="text-sm font-medium text-gray-600 truncate">{modelId}</span>
+        </span>
+        <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500">
+          {STRINGS.notYetTested}
+        </span>
+      </div>
+      <p className="mt-1 text-xs text-gray-400">{STRINGS.notYetTestedHint}</p>
     </div>
   );
 }

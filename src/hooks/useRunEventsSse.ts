@@ -90,10 +90,25 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
           if (event.type === 'cell.status') {
             patchCellStatus(qc, runId, event.cellId, event.status);
           } else if (event.type === 'cell.completed') {
+            // Flip the status pill immediately for snappy UI,
             patchCellStatus(qc, runId, event.cellId, event.status);
             patchRunCounters(qc, runId, event);
+            // …then invalidate so React Query refetches the full cell record
+            // (judgeVerdict, diffSummary, capturedJson, capturedOutput,
+            // latencyMs, tokensIn/Out, costUsd, errorCode/Message) — the SSE
+            // payload only carries the headline status + deltas.
+            void qc.invalidateQueries({
+              queryKey: cacheKeys.runs.cells(runId),
+            });
           } else if (event.type === 'run.completed') {
             patchRunStatus(qc, runId, event.status);
+            // Run-level final invalidation in case any cell.completed events
+            // were missed before the SSE was subscribed (server publishes to
+            // the subject only if a subscriber exists — early events get
+            // dropped during the brief client connect window).
+            void qc.invalidateQueries({
+              queryKey: cacheKeys.runs.cells(runId),
+            });
             ctrl.abort();
           }
         },
