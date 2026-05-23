@@ -27,6 +27,9 @@ const STRINGS = {
   waitingForCells: 'Waiting for cells…',
   notYetTested: 'Not yet tested',
   notYetTestedHistoricalHint: 'Add this model and re-run to test it.',
+  errorModelNotInConfig: 'Save the model first, then Run.',
+  errorDuplicateCell: 'That model already has a cell on this run.',
+  errorGeneric: 'Could not start the run. Try again.',
   providerLabels: {
     ANTHROPIC: 'Anthropic',
     OPENAI: 'OpenAI',
@@ -111,8 +114,6 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
   // historical (no Run button) — prevents a transient flash of a mutable-looking
   // button on a historical run during initial paint.
   const isLatest = latestRun?.id === runId;
-
-  const addCellMutation = useAddCellAndRun();
 
   const cells = cellsResp?.items ?? [];
 
@@ -236,19 +237,10 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
             ) : (
               <PlaceholderModelRow
                 key={`pseudo-${row.provider}-${row.modelId}`}
+                runId={runId}
                 provider={row.provider}
                 modelId={row.modelId}
-                onRun={
-                  isLatest
-                    ? () =>
-                        addCellMutation.mutate({
-                          runId,
-                          provider: row.provider,
-                          modelId: row.modelId,
-                        })
-                    : undefined
-                }
-                isRunning={addCellMutation.isPending}
+                isLatest={isLatest}
               />
             ),
           )}
@@ -315,14 +307,27 @@ export function buildMergedRows(
 // ─── PlaceholderModelRow ───────────────────────────────────────────────────────
 
 interface PlaceholderModelRowProps {
+  runId: string;
   provider: EvalProviderENUM;
   modelId: string;
-  onRun: (() => void) | undefined;
-  isRunning: boolean;
+  isLatest: boolean;
 }
 
-function PlaceholderModelRow({ provider, modelId, onRun, isRunning }: PlaceholderModelRowProps) {
+function PlaceholderModelRow({ runId, provider, modelId, isLatest }: PlaceholderModelRowProps) {
+  // Per-row mutation: spawning one useAddCellAndRun per placeholder gives
+  // each row its own isPending + error state. Without this, clicking Run on
+  // row A would disable row B's button and surface A's error on B (the prior
+  // shared-mutation behaviour).
+  const addCellMutation = useAddCellAndRun();
   const providerLabel = STRINGS.providerLabels[provider] ?? provider;
+  const onRun = isLatest
+    ? () => addCellMutation.mutate({ runId, provider, modelId })
+    : undefined;
+  const isRunning = addCellMutation.isPending;
+  const errorText = addCellMutation.isError
+    ? errorToMessage(addCellMutation.error)
+    : null;
+
   return (
     <div
       className="rounded-md border border-dashed border-gray-200 px-4 py-3 bg-gray-50"
@@ -351,6 +356,21 @@ function PlaceholderModelRow({ provider, modelId, onRun, isRunning }: Placeholde
       {!onRun && (
         <p className="mt-1 text-xs text-gray-400">{STRINGS.notYetTestedHistoricalHint}</p>
       )}
+      {errorText && (
+        <p className="mt-2 text-xs text-red-600" role="alert">
+          {errorText}
+        </p>
+      )}
     </div>
   );
+}
+
+// Map an axios mutation error to a localized, user-actionable message.
+// Falls through to the generic message for anything we don't recognise.
+function errorToMessage(error: unknown): string {
+  const status = (error as { response?: { status?: number } } | null | undefined)
+    ?.response?.status;
+  if (status === 400) return STRINGS.errorModelNotInConfig;
+  if (status === 409) return STRINGS.errorDuplicateCell;
+  return STRINGS.errorGeneric;
 }

@@ -81,6 +81,112 @@ describe('PlaceholderModelRow', () => {
       screen.queryByRole('button', { name: /Run OLLAMA\/qwen3\.6:latest/i }),
     ).not.toBeInTheDocument();
   });
+
+  // Two-placeholder fixture: same shape as TC_TWO_MODELS but with NO cells, so
+  // both rows render as placeholders. Used to exercise per-row isolation —
+  // clicking Run on one row must not disable / contaminate the other.
+  const TC_TWO_PLACEHOLDERS = {
+    ...TC_TWO_MODELS,
+    models: [
+      { provider: 'OPENAI', modelId: 'gpt-4o' },
+      { provider: 'OLLAMA', modelId: 'qwen3.6:latest' },
+    ],
+  };
+
+  function stubTwoPlaceholders() {
+    server.use(
+      http.get('http://test.local/api/runs/run1', () => HttpResponse.json(RUN_COMPLETED)),
+      http.get('http://test.local/api/runs/run1/cells', () =>
+        HttpResponse.json({ items: [] }),
+      ),
+      http.get('http://test.local/api/test-cases/tc1', () =>
+        HttpResponse.json(TC_TWO_PLACEHOLDERS),
+      ),
+      http.get('http://test.local/api/test-cases/tc1/runs/latest', () =>
+        HttpResponse.json(RUN_COMPLETED),
+      ),
+      http.get('http://test.local/api/runs/run1/events', () => new Response('', { status: 200 })),
+    );
+  }
+
+  it("does not disable other placeholders' Run buttons while one is pending", async () => {
+    stubTwoPlaceholders();
+    // Hang the POST forever so the mutation stays in isPending.
+    server.use(
+      http.post(
+        'http://test.local/api/runs/run1/cells',
+        () => new Promise<Response>(() => {}),
+      ),
+    );
+
+    renderWithProviders(<RunResultsView runId="run1" testCaseId="tc1" />);
+    const openaiBtn = await screen.findByRole('button', {
+      name: /Run OpenAI\/gpt-4o/i,
+    });
+    const ollamaBtn = await screen.findByRole('button', {
+      name: /Run OLLAMA\/qwen3\.6:latest/i,
+    });
+
+    await userEvent.click(openaiBtn);
+
+    // The clicked row's button flips disabled; the OTHER row's button stays enabled.
+    await waitFor(() => expect(openaiBtn).toBeDisabled());
+    expect(ollamaBtn).not.toBeDisabled();
+  });
+
+  it('renders the 400 → model_not_in_config message on the failing row only', async () => {
+    stubTwoPlaceholders();
+    server.use(
+      http.post('http://test.local/api/runs/run1/cells', () =>
+        HttpResponse.json({ message: 'not in config' }, { status: 400 }),
+      ),
+    );
+
+    renderWithProviders(<RunResultsView runId="run1" testCaseId="tc1" />);
+    const openaiBtn = await screen.findByRole('button', {
+      name: /Run OpenAI\/gpt-4o/i,
+    });
+    await userEvent.click(openaiBtn);
+
+    await screen.findByText(/Save the model first/i);
+    // Only one error rendered (the one row that posted).
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.queryByText(/already has a cell/i)).not.toBeInTheDocument();
+  });
+
+  it('renders the 409 → duplicate cell message', async () => {
+    stubTwoPlaceholders();
+    server.use(
+      http.post('http://test.local/api/runs/run1/cells', () =>
+        HttpResponse.json({ message: 'duplicate' }, { status: 409 }),
+      ),
+    );
+
+    renderWithProviders(<RunResultsView runId="run1" testCaseId="tc1" />);
+    const openaiBtn = await screen.findByRole('button', {
+      name: /Run OpenAI\/gpt-4o/i,
+    });
+    await userEvent.click(openaiBtn);
+
+    await screen.findByText(/already has a cell/i);
+  });
+
+  it('falls back to a generic message on 5xx', async () => {
+    stubTwoPlaceholders();
+    server.use(
+      http.post('http://test.local/api/runs/run1/cells', () =>
+        HttpResponse.json({ message: 'boom' }, { status: 500 }),
+      ),
+    );
+
+    renderWithProviders(<RunResultsView runId="run1" testCaseId="tc1" />);
+    const openaiBtn = await screen.findByRole('button', {
+      name: /Run OpenAI\/gpt-4o/i,
+    });
+    await userEvent.click(openaiBtn);
+
+    await screen.findByText(/Could not start the run/i);
+  });
 });
 
 describe('Global Re-run-all label flip', () => {

@@ -1,4 +1,4 @@
-import { _ as useTestCase, a as useCatalogModels, b as EvalSvcProvider, c as useLatestRunForTestCase, d as useRun, f as useSaveAndRun, g as useCreateTestCase, h as useUpdateTestCase, i as useRunEventsSse, l as useRunHistory, m as useDeleteTestCase, n as useEvalSettings, o as useRerunRun, p as useCloneTestCase, r as useUpdateEvalSettings, s as useRerunCell, t as useAddCellAndRun, u as useRunCells, v as useTestCases, x as useEvalSvc, y as cacheKeys } from "./useAddCellAndRun-BZaixVRP.js";
+import { _ as useTestCase, a as useCatalogModels, b as EvalSvcProvider, c as useLatestRunForTestCase, d as useRun, f as useSaveAndRun, g as useCreateTestCase, h as useUpdateTestCase, i as useRunEventsSse, l as useRunHistory, m as useDeleteTestCase, n as useEvalSettings, o as useRerunRun, p as useCloneTestCase, r as useUpdateEvalSettings, s as useRerunCell, t as useAddCellAndRun, u as useRunCells, v as useTestCases, x as useEvalSvc, y as cacheKeys } from "./useAddCellAndRun-CrOeR7Ah.js";
 import React, { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { AxiosError } from "axios";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
@@ -2121,6 +2121,9 @@ var STRINGS$4 = {
 	waitingForCells: "Waiting for cells…",
 	notYetTested: "Not yet tested",
 	notYetTestedHistoricalHint: "Add this model and re-run to test it.",
+	errorModelNotInConfig: "Save the model first, then Run.",
+	errorDuplicateCell: "That model already has a cell on this run.",
+	errorGeneric: "Could not start the run. Try again.",
 	providerLabels: {
 		ANTHROPIC: "Anthropic",
 		OPENAI: "OpenAI",
@@ -2175,7 +2178,6 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 	const rerunRunMutation = useRerunRun();
 	const { data: latestRun } = useLatestRunForTestCase(testCaseId);
 	const isLatest = latestRun?.id === runId;
-	const addCellMutation = useAddCellAndRun();
 	const cells = cellsResp?.items ?? [];
 	const isFreshRun = run !== void 0 && run.completedCells === 0 && cells.length > 0 && cells.every((c) => c.status === import_eval_run_cell_status_enum.EvalRunCellStatusENUM.PENDING);
 	const snapshot = run?.testCaseSnapshot;
@@ -2286,14 +2288,10 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 					cellId: row.cell.id
 				})
 			}, row.cell.id) : /* @__PURE__ */ jsx(PlaceholderModelRow, {
+				runId,
 				provider: row.provider,
 				modelId: row.modelId,
-				onRun: isLatest ? () => addCellMutation.mutate({
-					runId,
-					provider: row.provider,
-					modelId: row.modelId
-				}) : void 0,
-				isRunning: addCellMutation.isPending
+				isLatest
 			}, `pseudo-${row.provider}-${row.modelId}`))
 		})]
 	});
@@ -2337,42 +2335,64 @@ function buildMergedRows(configuredModels, cells) {
 	}
 	return rows;
 }
-function PlaceholderModelRow({ provider, modelId, onRun, isRunning }) {
+function PlaceholderModelRow({ runId, provider, modelId, isLatest }) {
+	const addCellMutation = useAddCellAndRun();
 	const providerLabel = STRINGS$4.providerLabels[provider] ?? provider;
+	const onRun = isLatest ? () => addCellMutation.mutate({
+		runId,
+		provider,
+		modelId
+	}) : void 0;
+	const isRunning = addCellMutation.isPending;
+	const errorText = addCellMutation.isError ? errorToMessage(addCellMutation.error) : null;
 	return /* @__PURE__ */ jsxs("div", {
 		className: "rounded-md border border-dashed border-gray-200 px-4 py-3 bg-gray-50",
 		"aria-label": `${providerLabel}/${modelId} ${STRINGS$4.notYetTested}`,
-		children: [/* @__PURE__ */ jsxs("div", {
-			className: "flex items-center gap-3",
-			children: [
-				/* @__PURE__ */ jsxs("span", {
-					className: "flex-1 min-w-0",
-					children: [/* @__PURE__ */ jsx("span", {
-						className: "text-xs text-gray-400 mr-1",
-						children: providerLabel
-					}), /* @__PURE__ */ jsx("span", {
-						className: "text-sm font-medium text-gray-600 truncate",
-						children: modelId
-					})]
-				}),
-				/* @__PURE__ */ jsx("span", {
-					className: "inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500",
-					children: STRINGS$4.notYetTested
-				}),
-				onRun && /* @__PURE__ */ jsx("button", {
-					type: "button",
-					onClick: onRun,
-					disabled: isRunning,
-					"aria-label": `${STRINGS$4.runRow} ${providerLabel}/${modelId}`,
-					className: "ml-1 rounded px-2 py-0.5 text-xs border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500",
-					children: STRINGS$4.runRow
-				})
-			]
-		}), !onRun && /* @__PURE__ */ jsx("p", {
-			className: "mt-1 text-xs text-gray-400",
-			children: STRINGS$4.notYetTestedHistoricalHint
-		})]
+		children: [
+			/* @__PURE__ */ jsxs("div", {
+				className: "flex items-center gap-3",
+				children: [
+					/* @__PURE__ */ jsxs("span", {
+						className: "flex-1 min-w-0",
+						children: [/* @__PURE__ */ jsx("span", {
+							className: "text-xs text-gray-400 mr-1",
+							children: providerLabel
+						}), /* @__PURE__ */ jsx("span", {
+							className: "text-sm font-medium text-gray-600 truncate",
+							children: modelId
+						})]
+					}),
+					/* @__PURE__ */ jsx("span", {
+						className: "inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500",
+						children: STRINGS$4.notYetTested
+					}),
+					onRun && /* @__PURE__ */ jsx("button", {
+						type: "button",
+						onClick: onRun,
+						disabled: isRunning,
+						"aria-label": `${STRINGS$4.runRow} ${providerLabel}/${modelId}`,
+						className: "ml-1 rounded px-2 py-0.5 text-xs border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500",
+						children: STRINGS$4.runRow
+					})
+				]
+			}),
+			!onRun && /* @__PURE__ */ jsx("p", {
+				className: "mt-1 text-xs text-gray-400",
+				children: STRINGS$4.notYetTestedHistoricalHint
+			}),
+			errorText && /* @__PURE__ */ jsx("p", {
+				className: "mt-2 text-xs text-red-600",
+				role: "alert",
+				children: errorText
+			})
+		]
 	});
+}
+function errorToMessage(error) {
+	const status = error?.response?.status;
+	if (status === 400) return STRINGS$4.errorModelNotInConfig;
+	if (status === 409) return STRINGS$4.errorDuplicateCell;
+	return STRINGS$4.errorGeneric;
 }
 //#endregion
 //#region node_modules/date-fns/constants.js

@@ -60,7 +60,7 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
 
   useEffect(() => {
     if (!runId || !enabled) {
-      console.log(`[SSE] effect skip runId=${runId ?? 'null'} enabled=${enabled}`);
+      console.debug(`[SSE] effect skip runId=${runId ?? 'null'} enabled=${enabled}`);
       return;
     }
 
@@ -68,7 +68,7 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
     abortRef.current = ctrl;
 
     const url = `${config.baseURL}/runs/${runId}/events`;
-    console.log(`[SSE] effect open runId=${runId} url=${url}`);
+    console.debug(`[SSE] effect open runId=${runId} url=${url}`);
 
     // Kick off the SSE connection. For header mode we resolve the auth headers
     // first so the initial request is authenticated.
@@ -84,13 +84,13 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
         headers: extraHeaders,
         signal: ctrl.signal,
         onopen: async (response) => {
-          console.log(
+          console.debug(
             `[SSE] onopen runId=${runId} status=${response.status} contentType=${response.headers.get('content-type') ?? 'null'}`,
           );
         },
         onmessage(ev) {
           if (!ev.data) {
-            console.log(`[SSE] onmessage empty runId=${runId} event=${ev.event}`);
+            console.debug(`[SSE] onmessage empty runId=${runId} event=${ev.event}`);
             return;
           }
           let event: SseEvent;
@@ -103,7 +103,7 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
             );
             return;
           }
-          console.log(`[SSE] onmessage runId=${runId} type=${event.type}`);
+          console.debug(`[SSE] onmessage runId=${runId} type=${event.type}`);
 
           if (event.type === 'cell.status') {
             patchCellStatus(qc, runId, event.cellId, event.status);
@@ -119,7 +119,7 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
               queryKey: cacheKeys.runs.cells(runId),
             });
           } else if (event.type === 'run.completed') {
-            console.log(
+            console.debug(
               `[SSE] run.completed processing runId=${runId} status=${event.status}`,
             );
             patchRunStatus(qc, runId, event.status);
@@ -146,19 +146,19 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
           }
         },
         onclose() {
-          console.log(`[SSE] onclose runId=${runId} aborted=${ctrl.signal.aborted}`);
+          console.debug(`[SSE] onclose runId=${runId} aborted=${ctrl.signal.aborted}`);
         },
         onerror(err) {
           // fetchEventSource re-throws on abort; silence that case.
           if (ctrl.signal.aborted) {
-            console.log(`[SSE] onerror after abort runId=${runId}`);
+            console.debug(`[SSE] onerror after abort runId=${runId}`);
             return;
           }
           console.warn(`[SSE] onerror runId=${runId}`, err);
           throw err;
         },
       }).catch((err) => {
-        console.log(`[SSE] fetchEventSource promise rejected runId=${runId}`, err);
+        console.debug(`[SSE] fetchEventSource promise rejected runId=${runId}`, err);
       });
     };
 
@@ -167,7 +167,7 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
     });
 
     return () => {
-      console.log(`[SSE] effect cleanup abort runId=${runId}`);
+      console.debug(`[SSE] effect cleanup abort runId=${runId}`);
       ctrl.abort();
     };
   }, [runId, enabled, config.baseURL, qc]);
