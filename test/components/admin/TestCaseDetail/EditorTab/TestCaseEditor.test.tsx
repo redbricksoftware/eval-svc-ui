@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../../../setup';
 import { makeWrapper } from '../../../../test-utils';
@@ -141,6 +142,131 @@ describe('TestCaseEditor', () => {
       { wrapper: makeWrapper() },
     );
     expect(screen.queryByText(/Clone/i)).toBeNull();
+  });
+
+  describe('Save status pill + beforeunload guard', () => {
+    it('does not render the pill while the form is pristine', async () => {
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+      );
+      render(
+        <TestCaseEditor
+          testCaseId={undefined}
+          mode="create"
+          onSaveAndRun={vi.fn()}
+        />,
+        { wrapper: makeWrapper() },
+      );
+      expect(screen.queryByTestId('save-status')).toBeNull();
+    });
+
+    it('shows "Unsaved changes" once any field is edited', async () => {
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+      );
+      render(
+        <TestCaseEditor
+          testCaseId={undefined}
+          mode="create"
+          onSaveAndRun={vi.fn()}
+        />,
+        { wrapper: makeWrapper() },
+      );
+      await userEvent.type(screen.getByLabelText(/^name/i), 'a');
+      await screen.findByText('Unsaved changes');
+    });
+
+    it('flips to "Saving…" during PATCH and "Saved" on success (edit mode)', async () => {
+      // Edit mode against a fully-populated test case — modifying a single
+      // field gives us a valid-but-dirty form so RHF actually runs the submit
+      // handler (create mode requires too many fields for a happy-path test).
+      const existing = {
+        id: 'tc-1',
+        name: 'existing',
+        description: null,
+        systemPrompt: 'sys',
+        userPrompt: 'usr',
+        inputData: '',
+        evalType: EvalTypeENUM.JSON_EXACT,
+        expectedJson: { foo: 'bar' },
+        evalPrompt: null,
+        models: [{ provider: EvalProviderENUM.ANTHROPIC, modelId: 'claude-3-5-sonnet' }],
+        fieldOverrides: null,
+        tags: [],
+        enabled: true,
+        createdBy: null,
+        updatedBy: null,
+        createdAt: '2026-05-22T00:00:00Z',
+        updatedAt: '2026-05-22T00:00:00Z',
+      };
+      let resolveResponse: ((value: Response) => void) | null = null;
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+        http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existing)),
+        http.patch(
+          `${baseUrl}/test-cases/tc-1`,
+          () => new Promise<Response>((resolve) => { resolveResponse = resolve; }),
+        ),
+      );
+      render(
+        <TestCaseEditor
+          testCaseId="tc-1"
+          mode="edit"
+          onSaveAndRun={vi.fn()}
+        />,
+        { wrapper: makeWrapper() },
+      );
+
+      // Wait for the form to hydrate, then make a single field dirty.
+      const nameInput = await screen.findByDisplayValue('existing');
+      await userEvent.type(nameInput, '-edited');
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      // While the PATCH hangs, pill reads "Saving…".
+      await screen.findByText('Saving…');
+      // Button label stays "Save" — it does not absorb the status.
+      expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+
+      // Resolve the request. RHF then completes the submit cycle and flips to "Saved".
+      act(() => {
+        resolveResponse!(
+          HttpResponse.json({ ...existing, name: 'existing-edited' }, { status: 200 }),
+        );
+      });
+      await screen.findByText('Saved');
+    });
+
+    it('attaches a beforeunload listener once the form is dirty, removes it when pristine', async () => {
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+      );
+      const add = vi.spyOn(window, 'addEventListener');
+      const remove = vi.spyOn(window, 'removeEventListener');
+
+      const { unmount } = render(
+        <TestCaseEditor
+          testCaseId={undefined}
+          mode="create"
+          onSaveAndRun={vi.fn()}
+        />,
+        { wrapper: makeWrapper() },
+      );
+
+      // No listener attached while pristine.
+      expect(add.mock.calls.filter((c) => c[0] === 'beforeunload')).toHaveLength(0);
+
+      await userEvent.type(screen.getByLabelText(/^name/i), 'x');
+      await waitFor(() =>
+        expect(add.mock.calls.filter((c) => c[0] === 'beforeunload').length).toBeGreaterThan(0),
+      );
+
+      // Cleanup on unmount detaches the listener.
+      unmount();
+      expect(remove.mock.calls.filter((c) => c[0] === 'beforeunload').length).toBeGreaterThan(0);
+
+      add.mockRestore();
+      remove.mockRestore();
+    });
   });
 
   it('calls onCancel when Cancel button is clicked', () => {
