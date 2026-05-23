@@ -164,6 +164,34 @@ describe('useRunEventsSse', () => {
     expect(runCache?.status).toBe('COMPLETED');
   });
 
+  // Regression: 2026-05-23 add-cell smoke. After addCellAndRun the server
+  // zeros the run counters so finalize() can rebuild from the run_cells
+  // aggregate. cell.completed only carries incremental deltas; without an
+  // explicit refetch on run.completed the UI counts stay stuck at the
+  // delta-since-this-rerun value instead of catching up to the full aggregate
+  // the DB now holds. Symptom in the wild: "Completed 0/6 passed 1 failed"
+  // after rerunning one cell of a 6-cell run, until a hard reload.
+  it('invalidates the run query on run.completed so finalize()-rebuilt counters reach the UI', async () => {
+    const invalidateSpy = vi.spyOn(qc, 'invalidateQueries');
+
+    renderHook(() => useRunEventsSse('run1'), {
+      wrapper: makeWrapper({ queryClient: qc }),
+    });
+
+    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(1));
+    const onmessage = getOnMessage();
+
+    act(() => {
+      onmessage?.({
+        data: JSON.stringify({ type: 'run.completed', status: 'COMPLETED' }),
+      });
+    });
+
+    const invalidatedKeys = invalidateSpy.mock.calls.map((c) => c[0]?.queryKey);
+    expect(invalidatedKeys).toContainEqual(cacheKeys.runs.one('run1'));
+    expect(invalidatedKeys).toContainEqual(cacheKeys.runs.cells('run1'));
+  });
+
   it('does nothing when runId is null', () => {
     renderHook(() => useRunEventsSse(null), {
       wrapper: makeWrapper({ queryClient: qc }),

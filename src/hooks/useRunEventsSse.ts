@@ -123,6 +123,18 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
               `[SSE] run.completed processing runId=${runId} status=${event.status}`,
             );
             patchRunStatus(qc, runId, event.status);
+            // Force-refetch the run row to pick up the canonical counters
+            // rebuilt by finalize() in the eval-svc finalize worker. The
+            // incremental deltas applied by patchRunCounters during cell.completed
+            // only reflect the current run lifecycle (addCellAndRun zero'd the
+            // counters on the server before the new cell ran) — they do NOT
+            // include the prior terminal cells. Without this refetch, the
+            // header counts read e.g. "0/6 passed 1 failed" forever, even when
+            // the DB has the correct "0/6 passed 6 failed". Verified during
+            // the 2026-05-23 smoke (smallthinker + deepseek-coder reruns).
+            void qc.invalidateQueries({
+              queryKey: cacheKeys.runs.one(runId),
+            });
             // Run-level final invalidation in case any cell.completed events
             // were missed before the SSE was subscribed (server publishes to
             // the subject only if a subscriber exists — early events get
