@@ -333,13 +333,13 @@ function useRunEventsSse(runId, enabled = true) {
 	});
 	useEffect(() => {
 		if (!runId || !enabled) {
-			console.log(`[SSE] effect skip runId=${runId ?? "null"} enabled=${enabled}`);
+			console.debug(`[SSE] effect skip runId=${runId ?? "null"} enabled=${enabled}`);
 			return;
 		}
 		const ctrl = new AbortController();
 		abortRef.current = ctrl;
 		const url = `${config.baseURL}/runs/${runId}/events`;
-		console.log(`[SSE] effect open runId=${runId} url=${url}`);
+		console.debug(`[SSE] effect open runId=${runId} url=${url}`);
 		const connect = async () => {
 			const auth = authRef.current;
 			const extraHeaders = auth.mode === "header" ? await auth.getHeaders() : {};
@@ -348,11 +348,11 @@ function useRunEventsSse(runId, enabled = true) {
 				headers: extraHeaders,
 				signal: ctrl.signal,
 				onopen: async (response) => {
-					console.log(`[SSE] onopen runId=${runId} status=${response.status} contentType=${response.headers.get("content-type") ?? "null"}`);
+					console.debug(`[SSE] onopen runId=${runId} status=${response.status} contentType=${response.headers.get("content-type") ?? "null"}`);
 				},
 				onmessage(ev) {
 					if (!ev.data) {
-						console.log(`[SSE] onmessage empty runId=${runId} event=${ev.event}`);
+						console.debug(`[SSE] onmessage empty runId=${runId} event=${ev.event}`);
 						return;
 					}
 					let event;
@@ -362,14 +362,14 @@ function useRunEventsSse(runId, enabled = true) {
 						console.warn(`[SSE] onmessage JSON parse fail runId=${runId} data=${ev.data}`, e);
 						return;
 					}
-					console.log(`[SSE] onmessage runId=${runId} type=${event.type}`);
+					console.debug(`[SSE] onmessage runId=${runId} type=${event.type}`);
 					if (event.type === "cell.status") patchCellStatus(qc, runId, event.cellId, event.status);
 					else if (event.type === "cell.completed") {
 						patchCellStatus(qc, runId, event.cellId, event.status);
 						patchRunCounters(qc, runId, event);
 						qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
 					} else if (event.type === "run.completed") {
-						console.log(`[SSE] run.completed processing runId=${runId} status=${event.status}`);
+						console.debug(`[SSE] run.completed processing runId=${runId} status=${event.status}`);
 						patchRunStatus(qc, runId, event.status);
 						qc.invalidateQueries({ queryKey: cacheKeys.runs.one(runId) });
 						qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
@@ -377,25 +377,25 @@ function useRunEventsSse(runId, enabled = true) {
 					}
 				},
 				onclose() {
-					console.log(`[SSE] onclose runId=${runId} aborted=${ctrl.signal.aborted}`);
+					console.debug(`[SSE] onclose runId=${runId} aborted=${ctrl.signal.aborted}`);
 				},
 				onerror(err) {
 					if (ctrl.signal.aborted) {
-						console.log(`[SSE] onerror after abort runId=${runId}`);
+						console.debug(`[SSE] onerror after abort runId=${runId}`);
 						return;
 					}
 					console.warn(`[SSE] onerror runId=${runId}`, err);
 					throw err;
 				}
 			}).catch((err) => {
-				console.log(`[SSE] fetchEventSource promise rejected runId=${runId}`, err);
+				console.debug(`[SSE] fetchEventSource promise rejected runId=${runId}`, err);
 			});
 		};
 		connect().catch((err) => {
 			console.warn(`[SSE] connect() rejected runId=${runId}`, err);
 		});
 		return () => {
-			console.log(`[SSE] effect cleanup abort runId=${runId}`);
+			console.debug(`[SSE] effect cleanup abort runId=${runId}`);
 			ctrl.abort();
 		};
 	}, [
@@ -485,4 +485,4 @@ function useAddCellAndRun() {
 //#endregion
 export { useTestCase as _, useCatalogModels as a, EvalSvcProvider as b, useLatestRunForTestCase as c, useRun as d, useSaveAndRun as f, useCreateTestCase as g, useUpdateTestCase as h, useRunEventsSse as i, useRunHistory as l, useDeleteTestCase as m, useEvalSettings as n, useRerunRun as o, useCloneTestCase as p, useUpdateEvalSettings as r, useRerunCell as s, useAddCellAndRun as t, useRunCells as u, useTestCases as v, useEvalSvc as x, cacheKeys as y };
 
-//# sourceMappingURL=useAddCellAndRun-BZaixVRP.js.map
+//# sourceMappingURL=useAddCellAndRun-CrOeR7Ah.js.map
