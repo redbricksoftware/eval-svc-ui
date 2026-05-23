@@ -349,6 +349,7 @@ function useRunEventsSse(runId, enabled = true) {
 				signal: ctrl.signal,
 				onopen: async (response) => {
 					console.debug(`[SSE] onopen runId=${runId} status=${response.status} contentType=${response.headers.get("content-type") ?? "null"}`);
+					qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
 				},
 				onmessage(ev) {
 					if (!ev.data) {
@@ -485,4 +486,4 @@ function useAddCellAndRun() {
 //#endregion
 export { useTestCase as _, useCatalogModels as a, EvalSvcProvider as b, useLatestRunForTestCase as c, useRun as d, useSaveAndRun as f, useCreateTestCase as g, useUpdateTestCase as h, useRunEventsSse as i, useRunHistory as l, useDeleteTestCase as m, useEvalSettings as n, useRerunRun as o, useCloneTestCase as p, useUpdateEvalSettings as r, useRerunCell as s, useAddCellAndRun as t, useRunCells as u, useTestCases as v, useEvalSvc as x, cacheKeys as y };
 
-//# sourceMappingURL=useAddCellAndRun-CrOeR7Ah.js.map
+//# sourceMappingURL=useAddCellAndRun-BpnkfGaY.js.map

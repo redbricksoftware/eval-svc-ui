@@ -87,6 +87,16 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
           console.debug(
             `[SSE] onopen runId=${runId} status=${response.status} contentType=${response.headers.get('content-type') ?? 'null'}`,
           );
+          // Self-heal pre-subscribe race: eval-svc publishes cell.status to the
+          // run's rxjs Subject ~ms after addCellAndRun returns, while the
+          // browser is still negotiating this fetch. Publishes with no
+          // subscriber are silently dropped (hasSubject=false delivered=false
+          // in the eval-svc [SSE] logs). For a fast Ollama call the
+          // subsequent cell.completed event papers over it; for a 13s LLM call
+          // the row would otherwise stay on Pending for the entire duration.
+          // Refetching cells the moment our SSE connection is live picks up
+          // any status already on the server.
+          void qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
         },
         onmessage(ev) {
           if (!ev.data) {
