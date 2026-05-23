@@ -31,9 +31,14 @@ jobs:
           cache: 'npm'
 
       - name: Authenticate git for private kineticflux GitHub-URL deps
+        # package-lock.json resolves @kineticflux/shared-dto to a
+        # git+ssh:// URL (npm normalizes "github:" specifiers to SSH).
+        # Cover every form npm might emit so the rewrite always wins.
         run: |
-          git config --global url."https://x-access-token:${{ secrets.SHARED_DTO_TOKEN }}@github.com/".insteadOf "https://github.com/"
+          git config --global url."https://x-access-token:${{ secrets.SHARED_DTO_TOKEN }}@github.com/".insteadOf "git+ssh://git@github.com/"
+          git config --global url."https://x-access-token:${{ secrets.SHARED_DTO_TOKEN }}@github.com/".insteadOf "ssh://git@github.com/"
           git config --global url."https://x-access-token:${{ secrets.SHARED_DTO_TOKEN }}@github.com/".insteadOf "git@github.com:"
+          git config --global url."https://x-access-token:${{ secrets.SHARED_DTO_TOKEN }}@github.com/".insteadOf "https://github.com/"
 
       - run: npm ci
 
