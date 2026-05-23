@@ -192,6 +192,39 @@ describe('useRunEventsSse', () => {
     expect(invalidatedKeys).toContainEqual(cacheKeys.runs.cells('run1'));
   });
 
+  // Regression: 2026-05-23 add-cell smoke. After addCellAndRun the cell-worker
+  // publishes cell.status to the run's rxjs Subject ~ms after the HTTP
+  // response, while the browser is still negotiating fetchEventSource. Publishes
+  // with no live subscriber are silently dropped (eval-svc [SSE] logs show
+  // `hasSubject=false delivered=false` on every reproducer). For a fast Ollama
+  // call cell.completed papers over it; for a 13s LLM call the row would stay
+  // on Pending for the entire duration. Refetching cells the moment the SSE
+  // connection is live catches up any pre-subscribe status mutations.
+  it('invalidates the cells query on SSE onopen so dropped pre-subscribe status events self-heal', async () => {
+    const invalidateSpy = vi.spyOn(qc, 'invalidateQueries');
+
+    renderHook(() => useRunEventsSse('run1'), {
+      wrapper: makeWrapper({ queryClient: qc }),
+    });
+
+    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(1));
+
+    const onopen = mockFetchEventSource.mock.calls[0][1]?.onopen as
+      | ((res: { status: number; headers: { get: (k: string) => string | null } }) => Promise<void> | void)
+      | undefined;
+    expect(onopen).toBeTypeOf('function');
+
+    await act(async () => {
+      await onopen!({
+        status: 200,
+        headers: { get: () => 'text/event-stream' },
+      });
+    });
+
+    const invalidatedKeys = invalidateSpy.mock.calls.map((c) => c[0]?.queryKey);
+    expect(invalidatedKeys).toContainEqual(cacheKeys.runs.cells('run1'));
+  });
+
   it('does nothing when runId is null', () => {
     renderHook(() => useRunEventsSse(null), {
       wrapper: makeWrapper({ queryClient: qc }),
