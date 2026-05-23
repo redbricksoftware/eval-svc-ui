@@ -1,4 +1,4 @@
-import { _ as useTestCases, a as useRerunRun, b as useEvalSvc, c as useRunHistory, d as useSaveAndRun, f as useCloneTestCase, g as useTestCase, h as useCreateTestCase, i as useCatalogModels, l as useRunCells, m as useUpdateTestCase, n as useUpdateEvalSettings, o as useRerunCell, p as useDeleteTestCase, r as useRunEventsSse, s as useLatestRunForTestCase, t as useEvalSettings, u as useRun, v as cacheKeys, y as EvalSvcProvider } from "./useEvalSettings-CcNx9VEh.js";
+import { _ as useTestCase, a as useCatalogModels, b as EvalSvcProvider, c as useLatestRunForTestCase, d as useRun, f as useSaveAndRun, g as useCreateTestCase, h as useUpdateTestCase, i as useRunEventsSse, l as useRunHistory, m as useDeleteTestCase, n as useEvalSettings, o as useRerunRun, p as useCloneTestCase, r as useUpdateEvalSettings, s as useRerunCell, t as useAddCellAndRun, u as useRunCells, v as useTestCases, x as useEvalSvc, y as cacheKeys } from "./useAddCellAndRun-BnbDzUvn.js";
 import React, { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { AxiosError } from "axios";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
@@ -2110,6 +2110,8 @@ function ModelResultRow({ cell, expectedJson, evalType, onRerun }) {
 //#region src/components/admin/TestCaseDetail/ResultsTab/RunResultsView.tsx
 var STRINGS$4 = {
 	rerunAll: "↻ Re-run all",
+	runAll: "▶ Run all",
+	runRow: "↻ Run",
 	passedOf: "passed",
 	totalCost: "Total cost:",
 	triggeredBy: "Triggered by:",
@@ -2118,7 +2120,7 @@ var STRINGS$4 = {
 	loading: "Loading results…",
 	waitingForCells: "Waiting for cells…",
 	notYetTested: "Not yet tested",
-	notYetTestedHint: "Click \"Re-run all\" to test this model.",
+	notYetTestedHistoricalHint: "Add this model and re-run to test it.",
 	providerLabels: {
 		ANTHROPIC: "Anthropic",
 		OPENAI: "OpenAI",
@@ -2171,7 +2173,11 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 	useRunEventsSse(runId, run?.status === import_eval_run_status_enum.EvalRunStatusENUM.RUNNING || run?.status === import_eval_run_status_enum.EvalRunStatusENUM.PENDING);
 	const rerunCellMutation = useRerunCell();
 	const rerunRunMutation = useRerunRun();
+	const { data: latestRun } = useLatestRunForTestCase(testCaseId);
+	const isLatest = latestRun?.id === runId;
+	const addCellMutation = useAddCellAndRun();
 	const cells = cellsResp?.items ?? [];
+	const isFreshRun = run !== void 0 && run.completedCells === 0 && cells.length > 0 && cells.every((c) => c.status === import_eval_run_cell_status_enum.EvalRunCellStatusENUM.PENDING);
 	const snapshot = run?.testCaseSnapshot;
 	const expectedJson = snapshot?.expectedJson ?? null;
 	const evalType = snapshot?.evalType ?? import_eval_type_enum.EvalTypeENUM.JSON_EXACT;
@@ -2258,9 +2264,9 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 					type: "button",
 					onClick: handleRerunAll,
 					disabled: rerunRunMutation.isPending || isRunning,
-					"aria-label": STRINGS$4.rerunAll,
+					"aria-label": isFreshRun ? STRINGS$4.runAll : STRINGS$4.rerunAll,
 					className: "flex-shrink-0 cursor-pointer rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500",
-					children: STRINGS$4.rerunAll
+					children: isFreshRun ? STRINGS$4.runAll : STRINGS$4.rerunAll
 				})]
 			})
 		}), cellsLoading ? /* @__PURE__ */ jsxs("div", {
@@ -2281,7 +2287,13 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 				})
 			}, row.cell.id) : /* @__PURE__ */ jsx(PlaceholderModelRow, {
 				provider: row.provider,
-				modelId: row.modelId
+				modelId: row.modelId,
+				onRun: isLatest ? () => addCellMutation.mutate({
+					runId,
+					provider: row.provider,
+					modelId: row.modelId
+				}) : void 0,
+				isRunning: addCellMutation.isPending
 			}, `pseudo-${row.provider}-${row.modelId}`))
 		})]
 	});
@@ -2325,29 +2337,40 @@ function buildMergedRows(configuredModels, cells) {
 	}
 	return rows;
 }
-function PlaceholderModelRow({ provider, modelId }) {
+function PlaceholderModelRow({ provider, modelId, onRun, isRunning }) {
 	const providerLabel = STRINGS$4.providerLabels[provider] ?? provider;
 	return /* @__PURE__ */ jsxs("div", {
 		className: "rounded-md border border-dashed border-gray-200 px-4 py-3 bg-gray-50",
 		"aria-label": `${providerLabel}/${modelId} ${STRINGS$4.notYetTested}`,
 		children: [/* @__PURE__ */ jsxs("div", {
 			className: "flex items-center gap-3",
-			children: [/* @__PURE__ */ jsxs("span", {
-				className: "flex-1 min-w-0",
-				children: [/* @__PURE__ */ jsx("span", {
-					className: "text-xs text-gray-400 mr-1",
-					children: providerLabel
-				}), /* @__PURE__ */ jsx("span", {
-					className: "text-sm font-medium text-gray-600 truncate",
-					children: modelId
-				})]
-			}), /* @__PURE__ */ jsx("span", {
-				className: "inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500",
-				children: STRINGS$4.notYetTested
-			})]
-		}), /* @__PURE__ */ jsx("p", {
+			children: [
+				/* @__PURE__ */ jsxs("span", {
+					className: "flex-1 min-w-0",
+					children: [/* @__PURE__ */ jsx("span", {
+						className: "text-xs text-gray-400 mr-1",
+						children: providerLabel
+					}), /* @__PURE__ */ jsx("span", {
+						className: "text-sm font-medium text-gray-600 truncate",
+						children: modelId
+					})]
+				}),
+				/* @__PURE__ */ jsx("span", {
+					className: "inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500",
+					children: STRINGS$4.notYetTested
+				}),
+				onRun && /* @__PURE__ */ jsx("button", {
+					type: "button",
+					onClick: onRun,
+					disabled: isRunning,
+					"aria-label": `${STRINGS$4.runRow} ${providerLabel}/${modelId}`,
+					className: "ml-1 rounded px-2 py-0.5 text-xs border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500",
+					children: STRINGS$4.runRow
+				})
+			]
+		}), !onRun && /* @__PURE__ */ jsx("p", {
 			className: "mt-1 text-xs text-gray-400",
-			children: STRINGS$4.notYetTestedHint
+			children: STRINGS$4.notYetTestedHistoricalHint
 		})]
 	});
 }
