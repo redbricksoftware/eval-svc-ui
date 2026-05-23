@@ -5,6 +5,13 @@
 # a rebuild ships undefined exports to consumers (memory:
 # shared-dto-dist-must-be-pushed applies here too). This workflow
 # rebuilds dist in CI and fails if the result differs from what was pushed.
+#
+# Required repo secret: SHARED_DTO_TOKEN — a GitHub PAT (classic or
+# fine-grained) with `Contents: read` on
+# redbricksoftware/kineticflux-shared-dto. The `git config insteadOf`
+# step injects it into the URL so `npm ci` can clone the private
+# kineticflux GitHub-URL dependency. Without this secret, npm ci will
+# fail with "Repository not found" / 128 exit code.
 name: dist-fresh
 
 on:
@@ -22,6 +29,11 @@ jobs:
         with:
           node-version: '24'
           cache: 'npm'
+
+      - name: Authenticate git for private kineticflux GitHub-URL deps
+        run: |
+          git config --global url."https://x-access-token:${{ secrets.SHARED_DTO_TOKEN }}@github.com/".insteadOf "https://github.com/"
+          git config --global url."https://x-access-token:${{ secrets.SHARED_DTO_TOKEN }}@github.com/".insteadOf "git@github.com:"
 
       - run: npm ci
 
