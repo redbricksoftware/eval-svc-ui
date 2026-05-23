@@ -439,6 +439,24 @@ function useUpdateEvalSettings() {
 	});
 }
 //#endregion
-export { useTestCases as _, useRerunRun as a, useEvalSvc as b, useRunHistory as c, useSaveAndRun as d, useCloneTestCase as f, useTestCase as g, useCreateTestCase as h, useCatalogModels as i, useRunCells as l, useUpdateTestCase as m, useUpdateEvalSettings as n, useRerunCell as o, useDeleteTestCase as p, useRunEventsSse as r, useLatestRunForTestCase as s, useEvalSettings as t, useRun as u, cacheKeys as v, EvalSvcProvider as y };
+//#region src/hooks/useAddCellAndRun.ts
+function useAddCellAndRun() {
+	const { http } = useEvalSvc();
+	const qc = useQueryClient();
+	return useMutation({
+		mutationFn: async ({ runId, provider, modelId }) => {
+			return (await http.post(`/runs/${runId}/cells`, {
+				provider,
+				modelId
+			})).data;
+		},
+		onSuccess: (_data, { runId }) => {
+			qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
+			qc.invalidateQueries({ queryKey: cacheKeys.runs.one(runId) });
+		}
+	});
+}
+//#endregion
+export { useTestCase as _, useCatalogModels as a, EvalSvcProvider as b, useLatestRunForTestCase as c, useRun as d, useSaveAndRun as f, useCreateTestCase as g, useUpdateTestCase as h, useRunEventsSse as i, useRunHistory as l, useDeleteTestCase as m, useEvalSettings as n, useRerunRun as o, useCloneTestCase as p, useUpdateEvalSettings as r, useRerunCell as s, useAddCellAndRun as t, useRunCells as u, useTestCases as v, useEvalSvc as x, cacheKeys as y };
 
-//# sourceMappingURL=useEvalSettings-CcNx9VEh.js.map
+//# sourceMappingURL=useAddCellAndRun-BnbDzUvn.js.map
