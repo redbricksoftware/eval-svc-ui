@@ -1361,9 +1361,11 @@ var STRINGS$8 = {
 		cloneFailed: "Clone failed. Please enter a name for the copy."
 	},
 	status: {
+		unsaved: "Unsaved changes",
 		saving: "Saving…",
 		saved: "Saved"
-	}
+	},
+	beforeUnloadPrompt: "You have unsaved changes. Leave anyway?"
 };
 var DEFAULT_VALUES = {
 	name: "",
@@ -1381,7 +1383,7 @@ var DEFAULT_VALUES = {
 function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSuccess }) {
 	const isEdit = mode === "edit" && Boolean(testCaseId);
 	const { data: existing, isLoading } = useTestCase(testCaseId ?? "");
-	const { register, control, handleSubmit, watch, reset, setValue, setError, formState: { errors, isSubmitting } } = useForm({
+	const { register, control, handleSubmit, watch, reset, setValue, setError, formState: { errors, isSubmitting, isDirty } } = useForm({
 		resolver: u(testCaseEditSchema),
 		defaultValues: DEFAULT_VALUES
 	});
@@ -1410,8 +1412,18 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 	const updateMutation = useUpdateTestCase();
 	const cloneMutation = useCloneTestCase();
 	const saveAndRunMutation = useSaveAndRun();
-	const [statusMsg, setStatusMsg] = React.useState(null);
+	const [saveState, setSaveState] = React.useState("idle");
 	const [globalError, setGlobalError] = React.useState(null);
+	React.useEffect(() => {
+		if (!isDirty || saveState === "saving") return;
+		const handler = (e) => {
+			e.preventDefault();
+			e.returnValue = STRINGS$8.beforeUnloadPrompt;
+			return STRINGS$8.beforeUnloadPrompt;
+		};
+		window.addEventListener("beforeunload", handler);
+		return () => window.removeEventListener("beforeunload", handler);
+	}, [isDirty, saveState]);
 	const applyApiError = (err, fallbackMsg) => {
 		const parsed = parseEvalSvcError(err);
 		if (parsed.field) setError(parsed.field, { message: parsed.message });
@@ -1426,23 +1438,23 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 	});
 	const onSave = handleSubmit(async (data) => {
 		setGlobalError(null);
-		setStatusMsg(STRINGS$8.status.saving);
+		setSaveState("saving");
 		try {
 			if (isEdit && testCaseId) await updateMutation.mutateAsync({
 				id: testCaseId,
 				dto: toDto(data)
 			});
 			else await createMutation.mutateAsync(toDto(data));
-			setStatusMsg(STRINGS$8.status.saved);
-			setTimeout(() => setStatusMsg(null), 2e3);
+			setSaveState("saved");
+			setTimeout(() => setSaveState("idle"), 2e3);
 		} catch (err) {
-			setStatusMsg(null);
+			setSaveState("idle");
 			applyApiError(err, STRINGS$8.errors.saveFailed);
 		}
 	});
 	const onSaveAndRunClick = handleSubmit(async (data) => {
 		setGlobalError(null);
-		setStatusMsg(STRINGS$8.status.saving);
+		setSaveState("saving");
 		try {
 			let id = testCaseId;
 			if (isEdit && testCaseId) onSaveAndRun((await saveAndRunMutation.mutateAsync({
@@ -1456,9 +1468,9 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 					dto: toDto(data)
 				})).runId, id);
 			}
-			setStatusMsg(null);
+			setSaveState("idle");
 		} catch (err) {
-			setStatusMsg(null);
+			setSaveState("idle");
 			applyApiError(err, STRINGS$8.errors.saveAndRunFailed);
 		}
 	});
@@ -1716,7 +1728,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 						type: "submit",
 						disabled: isBusy,
 						className: "rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50",
-						children: statusMsg ?? STRINGS$8.buttons.save
+						children: STRINGS$8.buttons.save
 					}),
 					/* @__PURE__ */ jsx("button", {
 						type: "button",
@@ -1724,10 +1736,36 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 						disabled: isBusy,
 						className: "rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50",
 						children: STRINGS$8.buttons.saveAndRun
+					}),
+					/* @__PURE__ */ jsx(SaveStatusPill, {
+						saveState,
+						isDirty
 					})
 				]
 			})
 		]
+	});
+}
+function SaveStatusPill({ saveState, isDirty }) {
+	let text = null;
+	let className = "";
+	if (saveState === "saving") {
+		text = STRINGS$8.status.saving;
+		className = "text-gray-500";
+	} else if (saveState === "saved") {
+		text = STRINGS$8.status.saved;
+		className = "text-green-600";
+	} else if (isDirty) {
+		text = STRINGS$8.status.unsaved;
+		className = "text-amber-600";
+	}
+	if (!text) return null;
+	return /* @__PURE__ */ jsx("span", {
+		role: "status",
+		"aria-live": "polite",
+		className: ["text-xs font-medium", className].join(" "),
+		"data-testid": "save-status",
+		children: text
 	});
 }
 //#endregion

@@ -44,9 +44,11 @@ const STRINGS = {
     cloneFailed: 'Clone failed. Please enter a name for the copy.',
   },
   status: {
+    unsaved: 'Unsaved changes',
     saving: 'Saving…',
     saved: 'Saved',
   },
+  beforeUnloadPrompt: 'You have unsaved changes. Leave anyway?',
 };
 
 const DEFAULT_VALUES: Partial<TestCaseEditForm> = {
@@ -90,7 +92,7 @@ export function TestCaseEditor({
     reset,
     setValue,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<TestCaseEditForm, unknown, TestCaseEditForm>({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     resolver: zodResolver(testCaseEditSchema) as any,
@@ -125,8 +127,25 @@ export function TestCaseEditor({
   const cloneMutation = useCloneTestCase();
   const saveAndRunMutation = useSaveAndRun();
 
-  const [statusMsg, setStatusMsg] = React.useState<string | null>(null);
+  // Save lifecycle for the status pill. `idle` covers both a pristine form
+  // and a recently-saved-then-faded state; `dirty` is derived from RHF's
+  // isDirty and overrides idle. `saving` and `saved` are explicit transitions.
+  const [saveState, setSaveState] = React.useState<'idle' | 'saving' | 'saved'>('idle');
   const [globalError, setGlobalError] = React.useState<string | null>(null);
+
+  // Warn before unload if the form has unsaved changes. Mirrors the web/ flow-editor
+  // convention (CLAUDE.md): explicit Save button + beforeunload guard tied to dirty.
+  React.useEffect(() => {
+    if (!isDirty || saveState === 'saving') return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      // Modern browsers ignore the custom string but require returnValue to be set.
+      e.returnValue = STRINGS.beforeUnloadPrompt;
+      return STRINGS.beforeUnloadPrompt;
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [isDirty, saveState]);
 
   const applyApiError = (err: unknown, fallbackMsg: string) => {
     const parsed = parseEvalSvcError(err);
@@ -147,24 +166,24 @@ export function TestCaseEditor({
 
   const onSave = handleSubmit(async (data) => {
     setGlobalError(null);
-    setStatusMsg(STRINGS.status.saving);
+    setSaveState('saving');
     try {
       if (isEdit && testCaseId) {
         await updateMutation.mutateAsync({ id: testCaseId, dto: toDto(data) });
       } else {
         await createMutation.mutateAsync(toDto(data));
       }
-      setStatusMsg(STRINGS.status.saved);
-      setTimeout(() => setStatusMsg(null), 2000);
+      setSaveState('saved');
+      setTimeout(() => setSaveState('idle'), 2000);
     } catch (err) {
-      setStatusMsg(null);
+      setSaveState('idle');
       applyApiError(err, STRINGS.errors.saveFailed);
     }
   });
 
   const onSaveAndRunClick = handleSubmit(async (data) => {
     setGlobalError(null);
-    setStatusMsg(STRINGS.status.saving);
+    setSaveState('saving');
     try {
       let id = testCaseId;
       if (isEdit && testCaseId) {
@@ -176,9 +195,9 @@ export function TestCaseEditor({
         const runResult = await saveAndRunMutation.mutateAsync({ id: id!, dto: toDto(data) });
         onSaveAndRun(runResult.runId, id!);
       }
-      setStatusMsg(null);
+      setSaveState('idle');
     } catch (err) {
-      setStatusMsg(null);
+      setSaveState('idle');
       applyApiError(err, STRINGS.errors.saveAndRunFailed);
     }
   });
@@ -426,7 +445,7 @@ export function TestCaseEditor({
           disabled={isBusy}
           className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50"
         >
-          {statusMsg ?? STRINGS.buttons.save}
+          {STRINGS.buttons.save}
         </button>
 
         <button
@@ -437,7 +456,43 @@ export function TestCaseEditor({
         >
           {STRINGS.buttons.saveAndRun}
         </button>
+
+        <SaveStatusPill saveState={saveState} isDirty={isDirty} />
       </div>
     </form>
+  );
+}
+
+function SaveStatusPill({
+  saveState,
+  isDirty,
+}: {
+  saveState: 'idle' | 'saving' | 'saved';
+  isDirty: boolean;
+}) {
+  // Saving / Saved take precedence over the dirty flag — RHF clears isDirty
+  // synchronously on reset, but we want the user to see "Saved" briefly.
+  let text: string | null = null;
+  let className = '';
+  if (saveState === 'saving') {
+    text = STRINGS.status.saving;
+    className = 'text-gray-500';
+  } else if (saveState === 'saved') {
+    text = STRINGS.status.saved;
+    className = 'text-green-600';
+  } else if (isDirty) {
+    text = STRINGS.status.unsaved;
+    className = 'text-amber-600';
+  }
+  if (!text) return null;
+  return (
+    <span
+      role="status"
+      aria-live="polite"
+      className={['text-xs font-medium', className].join(' ')}
+      data-testid="save-status"
+    >
+      {text}
+    </span>
   );
 }
