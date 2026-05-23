@@ -59,12 +59,17 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
   });
 
   useEffect(() => {
-    if (!runId || !enabled) return;
+    if (!runId || !enabled) {
+      console.log(`[SSE] effect skip runId=${runId ?? 'null'} enabled=${enabled}`);
+      return;
+    }
 
     const ctrl = new AbortController();
     abortRef.current = ctrl;
 
     const url = `${config.baseURL}/runs/${runId}/events`;
+    console.log(`[SSE] effect open runId=${runId} url=${url}`);
+
     // Kick off the SSE connection. For header mode we resolve the auth headers
     // first so the initial request is authenticated.
     const connect = async () => {
@@ -78,14 +83,27 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
         credentials: isHeader ? 'same-origin' : 'include',
         headers: extraHeaders,
         signal: ctrl.signal,
+        onopen: async (response) => {
+          console.log(
+            `[SSE] onopen runId=${runId} status=${response.status} contentType=${response.headers.get('content-type') ?? 'null'}`,
+          );
+        },
         onmessage(ev) {
-          if (!ev.data) return;
+          if (!ev.data) {
+            console.log(`[SSE] onmessage empty runId=${runId} event=${ev.event}`);
+            return;
+          }
           let event: SseEvent;
           try {
             event = JSON.parse(ev.data) as SseEvent;
-          } catch {
+          } catch (e) {
+            console.warn(
+              `[SSE] onmessage JSON parse fail runId=${runId} data=${ev.data}`,
+              e,
+            );
             return;
           }
+          console.log(`[SSE] onmessage runId=${runId} type=${event.type}`);
 
           if (event.type === 'cell.status') {
             patchCellStatus(qc, runId, event.cellId, event.status);
@@ -101,6 +119,9 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
               queryKey: cacheKeys.runs.cells(runId),
             });
           } else if (event.type === 'run.completed') {
+            console.log(
+              `[SSE] run.completed processing runId=${runId} status=${event.status}`,
+            );
             patchRunStatus(qc, runId, event.status);
             // Run-level final invalidation in case any cell.completed events
             // were missed before the SSE was subscribed (server publishes to
@@ -112,21 +133,29 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
             ctrl.abort();
           }
         },
+        onclose() {
+          console.log(`[SSE] onclose runId=${runId} aborted=${ctrl.signal.aborted}`);
+        },
         onerror(err) {
           // fetchEventSource re-throws on abort; silence that case.
-          if (ctrl.signal.aborted) return;
+          if (ctrl.signal.aborted) {
+            console.log(`[SSE] onerror after abort runId=${runId}`);
+            return;
+          }
+          console.warn(`[SSE] onerror runId=${runId}`, err);
           throw err;
         },
-      }).catch(() => {
-        // swallow — error already handled by onerror or it's an abort
+      }).catch((err) => {
+        console.log(`[SSE] fetchEventSource promise rejected runId=${runId}`, err);
       });
     };
 
-    connect().catch(() => {
-      // header resolution failure — swallow, caller can handle via onError
+    connect().catch((err) => {
+      console.warn(`[SSE] connect() rejected runId=${runId}`, err);
     });
 
     return () => {
+      console.log(`[SSE] effect cleanup abort runId=${runId}`);
       ctrl.abort();
     };
   }, [runId, enabled, config.baseURL, qc]);

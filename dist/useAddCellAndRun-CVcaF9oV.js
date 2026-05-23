@@ -332,10 +332,14 @@ function useRunEventsSse(runId, enabled = true) {
 		authRef.current = config.auth;
 	});
 	useEffect(() => {
-		if (!runId || !enabled) return;
+		if (!runId || !enabled) {
+			console.log(`[SSE] effect skip runId=${runId ?? "null"} enabled=${enabled}`);
+			return;
+		}
 		const ctrl = new AbortController();
 		abortRef.current = ctrl;
 		const url = `${config.baseURL}/runs/${runId}/events`;
+		console.log(`[SSE] effect open runId=${runId} url=${url}`);
 		const connect = async () => {
 			const auth = authRef.current;
 			const extraHeaders = auth.mode === "header" ? await auth.getHeaders() : {};
@@ -343,33 +347,54 @@ function useRunEventsSse(runId, enabled = true) {
 				credentials: auth.mode === "header" ? "same-origin" : "include",
 				headers: extraHeaders,
 				signal: ctrl.signal,
+				onopen: async (response) => {
+					console.log(`[SSE] onopen runId=${runId} status=${response.status} contentType=${response.headers.get("content-type") ?? "null"}`);
+				},
 				onmessage(ev) {
-					if (!ev.data) return;
+					if (!ev.data) {
+						console.log(`[SSE] onmessage empty runId=${runId} event=${ev.event}`);
+						return;
+					}
 					let event;
 					try {
 						event = JSON.parse(ev.data);
-					} catch {
+					} catch (e) {
+						console.warn(`[SSE] onmessage JSON parse fail runId=${runId} data=${ev.data}`, e);
 						return;
 					}
+					console.log(`[SSE] onmessage runId=${runId} type=${event.type}`);
 					if (event.type === "cell.status") patchCellStatus(qc, runId, event.cellId, event.status);
 					else if (event.type === "cell.completed") {
 						patchCellStatus(qc, runId, event.cellId, event.status);
 						patchRunCounters(qc, runId, event);
 						qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
 					} else if (event.type === "run.completed") {
+						console.log(`[SSE] run.completed processing runId=${runId} status=${event.status}`);
 						patchRunStatus(qc, runId, event.status);
 						qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
 						ctrl.abort();
 					}
 				},
+				onclose() {
+					console.log(`[SSE] onclose runId=${runId} aborted=${ctrl.signal.aborted}`);
+				},
 				onerror(err) {
-					if (ctrl.signal.aborted) return;
+					if (ctrl.signal.aborted) {
+						console.log(`[SSE] onerror after abort runId=${runId}`);
+						return;
+					}
+					console.warn(`[SSE] onerror runId=${runId}`, err);
 					throw err;
 				}
-			}).catch(() => {});
+			}).catch((err) => {
+				console.log(`[SSE] fetchEventSource promise rejected runId=${runId}`, err);
+			});
 		};
-		connect().catch(() => {});
+		connect().catch((err) => {
+			console.warn(`[SSE] connect() rejected runId=${runId}`, err);
+		});
 		return () => {
+			console.log(`[SSE] effect cleanup abort runId=${runId}`);
 			ctrl.abort();
 		};
 	}, [
@@ -459,4 +484,4 @@ function useAddCellAndRun() {
 //#endregion
 export { useTestCase as _, useCatalogModels as a, EvalSvcProvider as b, useLatestRunForTestCase as c, useRun as d, useSaveAndRun as f, useCreateTestCase as g, useUpdateTestCase as h, useRunEventsSse as i, useRunHistory as l, useDeleteTestCase as m, useEvalSettings as n, useRerunRun as o, useCloneTestCase as p, useUpdateEvalSettings as r, useRerunCell as s, useAddCellAndRun as t, useRunCells as u, useTestCases as v, useEvalSvc as x, cacheKeys as y };
 
-//# sourceMappingURL=useAddCellAndRun-BnbDzUvn.js.map
+//# sourceMappingURL=useAddCellAndRun-CVcaF9oV.js.map
