@@ -226,13 +226,15 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
           aria-labelledby="tab-editor"
           hidden={activeTab !== 'editor'}
         >
-          {activeTab === 'editor' && (
-            <EditorTab
-              testCaseId={testCaseId}
-              mode={resolvedMode}
-              onSaveAndRun={handleSaveAndRun}
-            />
-          )}
+          {/* EditorTab stays MOUNTED across tab switches (hidden, not
+              unmounted) so its react-hook-form state survives a trip to
+              Results/History — unmounting it silently discarded unsaved edits
+              (prod-review HIGH). */}
+          <EditorTab
+            testCaseId={testCaseId}
+            mode={resolvedMode}
+            onSaveAndRun={handleSaveAndRun}
+          />
         </div>
         <div
           id="panel-results"
