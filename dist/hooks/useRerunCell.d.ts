@@ -1,4 +1,3 @@
-import { RunCellDTO } from '@kineticflux/shared-dto/dist/eval/run-cell.dto';
 export interface RerunCellArgs {
     runId: string;
     cellId: string;

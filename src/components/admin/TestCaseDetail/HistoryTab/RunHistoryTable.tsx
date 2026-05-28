@@ -1,7 +1,7 @@
 import React from 'react';
 import { useRunHistory } from '../../../../hooks/useRunHistory';
-import type { RunDTO } from '@kineticflux/shared-dto/dist/eval/run.dto';
-import { EvalRunStatusENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-run-status.enum';
+import type { RunDTO } from '@kineticflux/shared-dto/eval/run.dto';
+import { EvalRunStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-status.enum';
 import { formatDistanceToNow } from 'date-fns';
 
 const STRINGS = {

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { RunCellDTO } from '@kineticflux/shared-dto/dist/eval/run-cell.dto';
-import type { EvalProviderENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-provider.enum';
+import type { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';
+import type { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
 import { useEvalSvc } from '../provider/EvalSvcProvider';
 import { cacheKeys } from './cacheKeys';
 

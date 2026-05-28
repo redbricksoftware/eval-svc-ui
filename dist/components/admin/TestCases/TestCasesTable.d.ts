@@ -1,4 +1,4 @@
-import { TestCaseDTO } from '@kineticflux/shared-dto/dist/eval/test-case.dto';
+import { TestCaseDTO } from '@kineticflux/shared-dto/eval/test-case.dto';
 export interface TestCasesTableProps {
     items: TestCaseDTO[];
     onRowClick: (id: string) => void;

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { RunCellDTO } from '@kineticflux/shared-dto/dist/eval/run-cell.dto';
+import type { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';
 import { useEvalSvc } from '../provider/EvalSvcProvider';
 import { cacheKeys } from './cacheKeys';
 

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import type { RunCellDTO } from '@kineticflux/shared-dto/dist/eval/run-cell.dto';
-import { EvalRunCellStatusENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-run-cell-status.enum';
-import { EvalTypeENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-type.enum';
+import type { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';
+import { EvalRunCellStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-cell-status.enum';
+import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { ProgrammaticDiffView, type DiffSummary } from './ProgrammaticDiffView';
 import { JudgeVerdictView, type JudgeVerdict } from './JudgeVerdictView';
 

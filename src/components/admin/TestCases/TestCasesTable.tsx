@@ -1,5 +1,5 @@
 import React from 'react';
-import type { TestCaseDTO } from '@kineticflux/shared-dto/dist/eval/test-case.dto';
+import type { TestCaseDTO } from '@kineticflux/shared-dto/eval/test-case.dto';
 import { ModelsChips } from './ModelsChips';
 import { LastResultBadge } from './LastResultBadge';
 

@@ -24,7 +24,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useLatestRunForTestCase } from '../../../hooks/useLatestRunForTestCase';
 import { useRunHistory } from '../../../hooks/useRunHistory';
-import { EvalRunStatusENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-run-status.enum';
+import { EvalRunStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-status.enum';
 
 // Stub imports — Subagent 3b replaces these with real components from their directories
 import { EditorTab } from './EditorTab/index';

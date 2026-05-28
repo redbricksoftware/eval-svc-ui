@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { useForm, Controller, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { EvalTypeENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-type.enum';
+import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { useTestCase } from '../../../../hooks/useTestCase';
 import { useCreateTestCase } from '../../../../hooks/useCreateTestCase';
 import { useUpdateTestCase } from '../../../../hooks/useUpdateTestCase';

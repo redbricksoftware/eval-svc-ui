@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ModelSelectionDTO } from '@kineticflux/shared-dto/dist/eval/model-selection.dto';
+import type { ModelSelectionDTO } from '@kineticflux/shared-dto/eval/model-selection.dto';
 
 const STRINGS = {
   overflowLabel: (n: number) => `+${n}`,

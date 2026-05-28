@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { EvalProviderENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-provider.enum';
-import type { UpdateEvalSettingsDTO } from '@kineticflux/shared-dto/dist/eval/eval-settings.dto';
+import { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
+import type { UpdateEvalSettingsDTO } from '@kineticflux/shared-dto/eval/eval-settings.dto';
 import {
   useEvalSettings,
   useUpdateEvalSettings,
