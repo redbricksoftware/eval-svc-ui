@@ -1,7 +1,7 @@
-import React, { createContext, useContext, useMemo, ReactNode } from 'react';
+import React, { createContext, useContext, useMemo, useState, ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosInstance } from 'axios';
-import { EvalSvcConfig } from './config';
+import { EvalSvcConfig, validateEvalSvcConfig } from './config';
 import { createHttpClient } from './http';
 
 interface EvalSvcContextValue {
@@ -11,12 +11,14 @@ interface EvalSvcContextValue {
 
 const EvalSvcContext = createContext<EvalSvcContextValue | null>(null);
 
-const defaultQueryClient = new QueryClient({
-  defaultOptions: {
-    queries: { retry: 1, staleTime: 30_000 },
-    mutations: { retry: 0 },
-  },
-});
+function createDefaultQueryClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: {
+      queries: { retry: 1, staleTime: 30_000 },
+      mutations: { retry: 0 },
+    },
+  });
+}
 
 export interface EvalSvcProviderProps {
   config: EvalSvcConfig;
@@ -25,6 +27,9 @@ export interface EvalSvcProviderProps {
 }
 
 export function EvalSvcProvider({ config, queryClient, children }: EvalSvcProviderProps) {
+  // Fail loudly at mount on a malformed config instead of lazily on first request.
+  validateEvalSvcConfig(config);
+
   const value = useMemo<EvalSvcContextValue>(
     () => ({ config, http: createHttpClient(config) }),
     // Recreate the axios client only when baseURL/auth-mode change.
@@ -32,7 +37,11 @@ export function EvalSvcProvider({ config, queryClient, children }: EvalSvcProvid
     [config.baseURL, config.auth.mode],
   );
 
-  const qc = queryClient ?? defaultQueryClient;
+  // Each provider owns its own QueryClient by default so two independently
+  // mounted providers do not share (and cross-contaminate) one cache. A
+  // singleton module-level client leaked one consumer's data into another's.
+  const [ownQueryClient] = useState(createDefaultQueryClient);
+  const qc = queryClient ?? ownQueryClient;
 
   return (
     <QueryClientProvider client={qc}>
