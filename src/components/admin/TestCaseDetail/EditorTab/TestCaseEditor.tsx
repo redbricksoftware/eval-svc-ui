@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useForm, Controller, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
@@ -7,7 +7,9 @@ import { useCreateTestCase } from '../../../../hooks/useCreateTestCase';
 import { useUpdateTestCase } from '../../../../hooks/useUpdateTestCase';
 import { useCloneTestCase } from '../../../../hooks/useCloneTestCase';
 import { useSaveAndRun } from '../../../../hooks/useSaveAndRun';
+import { useRerunRun } from '../../../../hooks/useRerunRun';
 import { parseEvalSvcError } from '../../../../errors/parseEvalSvcError';
+import { CloneDialog } from './CloneDialog';
 import { testCaseEditSchema, type TestCaseEditForm } from './test-case-zod-schema';
 import { EvalTypePicker } from './EvalTypePicker';
 import { ExpectedJsonField } from './ExpectedJsonField';
@@ -42,6 +44,8 @@ const STRINGS = {
     saveFailed: 'Save failed. Please try again.',
     saveAndRunFailed: 'Save & Run failed. Please try again.',
     cloneFailed: 'Clone failed. Please enter a name for the copy.',
+    // Partial success: the test case was created but the run failed to start.
+    savedButRunFailed: 'Test case saved, but the run failed to start. Use Save & Run to retry.',
   },
   status: {
     unsaved: 'Unsaved changes',
@@ -80,7 +84,11 @@ export function TestCaseEditor({
   onCancel,
   onCloneSuccess,
 }: TestCaseEditorProps) {
-  const isEdit = mode === 'edit' && Boolean(testCaseId);
+  // After a successful create, subsequent saves target the created id (edit
+  // semantics) so re-clicking Save can't trigger a duplicate-name conflict.
+  const [createdId, setCreatedId] = React.useState<string | null>(null);
+  const effectiveId = testCaseId ?? createdId ?? undefined;
+  const isEdit = (mode === 'edit' && Boolean(testCaseId)) || Boolean(createdId);
 
   const { data: existing, isLoading } = useTestCase(testCaseId ?? '');
 
@@ -100,9 +108,14 @@ export function TestCaseEditor({
     defaultValues: DEFAULT_VALUES as TestCaseEditForm,
   });
 
-  // When existing data arrives, populate the form
+  // Populate the form ONCE, on first hydration. Background revalidation
+  // produces a new `existing` reference; re-running reset() on every new ref
+  // would nuke in-progress edits and clear isDirty (defeating the beforeunload
+  // guard). The one-shot ref ensures hydration happens exactly once.
+  const hasHydratedRef = useRef(false);
   useEffect(() => {
-    if (existing) {
+    if (existing && !hasHydratedRef.current) {
+      hasHydratedRef.current = true;
       reset({
         name: existing.name,
         description: existing.description ?? null,
@@ -116,6 +129,7 @@ export function TestCaseEditor({
         tags: existing.tags ?? [],
         enabled: existing.enabled,
       });
+      setTagsText((existing.tags ?? []).join(', '));
     }
   }, [existing, reset]);
 
@@ -127,6 +141,15 @@ export function TestCaseEditor({
   const updateMutation = useUpdateTestCase();
   const cloneMutation = useCloneTestCase();
   const saveAndRunMutation = useSaveAndRun();
+  const runMutation = useRerunRun();
+
+  // Tags input is uncontrolled-against-RHF: a local raw string preserves the
+  // exact text (trailing comma, whitespace, cursor position) while we project
+  // the parsed string[] into the form on each change.
+  const [tagsText, setTagsText] = React.useState<string>('');
+
+  // Inline clone dialog (replaces window.prompt — blocking + untranslatable).
+  const [cloneDialogOpen, setCloneDialogOpen] = React.useState(false);
 
   // Save lifecycle for the status pill. `idle` covers both a pristine form
   // and a recently-saved-then-faded state; `dirty` is derived from RHF's
@@ -169,10 +192,13 @@ export function TestCaseEditor({
     setGlobalError(null);
     setSaveState('saving');
     try {
-      if (isEdit && testCaseId) {
-        await updateMutation.mutateAsync({ id: testCaseId, dto: toDto(data) });
+      if (isEdit && effectiveId) {
+        await updateMutation.mutateAsync({ id: effectiveId, dto: toDto(data) });
       } else {
-        await createMutation.mutateAsync(toDto(data));
+        const created = await createMutation.mutateAsync(toDto(data));
+        // Subsequent saves target the created id (edit semantics) so a repeat
+        // Save can't conflict on the unique name.
+        setCreatedId(created.id);
       }
       setSaveState('saved');
       setTimeout(() => setSaveState('idle'), 2000);
@@ -185,30 +211,48 @@ export function TestCaseEditor({
   const onSaveAndRunClick = handleSubmit(async (data) => {
     setGlobalError(null);
     setSaveState('saving');
-    try {
-      let id = testCaseId;
-      if (isEdit && testCaseId) {
-        const result = await saveAndRunMutation.mutateAsync({ id: testCaseId, dto: toDto(data) });
-        onSaveAndRun(result.runId, testCaseId);
-      } else {
-        const created = await createMutation.mutateAsync(toDto(data));
-        id = created.id;
-        const runResult = await saveAndRunMutation.mutateAsync({ id: id!, dto: toDto(data) });
-        onSaveAndRun(runResult.runId, id!);
+    if (isEdit && effectiveId) {
+      // Existing test case: a single PATCH-then-run round trip.
+      try {
+        const result = await saveAndRunMutation.mutateAsync({ id: effectiveId, dto: toDto(data) });
+        setSaveState('idle');
+        onSaveAndRun(result.runId, effectiveId);
+      } catch (err) {
+        setSaveState('idle');
+        applyApiError(err, STRINGS.errors.saveAndRunFailed);
       }
-      setSaveState('idle');
+      return;
+    }
+
+    // Create mode: POST to create, then POST to run. No redundant PATCH against
+    // the just-created resource (the old path called saveAndRun = PATCH+run).
+    let created: { id: string } | undefined;
+    try {
+      created = await createMutation.mutateAsync(toDto(data));
+      setCreatedId(created.id);
     } catch (err) {
       setSaveState('idle');
-      applyApiError(err, STRINGS.errors.saveAndRunFailed);
+      applyApiError(err, STRINGS.errors.saveFailed);
+      return;
+    }
+    // Create succeeded. If the run fails now, surface partial-success messaging
+    // instead of "Save & Run failed" — the test case IS saved, and re-clicking
+    // Save would otherwise hit a unique-name conflict (now avoided via createdId).
+    try {
+      const runResult = await runMutation.mutateAsync({ testCaseId: created.id });
+      setSaveState('idle');
+      onSaveAndRun(runResult.runId, created.id);
+    } catch {
+      setSaveState('idle');
+      setGlobalError(STRINGS.errors.savedButRunFailed);
     }
   });
 
-  const onClone = async () => {
-    if (!testCaseId) return;
-    const clonedName = prompt('Name for the cloned test case:', `Copy of ${existing?.name ?? ''}`);
-    if (!clonedName) return;
+  const onCloneConfirm = async (clonedName: string) => {
+    if (!effectiveId) return;
     try {
-      const cloned = await cloneMutation.mutateAsync({ id: testCaseId, name: clonedName });
+      const cloned = await cloneMutation.mutateAsync({ id: effectiveId, name: clonedName });
+      setCloneDialogOpen(false);
       onCloneSuccess?.(cloned.id);
     } catch {
       setGlobalError(STRINGS.errors.cloneFailed);
@@ -386,13 +430,16 @@ export function TestCaseEditor({
           disabled={isBusy}
           placeholder={STRINGS.placeholders.tags}
           className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          value={(watch('tags') ?? []).join(', ')}
+          // Uncontrolled-against-RHF: render the raw local text (preserves
+          // trailing comma / cursor) and project the parsed array into the form.
+          value={tagsText}
           onChange={(e) => {
+            setTagsText(e.target.value);
             const tags = e.target.value
               .split(',')
               .map((t) => t.trim())
               .filter(Boolean);
-            setValue('tags', tags, { shouldValidate: true });
+            setValue('tags', tags, { shouldValidate: true, shouldDirty: true });
           }}
         />
       </div>
@@ -438,10 +485,10 @@ export function TestCaseEditor({
           </button>
         )}
 
-        {isEdit && testCaseId && (
+        {isEdit && effectiveId && (
           <button
             type="button"
-            onClick={onClone}
+            onClick={() => setCloneDialogOpen(true)}
             disabled={isBusy || cloneMutation.isPending}
             className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50"
           >
@@ -468,6 +515,14 @@ export function TestCaseEditor({
 
         <SaveStatusPill saveState={saveState} isDirty={isDirty} />
       </div>
+
+      <CloneDialog
+        open={cloneDialogOpen}
+        onOpenChange={setCloneDialogOpen}
+        defaultName={`Copy of ${existing?.name ?? ''}`.trim()}
+        pending={cloneMutation.isPending}
+        onConfirm={onCloneConfirm}
+      />
     </form>
   );
 }
