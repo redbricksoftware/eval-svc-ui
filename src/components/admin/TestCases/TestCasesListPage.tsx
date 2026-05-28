@@ -114,15 +114,21 @@ export function TestCasesListPage({ onCreateNew }: TestCasesListPageProps) {
 
   const { data, isLoading, isError } = useTestCases(queryArgs);
 
-  // Append incoming page to accumulated list
+  // Append incoming page to accumulated list. Dispatch the DERIVED filterKey
+  // (the closure value computed from the live filter inputs) — NOT
+  // pagination.filterKey. Dispatching the reducer's own state value made the
+  // PAGE_RECEIVED stale-guard tautological (state.filterKey vs itself), so a
+  // page fetched under a superseded filter could merge into the new list.
+  // react-query keys responses by queryArgs, so `data` always corresponds to
+  // the current filterKey; FILTER_CHANGED bumps state.filterKey first, and the
+  // reducer rejects any PAGE_RECEIVED whose filterKey no longer matches.
   useEffect(() => {
     if (data?.items) {
-      dispatch({ type: 'PAGE_RECEIVED', items: data.items, filterKey: pagination.filterKey });
+      dispatch({ type: 'PAGE_RECEIVED', items: data.items, filterKey });
     }
     // data.items identity changes when a new page arrives — that's our trigger.
-    // pagination.filterKey is read-only in this effect (no setState call).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data?.items]);
+    // filterKey is included so a page is only merged under its own filter.
+  }, [data?.items, filterKey]);
 
   function handleRowClick(id: string) {
     navigate(id);

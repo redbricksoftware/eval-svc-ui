@@ -7,6 +7,7 @@ import { useRerunRun } from '../../../../hooks/useRerunRun';
 import { useTestCase } from '../../../../hooks/useTestCase';
 import { useAddCellAndRun } from '../../../../hooks/useAddCellAndRun';
 import { useLatestRunForTestCase } from '../../../../hooks/useLatestRunForTestCase';
+import { parseEvalSvcError } from '../../../../errors/parseEvalSvcError';
 import { ModelResultRow } from './ModelResultRow';
 import { EvalRunStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-status.enum';
 import { EvalRunCellStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-cell-status.enum';
@@ -375,11 +376,18 @@ function PlaceholderModelRow({ runId, provider, modelId, isLatest }: Placeholder
 }
 
 // Map an axios mutation error to a localized, user-actionable message.
-// Falls through to the generic message for anything we don't recognise.
+// The two common conflict/validation cases get friendly copy. For other 4xx
+// client errors we surface the server-supplied message (e.g. RUN_NOT_FOUND,
+// validation detail) so it isn't collapsed to the generic "Try again." 5xx /
+// network / unknown errors stay generic — a raw server stack message is not
+// useful to the operator. (parseEvalSvcError uses axios.isAxiosError for
+// cross-realm safety since axios is a peerDep.)
 function errorToMessage(error: unknown): string {
-  const status = (error as { response?: { status?: number } } | null | undefined)
-    ?.response?.status;
-  if (status === 400) return STRINGS.errorModelNotInConfig;
-  if (status === 409) return STRINGS.errorDuplicateCell;
+  const parsed = parseEvalSvcError(error);
+  if (parsed.status === 400) return STRINGS.errorModelNotInConfig;
+  if (parsed.status === 409) return STRINGS.errorDuplicateCell;
+  if (parsed.status !== null && parsed.status >= 400 && parsed.status < 500) {
+    return parsed.message || STRINGS.errorGeneric;
+  }
   return STRINGS.errorGeneric;
 }

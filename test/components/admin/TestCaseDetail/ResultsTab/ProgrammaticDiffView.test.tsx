@@ -72,6 +72,51 @@ describe('ProgrammaticDiffView', () => {
     expect(screen.getByText(/No differences/i)).toBeTruthy();
   });
 
+  // quality: the old substring highlighter matched any line containing the
+  // last path segment (e.g. `"zip"`) regardless of depth — a top-level "zip"
+  // and a nested address.zip both lit up for a diffPath of `address.zip`.
+  it('highlights only the line at the diffPath depth, not same-named keys elsewhere', () => {
+    const expected = {
+      zip: 'TOPLEVEL',
+      address: { zip: 'NESTED' },
+    };
+    const { container } = render(
+      <ProgrammaticDiffView
+        expectedJson={expected}
+        capturedJson={expected}
+        diffSummary={{ missingKeys: [], extraKeys: [], diffPaths: ['address.zip'] }}
+      />,
+    );
+    // Expected pane is the first <pre>.
+    const pre = container.querySelector('pre');
+    const highlighted = Array.from(pre!.querySelectorAll('span.bg-red-100')).map((el) =>
+      el.textContent ?? '',
+    );
+    // Exactly the nested line is highlighted; the top-level zip is not.
+    expect(highlighted.some((t) => t.includes('NESTED'))).toBe(true);
+    expect(highlighted.some((t) => t.includes('TOPLEVEL'))).toBe(false);
+  });
+
+  it('highlights a top-level diffPath without lighting up a same-named nested key', () => {
+    const expected = {
+      zip: 'TOPLEVEL',
+      address: { zip: 'NESTED' },
+    };
+    const { container } = render(
+      <ProgrammaticDiffView
+        expectedJson={expected}
+        capturedJson={expected}
+        diffSummary={{ missingKeys: [], extraKeys: [], diffPaths: ['zip'] }}
+      />,
+    );
+    const pre = container.querySelector('pre');
+    const highlighted = Array.from(pre!.querySelectorAll('span.bg-red-100')).map((el) =>
+      el.textContent ?? '',
+    );
+    expect(highlighted.some((t) => t.includes('TOPLEVEL'))).toBe(true);
+    expect(highlighted.some((t) => t.includes('NESTED'))).toBe(false);
+  });
+
   it('does not crash with null diffSummary', () => {
     render(
       <ProgrammaticDiffView

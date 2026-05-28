@@ -125,4 +125,33 @@ describe('TestCasesListPage', () => {
     render(<TestCasesListPage />, { wrapper: makeWrapper() });
     await waitFor(() => expect(screen.getByText('Load more')).toBeInTheDocument());
   });
+
+  // quality: the PAGE_RECEIVED stale-guard previously dispatched the reducer's
+  // own filterKey, so it could never reject a page from a superseded filter.
+  // Changing the filter must reset the list to ONLY the new filter's rows —
+  // the prior filter's rows must not survive.
+  it('resets the list when the filter changes (no stale rows merge in)', async () => {
+    const NEW_CASE = { ...TEST_CASE, id: 'tc2', name: 'Receipt Parsing' };
+    server.use(
+      http.get('http://test.local/api/test-cases', ({ request }) => {
+        const url = new URL(request.url);
+        const search = url.searchParams.get('search');
+        if (search === 'receipt') {
+          return HttpResponse.json({ items: [NEW_CASE], nextCursor: null });
+        }
+        return HttpResponse.json({ items: [TEST_CASE], nextCursor: null });
+      }),
+    );
+    render(<TestCasesListPage />, { wrapper: makeWrapper() });
+
+    await waitFor(() => expect(screen.getByText('Invoice Extraction')).toBeInTheDocument());
+
+    fireEvent.change(screen.getByPlaceholderText(/search by name/i), {
+      target: { value: 'receipt' },
+    });
+
+    await waitFor(() => expect(screen.getByText('Receipt Parsing')).toBeInTheDocument());
+    // The previous filter's row must be gone — list reset on filter change.
+    expect(screen.queryByText('Invoice Extraction')).toBeNull();
+  });
 });
