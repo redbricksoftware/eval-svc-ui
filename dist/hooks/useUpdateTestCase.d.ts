@@ -1,4 +1,4 @@
-import { UpdateTestCaseDTO } from '@kineticflux/shared-dto/eval/test-case.dto';
+import { TestCaseDTO, UpdateTestCaseDTO } from '@kineticflux/shared-dto/eval/test-case.dto';
 export interface UpdateTestCaseMutationArgs {
     id: string;
     dto: UpdateTestCaseDTO;
