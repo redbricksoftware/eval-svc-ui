@@ -7,3 +7,34 @@ export interface EvalSvcConfig {
   auth: EvalSvcAuthMode;
   onError?: (err: unknown) => void;
 }
+
+/**
+ * Validate an EvalSvcConfig at provider mount so a malformed config fails
+ * loudly up-front instead of lazily on the first request. Throws an Error with
+ * a descriptive message; returns nothing on success.
+ */
+export function validateEvalSvcConfig(config: EvalSvcConfig): void {
+  if (!config || typeof config !== 'object') {
+    throw new Error('EvalSvcConfig is required');
+  }
+
+  // baseURL must be an absolute http(s) URL — a relative path silently breaks
+  // server-side rendering and cross-origin auth assumptions.
+  let parsed: URL;
+  try {
+    parsed = new URL(config.baseURL);
+  } catch {
+    throw new Error(
+      `EvalSvcConfig.baseURL must be an absolute http(s) URL, got: ${String(config.baseURL)}`,
+    );
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(
+      `EvalSvcConfig.baseURL must use http or https, got protocol: ${parsed.protocol}`,
+    );
+  }
+
+  if (config.auth?.mode === 'header' && typeof config.auth.getHeaders !== 'function') {
+    throw new Error("EvalSvcConfig.auth.mode 'header' requires a getHeaders function");
+  }
+}
