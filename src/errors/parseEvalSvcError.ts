@@ -1,4 +1,4 @@
-import { AxiosError } from 'axios';
+import axios from 'axios';
 
 export interface EvalSvcError {
   status: number | null;
@@ -8,7 +8,10 @@ export interface EvalSvcError {
 }
 
 export function parseEvalSvcError(err: unknown): EvalSvcError {
-  if (err instanceof AxiosError) {
+  // axios.isAxiosError (not `instanceof`) — axios is a peerDep, so an error
+  // thrown by the host app's axios instance is a different class and would fail
+  // an instanceof check across realms.
+  if (axios.isAxiosError(err)) {
     const status = err.response?.status ?? null;
     const data = err.response?.data;
     if (data && typeof data === 'object' && !Array.isArray(data)) {
