@@ -44,4 +44,24 @@ describe('parseEvalSvcError', () => {
     const result = parseEvalSvcError('something went wrong');
     expect(result).toEqual({ status: null, code: 'UNKNOWN', field: null, message: 'Unknown error' });
   });
+
+  // axios is a peerDep: the host app may bundle a DIFFERENT axios instance, so
+  // the error's constructor is a different AxiosError than ours and
+  // `instanceof` is false. axios.isAxiosError() duck-types on isAxiosError,
+  // so it recognizes the foreign-realm error and we keep parsing the body.
+  it('parses an axios-shaped error from a different realm (peerDep)', () => {
+    const foreign = {
+      isAxiosError: true,
+      message: 'Request failed',
+      response: {
+        status: 400,
+        data: { code: 'BAD', message: 'x', field: 'name' },
+      },
+    };
+    const parsed = parseEvalSvcError(foreign as unknown);
+    expect(parsed.status).toBe(400);
+    expect(parsed.code).toBe('BAD');
+    expect(parsed.field).toBe('name');
+    expect(parsed.message).toBe('x');
+  });
 });

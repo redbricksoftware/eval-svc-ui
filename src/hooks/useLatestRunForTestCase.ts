@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { AxiosError } from 'axios';
+import axios from 'axios';
 import type { RunDTO } from '@kineticflux/shared-dto/eval/run.dto';
 import { useEvalSvc } from '../provider/EvalSvcProvider';
 import { cacheKeys } from './cacheKeys';
@@ -13,7 +13,9 @@ export function useLatestRunForTestCase(testCaseId: string) {
         const res = await http.get<RunDTO>(`/test-cases/${testCaseId}/runs/latest`);
         return res.data;
       } catch (err: unknown) {
-        if (err instanceof AxiosError && err.response?.status === 404) return null;
+        // axios.isAxiosError (not `instanceof`): axios is a peerDep, so the
+        // host app's axios may throw an error from a different realm.
+        if (axios.isAxiosError(err) && err.response?.status === 404) return null;
         throw err;
       }
     },
