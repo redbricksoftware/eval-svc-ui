@@ -22,8 +22,10 @@ vi.mock('../../../src/hooks/useRunHistory', () => ({
 
 // Mock the real tab components (Subagent 3b's implementations) to keep tests
 // focused on the shell behaviour (tab switching, routing, onSaveAndRun callback).
-vi.mock('../../../src/components/admin/TestCaseDetail/EditorTab/index', () => ({
-  EditorTab: ({
+vi.mock('../../../src/components/admin/TestCaseDetail/EditorTab/index', () => {
+  // Stateful stub so we can assert the editor's local state survives a tab
+  // switch (i.e. EditorTab is hidden, not unmounted).
+  const StubEditor = ({
     testCaseId,
     mode,
     onSaveAndRun,
@@ -31,15 +33,24 @@ vi.mock('../../../src/components/admin/TestCaseDetail/EditorTab/index', () => ({
     testCaseId: string | undefined;
     mode: string;
     onSaveAndRun: (runId: string, tcId: string) => void;
-  }) => (
-    <div data-testid="editor-tab">
-      Editor stub — {mode} {testCaseId ?? 'new'}
-      <button type="button" onClick={() => onSaveAndRun('run-from-save', testCaseId ?? 'new-id')}>
-        Trigger save and run
-      </button>
-    </div>
-  ),
-}));
+  }) => {
+    const [draft, setDraft] = React.useState('');
+    return (
+      <div data-testid="editor-tab">
+        Editor stub — {mode} {testCaseId ?? 'new'}
+        <input
+          data-testid="editor-draft"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+        <button type="button" onClick={() => onSaveAndRun('run-from-save', testCaseId ?? 'new-id')}>
+          Trigger save and run
+        </button>
+      </div>
+    );
+  };
+  return { EditorTab: StubEditor };
+});
 
 vi.mock('../../../src/components/admin/TestCaseDetail/ResultsTab/index', () => ({
   ResultsTab: ({
@@ -192,6 +203,26 @@ describe('TestCaseDetailPage', () => {
     expect(screen.getByRole('tab', { name: 'Results' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('results-tab')).toBeInTheDocument();
     expect(screen.getByText(/run-from-save/)).toBeInTheDocument();
+  });
+
+  // HIGH: switching tabs used to unmount EditorTab, silently discarding
+  // unsaved form state. EditorTab must stay mounted (hidden) so its local
+  // state survives a round-trip to History and back.
+  it('preserves unsaved editor state when switching to History and back', () => {
+    render(<TestCaseDetailPage testCaseId="tc1" />, {
+      wrapper: makeWrapper({ initialEntries: ['/tc1'] }),
+    });
+
+    const draft = screen.getByTestId('editor-draft') as HTMLInputElement;
+    fireEvent.change(draft, { target: { value: 'unsaved work' } });
+    expect((screen.getByTestId('editor-draft') as HTMLInputElement).value).toBe('unsaved work');
+
+    // Go to History, then back to Editor.
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Editor' }));
+
+    // The same input still holds the edit — EditorTab was never unmounted.
+    expect((screen.getByTestId('editor-draft') as HTMLInputElement).value).toBe('unsaved work');
   });
 
   it('onRerunAll updates activeRunId so the new run is rendered', () => {

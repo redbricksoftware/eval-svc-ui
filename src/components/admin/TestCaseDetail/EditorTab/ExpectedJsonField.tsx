@@ -1,5 +1,10 @@
-import React, { useState } from 'react';
-import type { Control, FieldErrors } from 'react-hook-form';
+import React from 'react';
+import type {
+  Control,
+  FieldErrors,
+  UseFormClearErrors,
+  UseFormSetError,
+} from 'react-hook-form';
 import { Controller } from 'react-hook-form';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { JsonEditor } from '../../../shared/JsonEditor';
@@ -18,11 +23,19 @@ export interface ExpectedJsonFieldProps {
   errors: FieldErrors<TestCaseEditForm>;
   evalType: EvalTypeENUM;
   disabled?: boolean;
+  setError: UseFormSetError<TestCaseEditForm>;
+  clearErrors: UseFormClearErrors<TestCaseEditForm>;
 }
 
-export function ExpectedJsonField({ control, errors, evalType, disabled }: ExpectedJsonFieldProps) {
+export function ExpectedJsonField({
+  control,
+  errors,
+  evalType,
+  disabled,
+  setError,
+  clearErrors,
+}: ExpectedJsonFieldProps) {
   const isAgent = evalType === EvalTypeENUM.AGENT;
-  const [jsonError, setJsonError] = useState<string | null>(null);
 
   return (
     <div className="space-y-1">
@@ -55,19 +68,25 @@ export function ExpectedJsonField({ control, errors, evalType, disabled }: Expec
               <JsonEditor
                 value={stringValue}
                 onChange={(v) => {
-                  // Store as string in the form; parse on submit via schema
-                  setJsonError(null);
                   if (!v.trim()) {
                     field.onChange(null);
+                    clearErrors('expectedJson');
                     return;
                   }
                   try {
                     field.onChange(JSON.parse(v));
-                    setJsonError(null);
+                    clearErrors('expectedJson');
                   } catch {
-                    // Keep the raw string so the user can keep typing
+                    // Keep the raw string so the user can keep typing, but set
+                    // a REAL form error so save is gated. The zod schema types
+                    // expectedJson as z.unknown(), so an invalid-JSON string
+                    // would otherwise pass validation and be submitted raw
+                    // (prod-review HIGH: silently stored invalid JSON).
                     field.onChange(v);
-                    setJsonError(STRINGS.invalidJson);
+                    setError('expectedJson', {
+                      type: 'invalidJson',
+                      message: STRINGS.invalidJson,
+                    });
                   }
                 }}
                 height="200px"
@@ -78,11 +97,6 @@ export function ExpectedJsonField({ control, errors, evalType, disabled }: Expec
         />
       )}
 
-      {jsonError && !isAgent && (
-        <p className="text-xs text-red-600" role="alert">
-          {jsonError}
-        </p>
-      )}
       {errors.expectedJson && (
         <p className="text-xs text-red-600" role="alert">
           {errors.expectedJson.message as string}

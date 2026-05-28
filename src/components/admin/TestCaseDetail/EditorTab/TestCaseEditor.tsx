@@ -92,6 +92,7 @@ export function TestCaseEditor({
     reset,
     setValue,
     setError,
+    clearErrors,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<TestCaseEditForm, unknown, TestCaseEditForm>({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -224,6 +225,12 @@ export function TestCaseEditor({
 
   const isBusy = isSubmitting || createMutation.isPending || updateMutation.isPending || saveAndRunMutation.isPending;
 
+  // The zod schema types expectedJson as z.unknown(), so an invalid-JSON
+  // string would pass the resolver and be submitted raw. ExpectedJsonField
+  // sets a manual RHF error on parse failure; gate Save on its absence so the
+  // user can't submit unparseable JSON (prod-review HIGH).
+  const hasBlockingFieldError = Boolean(errors.expectedJson);
+
   return (
     <form data-testid="editor-tab" onSubmit={onSave} noValidate className="space-y-6 max-w-4xl">
       {/* Name */}
@@ -342,6 +349,8 @@ export function TestCaseEditor({
         errors={errors}
         evalType={evalType}
         disabled={isBusy}
+        setError={setError}
+        clearErrors={clearErrors}
       />
 
       {/* Eval Prompt — conditional */}
@@ -442,7 +451,7 @@ export function TestCaseEditor({
 
         <button
           type="submit"
-          disabled={isBusy}
+          disabled={isBusy || hasBlockingFieldError}
           className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50"
         >
           {STRINGS.buttons.save}
@@ -451,7 +460,7 @@ export function TestCaseEditor({
         <button
           type="button"
           onClick={onSaveAndRunClick}
-          disabled={isBusy}
+          disabled={isBusy || hasBlockingFieldError}
           className="rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50"
         >
           {STRINGS.buttons.saveAndRun}
