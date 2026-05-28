@@ -22,6 +22,9 @@ export function useRerunRun() {
     onSuccess: (_data, { testCaseId }) => {
       qc.invalidateQueries({ queryKey: cacheKeys.testCases.latestRun(testCaseId) });
       qc.invalidateQueries({ queryKey: cacheKeys.testCases.history(testCaseId) });
+      // Mirror useSaveAndRun: refresh the test-cases list so its LastResultBadge
+      // reflects the new run instead of stale per-row data.
+      qc.invalidateQueries({ queryKey: cacheKeys.testCases.all });
     },
   });
 }
