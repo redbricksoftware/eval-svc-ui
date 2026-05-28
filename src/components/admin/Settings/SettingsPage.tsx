@@ -13,6 +13,7 @@ const STRINGS = {
   ollamaSection: 'Ollama',
   judgeProviderLabel: 'Provider',
   judgeModelLabel: 'Model ID',
+  judgeModelRequired: 'A judge model ID is required.',
   ollamaUrlLabel: 'Base URL',
   anthropicKeyLabel: 'Anthropic API key',
   openaiKeyLabel: 'OpenAI API key',
@@ -93,12 +94,19 @@ export function SettingsPage() {
     );
   }
 
+  // The judge model id is required server-side — a blank value would PATCH an
+  // empty string and break the next eval run. Gate Save (and the submit path)
+  // on a non-empty, trimmed value.
+  const judgeModelValid = judgeModelId.trim().length > 0;
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!judgeModelValid) return;
     const patch: UpdateEvalSettingsDTO = {};
     if (judgeProvider !== data.judgeModelProvider)
       patch.judgeModelProvider = judgeProvider;
-    if (judgeModelId !== data.judgeModelId) patch.judgeModelId = judgeModelId;
+    const trimmedJudgeModelId = judgeModelId.trim();
+    if (trimmedJudgeModelId !== data.judgeModelId) patch.judgeModelId = trimmedJudgeModelId;
     const currentOllama = data.ollamaBaseUrl ?? '';
     if (ollamaBaseUrl !== currentOllama)
       patch.ollamaBaseUrl = ollamaBaseUrl || null;
@@ -161,8 +169,14 @@ export function SettingsPage() {
                 value={judgeModelId}
                 onChange={(e) => setJudgeModelId(e.target.value)}
                 placeholder="claude-sonnet-4-6"
+                aria-invalid={!judgeModelValid}
                 className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
               />
+              {!judgeModelValid && (
+                <span className="mt-1 block text-xs text-red-600" role="alert">
+                  {STRINGS.judgeModelRequired}
+                </span>
+              )}
             </label>
           </div>
         </section>
@@ -214,7 +228,7 @@ export function SettingsPage() {
         <div className="flex items-center gap-3">
           <button
             type="submit"
-            disabled={mutation.isPending}
+            disabled={mutation.isPending || !judgeModelValid}
             className="cursor-pointer rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-white"
           >
             {mutation.isPending ? STRINGS.saving : STRINGS.saveButton}

@@ -32,14 +32,65 @@ function prettyPrint(value: unknown): string {
   }
 }
 
+/**
+ * Compute the dotted JSON path of the property declared on each line of
+ * `JSON.stringify(value, null, 2)`. Lines that don't open a property (closing
+ * braces, bare array scalars, etc.) get `null`. Indentation depth (2 spaces per
+ * level) drives a path stack so we always know the full path, not just the leaf
+ * key — this lets us distinguish `zip` from `address.zip`.
+ */
+function buildLinePaths(json: string): (string | null)[] {
+  const lines = json.split('\n');
+  // stack[d] = the path segment(s) accumulated up to indentation depth d.
+  const stack: string[] = [];
+  // Track array indices per depth so array elements get a numeric segment.
+  const arrayIndex: number[] = [];
+
+  return lines.map((line) => {
+    const indent = line.length - line.trimStart().length;
+    const depth = Math.floor(indent / 2);
+    stack.length = depth; // truncate to current depth
+
+    const trimmed = line.trim();
+    // Object property line: "key": value | "key": { | "key": [
+    const keyMatch = /^"((?:[^"\\]|\\.)*)"\s*:/.exec(trimmed);
+    if (keyMatch) {
+      const key = keyMatch[1].replace(/\\"/g, '"');
+      const parent = stack.slice(0, depth).filter(Boolean).join('.');
+      const path = parent ? `${parent}.${key}` : key;
+      stack[depth] = key;
+      // Reset any array counter for deeper levels.
+      arrayIndex[depth + 1] = 0;
+      return path;
+    }
+
+    // Array element (no key) — assign a numeric segment under the parent.
+    if (trimmed && !/^[[\]{},]+$/.test(trimmed)) {
+      const idx = arrayIndex[depth] ?? 0;
+      arrayIndex[depth] = idx + 1;
+      const parent = stack.slice(0, depth).filter(Boolean).join('.');
+      return parent ? `${parent}.${idx}` : `${idx}`;
+    }
+
+    return null;
+  });
+}
+
+function lineMatchesDiff(linePath: string | null, diffPaths: string[]): boolean {
+  if (!linePath) return false;
+  return diffPaths.some(
+    (p) => linePath === p || linePath.startsWith(`${p}.`) || p.startsWith(`${linePath}.`),
+  );
+}
+
 function highlightDiffPaths(json: string, diffPaths: string[]): React.ReactNode {
   if (!diffPaths.length) return <>{json}</>;
-  // Simple approach: highlight lines that contain diff paths
   const lines = json.split('\n');
+  const linePaths = buildLinePaths(json);
   return (
     <>
       {lines.map((line, i) => {
-        const isDiff = diffPaths.some((path) => line.includes(`"${path.split('.').pop()}"`));
+        const isDiff = lineMatchesDiff(linePaths[i], diffPaths);
         return (
           <span key={i}>
             {isDiff ? (
