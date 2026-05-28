@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import type { EvalProviderENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-provider.enum';
-import type { ModelSelectionDTO } from '@kineticflux/shared-dto/dist/eval/model-selection.dto';
+import type { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
+import type { ModelSelectionDTO } from '@kineticflux/shared-dto/eval/model-selection.dto';
 import { useCatalogModels } from '../../../../hooks/useCatalogModels';
 
 const STRINGS = {

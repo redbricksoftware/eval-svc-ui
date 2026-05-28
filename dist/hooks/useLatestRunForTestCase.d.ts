@@ -1,3 +1,2 @@
-import { RunDTO } from '@kineticflux/shared-dto/dist/eval/run.dto';
-export declare function useLatestRunForTestCase(testCaseId: string): import('@tanstack/react-query').UseQueryResult<RunDTO | null, Error>;
+export declare function useLatestRunForTestCase(testCaseId: string): import('@tanstack/react-query').UseQueryResult<any, Error>;
 //# sourceMappingURL=useLatestRunForTestCase.d.ts.map

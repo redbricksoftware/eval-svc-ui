@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
-import type { RunDTO } from '@kineticflux/shared-dto/dist/eval/run.dto';
+import type { RunDTO } from '@kineticflux/shared-dto/eval/run.dto';
 import { useEvalSvc } from '../provider/EvalSvcProvider';
 import { cacheKeys } from './cacheKeys';
 

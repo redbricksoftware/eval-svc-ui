@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { CatalogResponseDTO } from '@kineticflux/shared-dto/dist/eval/catalog.dto';
+import type { CatalogResponseDTO } from '@kineticflux/shared-dto/eval/catalog.dto';
 import { useEvalSvc } from '../provider/EvalSvcProvider';
 import { cacheKeys } from './cacheKeys';
 

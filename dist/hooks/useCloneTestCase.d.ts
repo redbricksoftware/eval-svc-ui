@@ -1,4 +1,3 @@
-import { TestCaseDTO } from '@kineticflux/shared-dto/dist/eval/test-case.dto';
 export interface CloneTestCaseArgs {
     id: string;
     name: string;

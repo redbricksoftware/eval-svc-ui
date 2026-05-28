@@ -1,6 +1,6 @@
 import React from 'react';
 import { useLatestRunForTestCase } from '../../../hooks/useLatestRunForTestCase';
-import { EvalRunStatusENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-run-status.enum';
+import { EvalRunStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-status.enum';
 
 const STRINGS = {
   loading: '…',

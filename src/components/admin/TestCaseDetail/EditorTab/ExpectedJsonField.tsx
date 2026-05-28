@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import type { Control, FieldErrors } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
-import { EvalTypeENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-type.enum';
+import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { JsonEditor } from '../../../shared/JsonEditor';
 import type { TestCaseEditForm } from './test-case-zod-schema';
 

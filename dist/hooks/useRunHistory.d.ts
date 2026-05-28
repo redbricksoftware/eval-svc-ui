@@ -1,4 +1,4 @@
-import { RunDTO } from '@kineticflux/shared-dto/dist/eval/run.dto';
+import { RunDTO } from '@kineticflux/shared-dto/eval/run.dto';
 export interface RunHistoryResponse {
     items: RunDTO[];
     nextCursor: string | null;

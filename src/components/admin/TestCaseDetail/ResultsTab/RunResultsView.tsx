@@ -8,11 +8,11 @@ import { useTestCase } from '../../../../hooks/useTestCase';
 import { useAddCellAndRun } from '../../../../hooks/useAddCellAndRun';
 import { useLatestRunForTestCase } from '../../../../hooks/useLatestRunForTestCase';
 import { ModelResultRow } from './ModelResultRow';
-import { EvalRunStatusENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-run-status.enum';
-import { EvalRunCellStatusENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-run-cell-status.enum';
-import { EvalTypeENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-type.enum';
-import type { EvalProviderENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-provider.enum';
-import type { RunCellDTO } from '@kineticflux/shared-dto/dist/eval/run-cell.dto';
+import { EvalRunStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-status.enum';
+import { EvalRunCellStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-cell-status.enum';
+import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
+import type { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
+import type { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';
 
 const STRINGS = {
   rerunAll: '↻ Re-run all',

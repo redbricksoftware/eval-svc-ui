@@ -1,17 +1,16 @@
 import { z } from 'zod';
-import { EvalTypeENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-type.enum';
-import { EvalProviderENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-provider.enum';
+import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 export declare const testCaseEditSchema: z.ZodObject<{
     name: z.ZodString;
     description: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     systemPrompt: z.ZodString;
     userPrompt: z.ZodString;
     inputData: z.ZodDefault<z.ZodString>;
-    evalType: z.ZodEnum<typeof EvalTypeENUM>;
+    evalType: z.ZodEnum<any>;
     expectedJson: z.ZodDefault<z.ZodNullable<z.ZodUnknown>>;
     evalPrompt: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     models: z.ZodArray<z.ZodObject<{
-        provider: z.ZodEnum<typeof EvalProviderENUM>;
+        provider: z.ZodEnum<any>;
         modelId: z.ZodString;
     }, z.core.$strip>>;
     tags: z.ZodDefault<z.ZodArray<z.ZodString>>;

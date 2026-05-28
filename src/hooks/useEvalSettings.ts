@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   EvalSettingsDTO,
   UpdateEvalSettingsDTO,
-} from '@kineticflux/shared-dto/dist/eval/eval-settings.dto';
+} from '@kineticflux/shared-dto/eval/eval-settings.dto';
 import { useEvalSvc } from '../provider/EvalSvcProvider';
 import { cacheKeys } from './cacheKeys';
 

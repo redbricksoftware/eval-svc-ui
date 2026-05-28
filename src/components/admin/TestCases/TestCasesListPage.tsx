@@ -1,7 +1,7 @@
 import React, { useState, useReducer, useEffect } from 'react';
 import { useNavigate } from 'react-router';
-import type { TestCaseDTO } from '@kineticflux/shared-dto/dist/eval/test-case.dto';
-import { EvalTypeENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-type.enum';
+import type { TestCaseDTO } from '@kineticflux/shared-dto/eval/test-case.dto';
+import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { useTestCases, TestCasesListArgs } from '../../../hooks/useTestCases';
 import { TestCasesTable } from './TestCasesTable';
 

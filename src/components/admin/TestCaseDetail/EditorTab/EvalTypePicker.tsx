@@ -1,5 +1,5 @@
 import React from 'react';
-import { EvalTypeENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-type.enum';
+import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 
 const STRINGS = {
   evalTypeLabel: 'Eval type',

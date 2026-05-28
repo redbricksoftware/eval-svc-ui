@@ -1,4 +1,4 @@
-import { EvalTypeENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-type.enum';
+import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 export interface EvalTypePickerProps {
     value: EvalTypeENUM;
     onChange: (value: EvalTypeENUM) => void;
