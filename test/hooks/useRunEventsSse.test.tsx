@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { ReactNode } from 'react';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
 import { makeWrapper } from '../test-utils';
+import { EvalSvcProvider } from '../../src/provider/EvalSvcProvider';
 import { useRunEventsSse } from '../../src/hooks/useRunEventsSse';
 import { useRunCells } from '../../src/hooks/useRunCells';
 import { cacheKeys } from '../../src/hooks/cacheKeys';
@@ -9,11 +12,17 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../setup';
 
 // Mock @microsoft/fetch-event-source so we can control what events get emitted.
+// Preserve EventStreamContentType (the hook imports it for the onopen
+// content-type check) by spreading the real module.
 const mockFetchEventSource = vi.fn();
-vi.mock('@microsoft/fetch-event-source', () => ({
-  fetchEventSource: (...args: Parameters<typeof mockFetchEventSource>) =>
-    mockFetchEventSource(...args),
-}));
+vi.mock('@microsoft/fetch-event-source', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@microsoft/fetch-event-source')>();
+  return {
+    ...actual,
+    fetchEventSource: (...args: Parameters<typeof mockFetchEventSource>) =>
+      mockFetchEventSource(...args),
+  };
+});
 
 const CELL = {
   id: 'cell1',
@@ -210,12 +219,13 @@ describe('useRunEventsSse', () => {
     await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(1));
 
     const onopen = mockFetchEventSource.mock.calls[0][1]?.onopen as
-      | ((res: { status: number; headers: { get: (k: string) => string | null } }) => Promise<void> | void)
+      | ((res: { ok: boolean; status: number; headers: { get: (k: string) => string | null } }) => Promise<void> | void)
       | undefined;
     expect(onopen).toBeTypeOf('function');
 
     await act(async () => {
       await onopen!({
+        ok: true,
         status: 200,
         headers: { get: () => 'text/event-stream' },
       });
@@ -276,6 +286,131 @@ describe('useRunEventsSse', () => {
     const [, options] = mockFetchEventSource.mock.calls[0];
     expect(options.headers).toEqual({ Authorization: `Bearer ${token}` });
     expect(options.credentials).toBe('same-origin');
+  });
+
+  // HIGH (onerror): a transient blip used to rethrow, which fetchEventSource
+  // treats as fatal — the stream died on the first dropped packet and never
+  // reconnected. onerror must RETURN a retry delay for recoverable errors.
+  it('returns a retry delay (does not throw) on a transient network error', async () => {
+    renderHook(() => useRunEventsSse('run1'), {
+      wrapper: makeWrapper({ queryClient: qc }),
+    });
+    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(1));
+
+    const onerror = mockFetchEventSource.mock.calls[0][1]?.onerror as
+      | ((err: unknown) => number | void)
+      | undefined;
+    expect(onerror).toBeTypeOf('function');
+
+    const result = onerror!(new Error('network blip'));
+    expect(typeof result).toBe('number');
+    expect(result).toBeGreaterThan(0);
+  });
+
+  // MEDIUM (onopen): a 200 that is not text/event-stream (proxy error page,
+  // HTML login redirect) must be treated as fatal, not retried forever.
+  it('throws (fatal) when onopen sees a non event-stream 200 response', async () => {
+    renderHook(() => useRunEventsSse('run1'), {
+      wrapper: makeWrapper({ queryClient: qc }),
+    });
+    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(1));
+
+    const onopen = mockFetchEventSource.mock.calls[0][1]?.onopen as
+      | ((res: { ok: boolean; status: number; headers: { get: (k: string) => string | null } }) => Promise<void>)
+      | undefined;
+
+    await expect(
+      onopen!({
+        ok: true,
+        status: 200,
+        headers: { get: () => 'text/html' },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('throws (fatal) when onopen sees a 401', async () => {
+    renderHook(() => useRunEventsSse('run1'), {
+      wrapper: makeWrapper({ queryClient: qc }),
+    });
+    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(1));
+
+    const onopen = mockFetchEventSource.mock.calls[0][1]?.onopen as
+      | ((res: { ok: boolean; status: number; headers: { get: (k: string) => string | null } }) => Promise<void>)
+      | undefined;
+
+    await expect(
+      onopen!({
+        ok: false,
+        status: 401,
+        headers: { get: () => 'text/html' },
+      }),
+    ).rejects.toThrow();
+  });
+
+  // A fatal error surfaced from onopen must be rethrown by onerror so
+  // fetchEventSource stops retrying.
+  it('rethrows a fatal error in onerror (stops the retry loop)', async () => {
+    renderHook(() => useRunEventsSse('run1'), {
+      wrapper: makeWrapper({ queryClient: qc }),
+    });
+    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(1));
+
+    const onopen = mockFetchEventSource.mock.calls[0][1]?.onopen as
+      | ((res: { ok: boolean; status: number; headers: { get: (k: string) => string | null } }) => Promise<void>)
+      | undefined;
+    const onerror = mockFetchEventSource.mock.calls[0][1]?.onerror as
+      | ((err: unknown) => number | void)
+      | undefined;
+
+    let fatal: unknown;
+    try {
+      await onopen!({ ok: false, status: 403, headers: { get: () => null } });
+    } catch (e) {
+      fatal = e;
+    }
+    expect(fatal).toBeDefined();
+    // onerror must rethrow the same fatal error (not swallow + retry).
+    expect(() => onerror!(fatal)).toThrow();
+  });
+
+  // LOW (auth-mode reconnect): switching cookie <-> header must reopen the
+  // stream so the next request uses the correct credentials path. The effect
+  // depends on config.auth.mode, so re-rendering the provider with a new mode
+  // tears down the old connection and opens a new one.
+  it('reconnects when auth.mode changes (cookie -> header)', async () => {
+    const cookieConfig = {
+      baseURL: 'http://test.local/api',
+      auth: { mode: 'cookie' as const },
+    };
+    const headerConfig = {
+      baseURL: 'http://test.local/api',
+      auth: {
+        mode: 'header' as const,
+        getHeaders: () => Promise.resolve({ Authorization: 'Bearer x' }),
+      },
+    };
+
+    let current: typeof cookieConfig | typeof headerConfig = cookieConfig;
+    const Harness = () => {
+      useRunEventsSse('run1');
+      return null;
+    };
+    const { rerender } = renderHook(() => null, {
+      wrapper: () => (
+        <EvalSvcProvider config={current} queryClient={qc}>
+          <MemoryRouter>
+            <Harness />
+          </MemoryRouter>
+        </EvalSvcProvider>
+      ),
+    });
+    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(1));
+
+    current = headerConfig;
+    rerender();
+    // Mode flip => provider recreates client + effect re-fires => a second
+    // connection is opened.
+    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(2));
   });
 
   it('uses credentials:include and no extra headers in cookie mode', async () => {

@@ -99,11 +99,20 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
   // as a "Not yet tested" placeholder row.
   const { data: testCase } = useTestCase(testCaseId);
 
-  // Subscribe to SSE only while the run is active. When a per-cell rerun flips
-  // the run from COMPLETED back to RUNNING, this re-mounts the connection so
-  // live worker events resume without a manual page refresh.
+  // Subscribe to SSE while the run is active. When a per-cell rerun flips the
+  // run from COMPLETED back to RUNNING, this re-mounts the connection so live
+  // worker events resume without a manual page refresh.
+  //
+  // Subscribe EAGERLY while the run query is still loading (status unknown):
+  // the worker can publish cell.status within ms of the run being created, and
+  // eval-svc drops publishes that have no live subscriber. Waiting for the run
+  // query to resolve before opening the stream leaves a window where those
+  // early events are lost and a 13s cell sticks on "Pending". A terminal run
+  // (COMPLETED/FAILED/etc.) has no more events, so we do NOT subscribe then.
   const sseEnabled =
-    run?.status === EvalRunStatusENUM.RUNNING || run?.status === EvalRunStatusENUM.PENDING;
+    runLoading ||
+    run?.status === EvalRunStatusENUM.RUNNING ||
+    run?.status === EvalRunStatusENUM.PENDING;
   useRunEventsSse(runId, sseEnabled);
 
   const rerunCellMutation = useRerunCell();
