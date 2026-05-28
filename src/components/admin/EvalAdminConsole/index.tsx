@@ -3,11 +3,12 @@ import {
   Routes,
   Route,
   useParams,
-  useLocation,
   useNavigate,
+  useLocation,
 } from 'react-router';
 import { EvalSvcErrorBoundary } from '../../shared/EvalSvcErrorBoundary';
 import { NotAuthorized } from '../../shared/NotAuthorized';
+import { useEvalSvc } from '../../../provider/EvalSvcProvider';
 import { TestCasesListPage } from '../TestCases/TestCasesListPage';
 import { TestCaseDetailPage } from '../TestCaseDetail/TestCaseDetailPage';
 import { SettingsPage } from '../Settings/SettingsPage';
@@ -60,16 +61,20 @@ function TopNav() {
   const navigate = useNavigate();
   const location = useLocation();
   // EvalAdminConsole is mounted at an arbitrary base path by the consumer
-  // (e.g. `/admin/eval`); within those nested Routes we only see the
-  // current URL. Subroutes that we render are exactly `settings`, `new`,
-  // and `:id` (a UUID). Strip ONLY those tail segments to recover the
-  // mount base — never a generic segment, or a click on the Test Cases
-  // tab at the index page would strip "/eval" and route to /admin.
-  const SUBROUTE_RE =
-    /\/(settings|new|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
-  const isSettings = /\/settings\/?$/.test(location.pathname);
-  const indexPath = location.pathname.replace(SUBROUTE_RE, '') || '/';
-  const settingsPath = `${indexPath}/settings`;
+  // (e.g. `/admin/eval/*`). To recover the mount base WITHOUT assuming detail
+  // ids are UUID-shaped (the previous regex-strip approach), strip the splat
+  // tail (`params['*']`) — react-router gives us exactly the part of the URL
+  // BELOW this route, so removing it leaves the mount base for any id shape.
+  const params = useParams();
+  const splat = params['*'] ?? '';
+  const fullPath = location.pathname;
+  const base = splat && fullPath.endsWith(splat)
+    ? fullPath.slice(0, fullPath.length - splat.length).replace(/\/$/, '')
+    : fullPath.replace(/\/$/, '');
+  const indexPath = base || '/';
+  const settingsPath = `${base}/settings`;
+  // Active when the splat (the part below the mount) is the settings subroute.
+  const isSettings = splat === 'settings' || splat.startsWith('settings/');
 
   return (
     <div
@@ -113,8 +118,11 @@ function TopNavTab({ active, onClick, children }: TopNavTabProps) {
 }
 
 export function EvalAdminConsole(props: EvalAdminConsoleProps) {
+  // Forward render-time crashes to the host's onError (same channel used for
+  // 5xx/network failures) so a white-screen bug is observable in telemetry.
+  const { config } = useEvalSvc();
   return (
-    <EvalSvcErrorBoundary>
+    <EvalSvcErrorBoundary onError={(err) => config.onError?.(err)}>
       <EvalAdminConsoleInner {...props} />
     </EvalSvcErrorBoundary>
   );

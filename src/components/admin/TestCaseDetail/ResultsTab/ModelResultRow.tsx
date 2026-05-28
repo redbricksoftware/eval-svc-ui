@@ -22,6 +22,7 @@ const STRINGS = {
     [EvalRunCellStatusENUM.ERRORED]: 'Error',
     [EvalRunCellStatusENUM.SKIPPED]: 'Skipped',
   } as Record<string, string>,
+  unknownStatus: 'Unknown',
   providerLabels: {
     ANTHROPIC: 'Anthropic',
     OPENAI: 'OpenAI',
@@ -46,8 +47,16 @@ function StatusPill({ status }: { status: string }) {
     [EvalRunCellStatusENUM.ERRORED]: 'bg-yellow-100 text-yellow-700',
     [EvalRunCellStatusENUM.SKIPPED]: 'bg-gray-100 text-gray-400',
   };
-  const color = colorMap[status] ?? 'bg-gray-100 text-gray-500';
-  const label = STRINGS.statusLabels[status] ?? status;
+  const isKnown = status in colorMap;
+  if (!isKnown) {
+    // A run-cell status the UI doesn't recognize (e.g. a new enum value shipped
+    // server-side before the UI bundle caught up). Render a neutral "Unknown"
+    // pill rather than leaking the raw enum key, and warn so the drift is
+    // observable in the console.
+    console.warn(`[eval-svc-ui] Unknown run-cell status: ${status}`);
+  }
+  const color = isKnown ? colorMap[status] : 'bg-gray-100 text-gray-500';
+  const label = isKnown ? STRINGS.statusLabels[status] ?? status : STRINGS.unknownStatus;
 
   return (
     <span

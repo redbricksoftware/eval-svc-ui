@@ -7,6 +7,8 @@ import { makeWrapper } from '../../../../test-utils';
 import { RunHistoryTable } from '../../../../../src/components/admin/TestCaseDetail/HistoryTab/RunHistoryTable';
 import { EvalRunStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-status.enum';
 import { baseUrl } from '../../../../msw-handlers';
+import { fr } from 'date-fns/locale';
+import { TEST_CONFIG } from '../../../../test-utils';
 
 const TEST_CASE_ID = 'tc-123';
 
@@ -159,6 +161,26 @@ describe('RunHistoryTable', () => {
     await waitFor(() => {
       const cells = screen.getAllByText('—');
       expect(cells.length).toBeGreaterThan(0);
+    });
+  });
+
+  it('renders relative time using the configured date-fns locale', async () => {
+    server.use(
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs`, () =>
+        HttpResponse.json({ items: [mockRuns[0]], nextCursor: null }),
+      ),
+    );
+    render(
+      <RunHistoryTable testCaseId={TEST_CASE_ID} onSelectRun={vi.fn()} />,
+      {
+        wrapper: makeWrapper({
+          config: { ...TEST_CONFIG, dateFnsLocale: fr, intlLocale: 'fr-FR' },
+        }),
+      },
+    );
+    await waitFor(() => {
+      // French relative-time strings start with "il y a" (ago).
+      expect(screen.getByText(/il y a/i)).toBeTruthy();
     });
   });
 

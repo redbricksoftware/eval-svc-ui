@@ -6,6 +6,17 @@ export interface EvalSvcConfig {
   baseURL: string;
   auth: EvalSvcAuthMode;
   onError?: (err: unknown) => void;
+  /**
+   * Localization for date/number formatting. When omitted, dates render with
+   * the runtime default (date-fns en-US relative strings + the host's
+   * `toLocaleString`). Hosts running in another locale pass:
+   *   - `dateFnsLocale`: a date-fns `Locale` (e.g. `import { fr } from
+   *     'date-fns/locale'`) for relative-time strings ("il y a 3 minutes").
+   *   - `intlLocale`: a BCP-47 tag (e.g. `'fr-FR'`) for absolute timestamps.
+   * Both are optional and independent.
+   */
+  dateFnsLocale?: import('date-fns').Locale;
+  intlLocale?: string;
 }
 
 /**

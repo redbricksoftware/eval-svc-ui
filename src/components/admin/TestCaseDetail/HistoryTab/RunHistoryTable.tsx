@@ -2,7 +2,8 @@ import React from 'react';
 import { useRunHistory } from '../../../../hooks/useRunHistory';
 import type { RunDTO } from '@kineticflux/shared-dto/eval/run.dto';
 import { EvalRunStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-status.enum';
-import { formatDistanceToNow } from 'date-fns';
+import { formatDistanceToNow, type Locale } from 'date-fns';
+import { useEvalSvc } from '../../../../provider/EvalSvcProvider';
 
 const STRINGS = {
   columns: {
@@ -30,13 +31,19 @@ const STRINGS = {
   } as Record<string, string>,
 };
 
-function formatRelativeTime(dateStr: string | null): { relative: string; absolute: string } {
+function formatRelativeTime(
+  dateStr: string | null,
+  opts?: { dateFnsLocale?: Locale; intlLocale?: string },
+): { relative: string; absolute: string } {
   if (!dateStr) return { relative: '—', absolute: '—' };
   try {
     const date = new Date(dateStr);
     return {
-      relative: formatDistanceToNow(date, { addSuffix: true }),
-      absolute: date.toLocaleString(),
+      relative: formatDistanceToNow(date, {
+        addSuffix: true,
+        locale: opts?.dateFnsLocale,
+      }),
+      absolute: date.toLocaleString(opts?.intlLocale),
     };
   } catch {
     return { relative: dateStr, absolute: dateStr };
@@ -50,10 +57,15 @@ function formatCost(cost: number): string {
 interface RunRowProps {
   run: RunDTO;
   onClick: () => void;
+  dateFnsLocale?: Locale;
+  intlLocale?: string;
 }
 
-function RunRow({ run, onClick }: RunRowProps) {
-  const { relative, absolute } = formatRelativeTime(run.startedAt);
+function RunRow({ run, onClick, dateFnsLocale, intlLocale }: RunRowProps) {
+  const { relative, absolute } = formatRelativeTime(run.startedAt, {
+    dateFnsLocale,
+    intlLocale,
+  });
   const statusLabel = STRINGS.statusLabels[run.status] ?? run.status;
   const statusColor = STRINGS.statusColors[run.status] ?? 'bg-gray-100 text-gray-500';
 
@@ -107,6 +119,7 @@ export interface RunHistoryTableProps {
 }
 
 export function RunHistoryTable({ testCaseId, onSelectRun }: RunHistoryTableProps) {
+  const { config } = useEvalSvc();
   const {
     data,
     isLoading,
@@ -165,6 +178,8 @@ export function RunHistoryTable({ testCaseId, onSelectRun }: RunHistoryTableProp
                 key={run.id}
                 run={run}
                 onClick={() => onSelectRun(run.id)}
+                dateFnsLocale={config.dateFnsLocale}
+                intlLocale={config.intlLocale}
               />
             ))}
           </tbody>
