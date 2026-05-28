@@ -1,10 +1,24 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { fetchEventSource } from '@microsoft/fetch-event-source';
+import {
+  EventStreamContentType,
+  fetchEventSource,
+} from '@microsoft/fetch-event-source';
 import type { RunDTO } from '@kineticflux/shared-dto/eval/run.dto';
 import type { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';
 import { useEvalSvc } from '../provider/EvalSvcProvider';
 import { cacheKeys } from './cacheKeys';
+
+/**
+ * Thrown to tell fetchEventSource to STOP retrying. The library retries on any
+ * onerror that returns (or throws a non-FatalError); throwing this signals a
+ * non-recoverable condition (auth failure, wrong content-type) where retrying
+ * is pointless.
+ */
+class SseFatalError extends Error {}
+
+/** Base reconnect backoff for transient errors (ms). */
+const SSE_RETRY_MS = 2000;
 
 interface RunCellsCache {
   items: RunCellDTO[];
@@ -50,8 +64,14 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
   const { config } = useEvalSvc();
   const qc = useQueryClient();
   const abortRef = useRef<AbortController | null>(null);
-  // Keep auth in a ref so we always read the latest without triggering reconnects.
+  // Keep auth in a ref so we always read the latest without triggering
+  // reconnects on every render (getHeaders is often a fresh closure each time).
   const authRef = useRef(config.auth);
+  // …but a genuine auth-MODE switch (cookie <-> header) must reconnect so the
+  // next request uses the right credentials path. A stable string signature in
+  // the deps reconnects on a real mode change without reconnecting on every
+  // new getHeaders closure.
+  const authSignature = config.auth.mode;
   // Sync the ref after every render (outside the SSE effect) via useLayoutEffect
   // so the effect always reads the current auth without including it in deps.
   useLayoutEffect(() => {
@@ -87,6 +107,20 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
           console.debug(
             `[SSE] onopen runId=${runId} status=${response.status} contentType=${response.headers.get('content-type') ?? 'null'}`,
           );
+          const contentType = response.headers.get('content-type');
+          // Auth/permission failures are not recoverable — stop retrying.
+          if (response.status === 401 || response.status === 403) {
+            throw new SseFatalError(`SSE auth failed (${response.status})`);
+          }
+          // A 200 that is NOT an event stream means we hit a proxy error page,
+          // an HTML login redirect, or a misrouted JSON endpoint. Retrying that
+          // would spin forever — treat it as fatal so the caller sees a clear
+          // failure instead of a silently dead stream.
+          if (!response.ok || !contentType?.includes(EventStreamContentType)) {
+            throw new SseFatalError(
+              `SSE expected ${EventStreamContentType}, got status=${response.status} contentType=${contentType ?? 'null'}`,
+            );
+          }
           // Self-heal pre-subscribe race: eval-svc publishes cell.status to the
           // run's rxjs Subject ~ms after addCellAndRun returns, while the
           // browser is still negotiating this fetch. Publishes with no
@@ -164,8 +198,20 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
             console.debug(`[SSE] onerror after abort runId=${runId}`);
             return;
           }
-          console.warn(`[SSE] onerror runId=${runId}`, err);
-          throw err;
+          // Fatal conditions surfaced from onopen (auth failure, wrong
+          // content-type) must stop the retry loop — rethrow so
+          // fetchEventSource gives up.
+          if (err instanceof SseFatalError) {
+            console.warn(`[SSE] fatal, not retrying runId=${runId}`, err);
+            throw err;
+          }
+          // Everything else (a transient network blip, the server briefly
+          // unavailable) is recoverable. Returning a delay (instead of
+          // throwing) tells fetchEventSource to reconnect after the backoff,
+          // so a single dropped packet no longer kills live updates for the
+          // rest of the run.
+          console.warn(`[SSE] transient error, retrying runId=${runId}`, err);
+          return SSE_RETRY_MS;
         },
       }).catch((err) => {
         console.debug(`[SSE] fetchEventSource promise rejected runId=${runId}`, err);
@@ -180,7 +226,7 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
       console.debug(`[SSE] effect cleanup abort runId=${runId}`);
       ctrl.abort();
     };
-  }, [runId, enabled, config.baseURL, qc]);
+  }, [runId, enabled, config.baseURL, authSignature, qc]);
 }
 
 function patchCellStatus(
