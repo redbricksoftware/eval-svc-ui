@@ -40,6 +40,54 @@ describe('SettingsPage', () => {
     expect(saveBtn).not.toBeDisabled();
   });
 
+  // quality (E17): Clear must be distinct from Replace/Set. Clear marks the key
+  // for removal and PATCHes null on Save; Replace/Set opens the editor.
+  it('clears a stored key by PATCHing null when Clear is used', async () => {
+    let patched: Record<string, unknown> | null = null;
+    server.use(
+      http.get(`${baseUrl}/settings`, () => HttpResponse.json(settings)),
+      http.patch(`${baseUrl}/settings`, async ({ request }) => {
+        patched = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...settings, ...patched });
+      }),
+    );
+    render(<SettingsPage />, { wrapper: makeWrapper() });
+    await screen.findByDisplayValue('claude-sonnet-4-6');
+
+    // Anthropic is the only stored key, so exactly one Clear button is present.
+    fireEvent.click(screen.getByRole('button', { name: /clear stored key: anthropic/i }));
+    // The "will be cleared on Save" notice appears (distinct from edit state).
+    expect(screen.getByText(/will be removed when you click save/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+    await waitFor(() => expect(patched).not.toBeNull());
+    expect(patched!.anthropicApiKey).toBeNull();
+  });
+
+  it('Replace opens an editor and does not clear the key on its own', async () => {
+    let patched: Record<string, unknown> | null = null;
+    server.use(
+      http.get(`${baseUrl}/settings`, () => HttpResponse.json(settings)),
+      http.patch(`${baseUrl}/settings`, async ({ request }) => {
+        patched = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...settings, ...patched });
+      }),
+    );
+    render(<SettingsPage />, { wrapper: makeWrapper() });
+    await screen.findByDisplayValue('claude-sonnet-4-6');
+
+    // Replace opens the password editor (no clear notice). Anthropic is the
+    // only stored key so it's the only Replace button.
+    fireEvent.click(screen.getByRole('button', { name: /^replace$/i }));
+    expect(screen.queryByText(/will be removed when you click save/i)).toBeNull();
+    expect(screen.getByPlaceholderText(/enter new key/i)).toBeInTheDocument();
+
+    // Saving with an empty editor must NOT send anthropicApiKey at all.
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+    await waitFor(() => expect(patched).not.toBeNull());
+    expect('anthropicApiKey' in patched!).toBe(false);
+  });
+
   it('does not PATCH an empty judge model id', async () => {
     let patched: Record<string, unknown> | null = null;
     server.use(

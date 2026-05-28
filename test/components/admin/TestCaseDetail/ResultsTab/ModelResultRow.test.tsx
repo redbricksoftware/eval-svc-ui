@@ -59,6 +59,25 @@ describe('ModelResultRow', () => {
     expect(screen.getByText('Passed')).toBeTruthy();
   });
 
+  it('renders a translatable Unknown pill and warns for an unrecognized status', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <ModelResultRow
+        cell={makeCell({ status: 'SOME_FUTURE_STATUS' as EvalRunCellStatusENUM })}
+        expectedJson={expectedJson}
+        evalType={EvalTypeENUM.JSON_EXACT}
+        onRerun={vi.fn()}
+      />,
+    );
+    // Raw enum key is NOT leaked; a friendly Unknown label is shown.
+    expect(screen.getByText('Unknown')).toBeTruthy();
+    expect(screen.queryByText('SOME_FUTURE_STATUS')).toBeNull();
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('Unknown run-cell status: SOME_FUTURE_STATUS'),
+    );
+    warn.mockRestore();
+  });
+
   it('renders RUNNING status pill with animation indicator', () => {
     render(
       <ModelResultRow

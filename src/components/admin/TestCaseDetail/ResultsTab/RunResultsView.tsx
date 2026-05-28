@@ -1,4 +1,5 @@
 import React from 'react';
+import { z } from 'zod';
 import { useRun } from '../../../../hooks/useRun';
 import { useRunCells } from '../../../../hooks/useRunCells';
 import { useRunEventsSse } from '../../../../hooks/useRunEventsSse';
@@ -50,6 +51,37 @@ const STRINGS = {
     FAILED: 'bg-red-100 text-red-700',
   } as Record<string, string>,
 };
+
+// run.testCaseSnapshot is typed `unknown` in shared-dto (it's a frozen JSON
+// blob of the test case as it existed at run time). Validate the two fields we
+// actually read at this boundary instead of an unchecked `as` cast — a
+// malformed/legacy snapshot then degrades gracefully to safe defaults
+// (expectedJson=null, evalType=JSON_EXACT) rather than rendering against
+// arbitrary shapes. `.passthrough()`/loose so extra snapshot fields are kept
+// without failing validation; unknown evalType values fall back via .catch().
+const snapshotSchema = z
+  .object({
+    expectedJson: z.unknown().nullish(),
+    evalType: z.nativeEnum(EvalTypeENUM).catch(EvalTypeENUM.JSON_EXACT),
+  })
+  .partial()
+  .loose();
+
+interface ParsedSnapshot {
+  expectedJson: unknown;
+  evalType: EvalTypeENUM;
+}
+
+export function parseTestCaseSnapshot(raw: unknown): ParsedSnapshot {
+  const result = snapshotSchema.safeParse(raw);
+  if (!result.success) {
+    return { expectedJson: null, evalType: EvalTypeENUM.JSON_EXACT };
+  }
+  return {
+    expectedJson: result.data.expectedJson ?? null,
+    evalType: result.data.evalType ?? EvalTypeENUM.JSON_EXACT,
+  };
+}
 
 function formatCost(cost: number): string {
   return `$${cost.toFixed(4)}`;
@@ -136,9 +168,9 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
     cells.length > 0 &&
     cells.every((c) => c.status === EvalRunCellStatusENUM.PENDING);
 
-  const snapshot = run?.testCaseSnapshot as { expectedJson?: unknown; evalType?: EvalTypeENUM } | null | undefined;
-  const expectedJson = snapshot?.expectedJson ?? null;
-  const evalType: EvalTypeENUM = snapshot?.evalType ?? EvalTypeENUM.JSON_EXACT;
+  // Zod-validate the frozen snapshot at this boundary (it's `unknown` in the
+  // DTO) rather than trusting an `as` cast.
+  const { expectedJson, evalType } = parseTestCaseSnapshot(run?.testCaseSnapshot);
 
   // Build the row list: every currently-configured model in testCase.models
   // plus any cells the run produced that aren't in the current config (e.g.

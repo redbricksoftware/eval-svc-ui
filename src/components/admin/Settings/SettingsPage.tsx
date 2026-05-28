@@ -26,6 +26,12 @@ const STRINGS = {
   keyStored: '•••••••• (stored)',
   keyEditing: 'Enter new key',
   keyClear: 'Clear stored key',
+  keyMarkedForClear: 'Will be cleared on Save',
+  keyWillClearOnSave: 'The stored key will be removed when you click Save.',
+  replace: 'Replace',
+  set: 'Set',
+  cancel: 'Cancel',
+  undo: 'Undo',
   keyHintEmpty:
     'Not set. Enter a key here to enable this provider.',
   keyHintStored:
@@ -41,11 +47,19 @@ const PROVIDERS: { value: EvalProviderENUM; label: string }[] = [
   { value: EvalProviderENUM.OLLAMA, label: 'Ollama (local)' },
 ];
 
+// `null`        = "field is closed, key state unchanged from server."
+// a string      = "user is editing the input; this value is sent on Save."
+//                 (an empty editing string sends nothing — see handleSave.)
+// CLEAR_SENTINEL = "user clicked Clear; the key will be set to null on Save."
+//
+// Replace/Set and Clear MUST map to different states. Previously both wrote
+// `{ pending: '' }`, so Clear was dead code: it opened the editor in the exact
+// state Replace produced, and an empty editor sends nothing on Save. The
+// sentinel makes Clear an explicit, distinct "set to null" intent.
+const CLEAR_SENTINEL = Symbol('clear-key');
+
 interface KeyFieldState {
-  // `null` = "field is closed, key state unchanged from server."
-  // string = "user is editing; this value will be sent on Save."
-  // '' (empty string) = "user clicked Clear; key will be set to null."
-  pending: string | null;
+  pending: string | null | typeof CLEAR_SENTINEL;
 }
 
 export function SettingsPage() {
@@ -110,12 +124,19 @@ export function SettingsPage() {
     const currentOllama = data.ollamaBaseUrl ?? '';
     if (ollamaBaseUrl !== currentOllama)
       patch.ollamaBaseUrl = ollamaBaseUrl || null;
-    if (anthropicKey.pending !== null)
-      patch.anthropicApiKey = anthropicKey.pending || null;
-    if (openaiKey.pending !== null)
-      patch.openaiApiKey = openaiKey.pending || null;
-    if (geminiKey.pending !== null)
-      patch.geminiApiKey = geminiKey.pending || null;
+    const keyPatchValue = (s: KeyFieldState): string | null | undefined => {
+      if (s.pending === null) return undefined; // unchanged
+      if (s.pending === CLEAR_SENTINEL) return null; // explicit clear
+      const trimmed = s.pending.trim();
+      // An open-but-empty editor is a no-op (use Clear to remove a stored key).
+      return trimmed.length > 0 ? trimmed : undefined;
+    };
+    const anthropicPatch = keyPatchValue(anthropicKey);
+    if (anthropicPatch !== undefined) patch.anthropicApiKey = anthropicPatch;
+    const openaiPatch = keyPatchValue(openaiKey);
+    if (openaiPatch !== undefined) patch.openaiApiKey = openaiPatch;
+    const geminiPatch = keyPatchValue(geminiKey);
+    if (geminiPatch !== undefined) patch.geminiApiKey = geminiPatch;
 
     mutation.mutate(patch, {
       onSuccess: () => {
@@ -255,62 +276,76 @@ interface ApiKeyFieldProps {
 }
 
 function ApiKeyField({ label, isStored, state, setState }: ApiKeyFieldProps) {
-  const editing = state.pending !== null;
-  const willClear = state.pending === '';
+  const willClear = state.pending === CLEAR_SENTINEL;
+  // "editing" = the password input is open. The Clear sentinel is NOT editing —
+  // it shows a "will clear on Save" notice with an Undo affordance instead.
+  const editing = state.pending !== null && !willClear;
+  // Controls live OUTSIDE the <label>: nesting buttons inside a <label> makes
+  // the label's text bleed into every button's accessible name (so Replace and
+  // Clear both resolve to "…Clear stored key…"). The label now wraps only the
+  // field caption + its primary control.
   return (
-    <div>
-      <label className="block">
-        <span className="block text-xs font-medium text-gray-600 mb-1">
-          {label}
-        </span>
-        {editing ? (
-          <div className="flex items-center gap-2">
-            <input
-              type="password"
-              value={state.pending ?? ''}
-              onChange={(e) => setState({ pending: e.target.value })}
-              placeholder={STRINGS.keyEditing}
-              className="block flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
-            />
+    <div className="space-y-1">
+      <span className="block text-xs font-medium text-gray-600">{label}</span>
+      {editing ? (
+        <div className="flex items-center gap-2">
+          <input
+            type="password"
+            value={typeof state.pending === 'string' ? state.pending : ''}
+            onChange={(e) => setState({ pending: e.target.value })}
+            placeholder={STRINGS.keyEditing}
+            aria-label={label}
+            className="block flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
+          />
+          <button
+            type="button"
+            onClick={() => setState({ pending: null })}
+            className="cursor-pointer rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-100"
+          >
+            {STRINGS.cancel}
+          </button>
+        </div>
+      ) : willClear ? (
+        <div className="flex items-center gap-2">
+          <span className="flex-1 text-sm text-red-600 font-mono">
+            {STRINGS.keyMarkedForClear}
+          </span>
+          <button
+            type="button"
+            onClick={() => setState({ pending: null })}
+            className="cursor-pointer rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-100"
+          >
+            {STRINGS.undo}
+          </button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2">
+          <span className="flex-1 text-sm text-gray-500 font-mono">
+            {isStored ? STRINGS.keyStored : '—'}
+          </span>
+          <button
+            type="button"
+            onClick={() => setState({ pending: '' })}
+            className="cursor-pointer rounded px-2 py-1 text-xs border border-gray-300 text-gray-700 hover:bg-gray-100"
+          >
+            {isStored ? STRINGS.replace : STRINGS.set}
+          </button>
+          {isStored && (
             <button
               type="button"
-              onClick={() => setState({ pending: null })}
-              className="cursor-pointer rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-100"
+              onClick={() => setState({ pending: CLEAR_SENTINEL })}
+              className="cursor-pointer rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50"
+              aria-label={`${STRINGS.keyClear}: ${label}`}
             >
-              Cancel
+              {STRINGS.keyClear}
             </button>
-          </div>
-        ) : (
-          <div className="flex items-center gap-2">
-            <span className="flex-1 text-sm text-gray-500 font-mono">
-              {isStored ? STRINGS.keyStored : '—'}
-            </span>
-            <button
-              type="button"
-              onClick={() => setState({ pending: '' })}
-              className="cursor-pointer rounded px-2 py-1 text-xs border border-gray-300 text-gray-700 hover:bg-gray-100"
-            >
-              {isStored ? 'Replace' : 'Set'}
-            </button>
-            {isStored && (
-              <button
-                type="button"
-                onClick={() => setState({ pending: '' })}
-                className="cursor-pointer rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50"
-                aria-label={STRINGS.keyClear}
-              >
-                {STRINGS.keyClear}
-              </button>
-            )}
-          </div>
-        )}
-      </label>
-      {editing && willClear && (
-        <p className="mt-1 text-xs text-red-600">
-          Will clear the stored key on Save.
-        </p>
+          )}
+        </div>
       )}
-      {!editing && !isStored && (
+      {willClear && (
+        <p className="mt-1 text-xs text-red-600">{STRINGS.keyWillClearOnSave}</p>
+      )}
+      {!editing && !willClear && !isStored && (
         <p className="mt-1 text-xs text-gray-400">{STRINGS.keyHintEmpty}</p>
       )}
     </div>

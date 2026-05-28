@@ -137,4 +137,73 @@ describe('EvalAdminConsole', () => {
 
     expect(currentPath).toBe('/admin/eval/new');
   });
+
+  // quality (E17): base-path inference must NOT assume UUID-shaped ids. The
+  // Settings tab navigates relative to the mount base and reflects active state
+  // via useMatch — verified at a non-root mount and a non-UUID detail id.
+  it('navigates to settings relative to a non-root mount and marks it active', async () => {
+    server.use(
+      http.get('http://test.local/api/test-cases', () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+      http.get('http://test.local/api/test-cases/:id', () =>
+        HttpResponse.json({ items: [], nextCursor: null }, { status: 404 }),
+      ),
+      http.get('http://test.local/api/test-cases/:id/runs', () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+      http.get('http://test.local/api/settings', () =>
+        HttpResponse.json({
+          judgeModelProvider: 'ANTHROPIC',
+          judgeModelId: 'claude-sonnet-4-6',
+          ollamaBaseUrl: null,
+          hasAnthropicKey: false,
+          hasOpenaiKey: false,
+          hasGeminiKey: false,
+        }),
+      ),
+    );
+
+    let currentPath = '';
+    function LocationReader() {
+      const loc = useLocation();
+      currentPath = loc.pathname;
+      return null;
+    }
+    const qc = makeQueryClient();
+
+    render(
+      <EvalSvcProvider config={TEST_CONFIG} queryClient={qc}>
+        {/* mount at a NON-uuid detail id to prove no UUID assumption */}
+        <MemoryRouter initialEntries={['/admin/eval/tc-abc']}>
+          <Routes>
+            <Route
+              path="/admin/eval/*"
+              element={
+                <>
+                  <EvalAdminConsole />
+                  <LocationReader />
+                </>
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      </EvalSvcProvider>,
+    );
+
+    const settingsTab = await screen.findByRole('tab', { name: 'Settings' });
+    // Not active while on the detail page.
+    expect(settingsTab).toHaveAttribute('aria-selected', 'false');
+
+    fireEvent.click(settingsTab);
+    expect(currentPath).toBe('/admin/eval/settings');
+    expect(screen.getByRole('tab', { name: 'Settings' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    // Going back to Test Cases resolves to the mount base, not a stripped prefix.
+    fireEvent.click(screen.getByRole('tab', { name: 'Test Cases' }));
+    expect(currentPath).toBe('/admin/eval');
+  });
 });

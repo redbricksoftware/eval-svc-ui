@@ -48,6 +48,52 @@ describe('EvalSvcErrorBoundary', () => {
     spy.mockRestore();
   });
 
+  // quality (E17): forward render crashes to host telemetry via onError.
+  it('calls onError with the error and component stack', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const onError = vi.fn();
+    render(
+      <EvalSvcErrorBoundary onError={onError}>
+        <ThrowingComponent shouldThrow={true} />
+      </EvalSvcErrorBoundary>,
+    );
+    expect(onError).toHaveBeenCalledTimes(1);
+    const [err, info] = onError.mock.calls[0];
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toBe('test render error');
+    expect(info).toHaveProperty('componentStack');
+    spy.mockRestore();
+  });
+
+  it('a throwing onError does not mask the fallback UI', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { getByText } = render(
+      <EvalSvcErrorBoundary
+        onError={() => {
+          throw new Error('telemetry exploded');
+        }}
+      >
+        <ThrowingComponent shouldThrow={true} />
+      </EvalSvcErrorBoundary>,
+    );
+    expect(getByText(/Eval admin failed to render/)).toBeInTheDocument();
+    spy.mockRestore();
+  });
+
+  it('renders translated strings when provided', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { getByText, getByRole } = render(
+      <EvalSvcErrorBoundary
+        strings={{ heading: 'Erreur de rendu', reset: 'Réinitialiser' }}
+      >
+        <ThrowingComponent shouldThrow={true} />
+      </EvalSvcErrorBoundary>,
+    );
+    expect(getByText('Erreur de rendu')).toBeInTheDocument();
+    expect(getByRole('button', { name: 'Réinitialiser' })).toBeInTheDocument();
+    spy.mockRestore();
+  });
+
   it('renders custom fallback when provided', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { getByText } = render(
