@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../../../setup';
 import { makeWrapper } from '../../../../test-utils';
 import { RunHistoryTable } from '../../../../../src/components/admin/TestCaseDetail/HistoryTab/RunHistoryTable';
-import { EvalRunStatusENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-run-status.enum';
+import { EvalRunStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-status.enum';
 import { baseUrl } from '../../../../msw-handlers';
 
 const TEST_CASE_ID = 'tc-123';

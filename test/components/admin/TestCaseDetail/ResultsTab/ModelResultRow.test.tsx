@@ -2,10 +2,10 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { ModelResultRow } from '../../../../../src/components/admin/TestCaseDetail/ResultsTab/ModelResultRow';
-import { EvalRunCellStatusENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-run-cell-status.enum';
-import { EvalProviderENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-provider.enum';
-import { EvalTypeENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-type.enum';
-import type { RunCellDTO } from '@kineticflux/shared-dto/dist/eval/run-cell.dto';
+import { EvalRunCellStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-cell-status.enum';
+import { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
+import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
+import type { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';
 
 function makeCell(overrides: Partial<RunCellDTO> = {}): RunCellDTO {
   return {

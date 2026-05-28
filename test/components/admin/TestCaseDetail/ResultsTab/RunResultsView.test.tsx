@@ -5,9 +5,9 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../../../setup';
 import { makeWrapper, makeQueryClient } from '../../../../test-utils';
 import { RunResultsView } from '../../../../../src/components/admin/TestCaseDetail/ResultsTab/RunResultsView';
-import { EvalRunStatusENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-run-status.enum';
-import { EvalRunCellStatusENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-run-cell-status.enum';
-import { EvalProviderENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-provider.enum';
+import { EvalRunStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-status.enum';
+import { EvalRunCellStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-cell-status.enum';
+import { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
 import { baseUrl } from '../../../../msw-handlers';
 
 const RUN_ID = 'run-abc';
