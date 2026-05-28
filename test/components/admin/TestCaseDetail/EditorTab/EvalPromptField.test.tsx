@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { useForm } from 'react-hook-form';
 import { EvalPromptField } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/EvalPromptField';
-import { EvalTypeENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-type.enum';
+import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import type { TestCaseEditForm } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/test-case-zod-schema';
 
 const PROGRAMMATIC_MODES = [

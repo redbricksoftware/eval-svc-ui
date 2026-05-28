@@ -6,8 +6,8 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../../../setup';
 import { makeWrapper } from '../../../../test-utils';
 import { TestCaseEditor } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/TestCaseEditor';
-import { EvalTypeENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-type.enum';
-import { EvalProviderENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-provider.enum';
+import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
+import { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
 import { baseUrl } from '../../../../msw-handlers';
 
 const catalogResponse = {

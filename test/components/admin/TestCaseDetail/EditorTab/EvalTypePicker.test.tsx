@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { EvalTypePicker } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/EvalTypePicker';
-import { EvalTypeENUM } from '@kineticflux/shared-dto/dist/shared/enums/eval-type.enum';
+import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 
 const ALL_TYPES = [
   EvalTypeENUM.JSON_EXACT,
