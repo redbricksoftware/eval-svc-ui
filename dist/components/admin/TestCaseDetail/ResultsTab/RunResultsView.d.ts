@@ -1,5 +1,11 @@
+import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
 import { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';
+interface ParsedSnapshot {
+    expectedJson: unknown;
+    evalType: EvalTypeENUM;
+}
+export declare function parseTestCaseSnapshot(raw: unknown): ParsedSnapshot;
 export interface RunResultsViewProps {
     runId: string;
     testCaseId: string;
