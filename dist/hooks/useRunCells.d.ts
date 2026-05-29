@@ -8,5 +8,5 @@ export interface RunCellsResponse {
     items: RunCellDTO[];
     nextCursor: string | null;
 }
-export declare function useRunCells(runId: string, args?: RunCellsArgs): import('@tanstack/react-query').UseQueryResult<RunCellsResponse, Error>;
+export declare function useRunCells(runId: string, args?: RunCellsArgs): import('@tanstack/react-query').UseQueryResult<NoInfer<RunCellsResponse>, Error>;
 //# sourceMappingURL=useRunCells.d.ts.map

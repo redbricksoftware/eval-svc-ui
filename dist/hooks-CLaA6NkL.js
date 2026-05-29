@@ -1,8 +1,26 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import axios, { AxiosError } from "axios";
+import axios from "axios";
 import { jsx } from "react/jsx-runtime";
-import { fetchEventSource } from "@microsoft/fetch-event-source";
+import { EventStreamContentType, fetchEventSource } from "@microsoft/fetch-event-source";
+//#region src/provider/config.ts
+/**
+* Validate an EvalSvcConfig at provider mount so a malformed config fails
+* loudly up-front instead of lazily on the first request. Throws an Error with
+* a descriptive message; returns nothing on success.
+*/
+function validateEvalSvcConfig(config) {
+	if (!config || typeof config !== "object") throw new Error("EvalSvcConfig is required");
+	let parsed;
+	try {
+		parsed = new URL(config.baseURL);
+	} catch {
+		throw new Error(`EvalSvcConfig.baseURL must be an absolute http(s) URL, got: ${String(config.baseURL)}`);
+	}
+	if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error(`EvalSvcConfig.baseURL must use http or https, got protocol: ${parsed.protocol}`);
+	if (config.auth?.mode === "header" && typeof config.auth.getHeaders !== "function") throw new Error("EvalSvcConfig.auth.mode 'header' requires a getHeaders function");
+}
+//#endregion
 //#region src/provider/http.ts
 function createHttpClient(config) {
 	const client = axios.create({
@@ -27,20 +45,24 @@ function createHttpClient(config) {
 //#endregion
 //#region src/provider/EvalSvcProvider.tsx
 var EvalSvcContext = createContext(null);
-var defaultQueryClient = new QueryClient({ defaultOptions: {
-	queries: {
-		retry: 1,
-		staleTime: 3e4
-	},
-	mutations: { retry: 0 }
-} });
+function createDefaultQueryClient() {
+	return new QueryClient({ defaultOptions: {
+		queries: {
+			retry: 1,
+			staleTime: 3e4
+		},
+		mutations: { retry: 0 }
+	} });
+}
 function EvalSvcProvider({ config, queryClient, children }) {
+	validateEvalSvcConfig(config);
 	const value = useMemo(() => ({
 		config,
 		http: createHttpClient(config)
 	}), [config.baseURL, config.auth.mode]);
+	const [ownQueryClient] = useState(createDefaultQueryClient);
 	return /* @__PURE__ */ jsx(QueryClientProvider, {
-		client: queryClient ?? defaultQueryClient,
+		client: queryClient ?? ownQueryClient,
 		children: /* @__PURE__ */ jsx(EvalSvcContext.Provider, {
 			value,
 			children
@@ -252,6 +274,7 @@ function useRunHistory(testCaseId) {
 }
 //#endregion
 //#region src/hooks/useLatestRunForTestCase.ts
+var LATEST_RUN_STALE_MS = 15e3;
 function useLatestRunForTestCase(testCaseId) {
 	const { http } = useEvalSvc();
 	return useQuery({
@@ -260,11 +283,13 @@ function useLatestRunForTestCase(testCaseId) {
 			try {
 				return (await http.get(`/test-cases/${testCaseId}/runs/latest`)).data;
 			} catch (err) {
-				if (err instanceof AxiosError && err.response?.status === 404) return null;
+				if (axios.isAxiosError(err) && err.response?.status === 404) return null;
 				throw err;
 			}
 		},
-		enabled: Boolean(testCaseId)
+		enabled: Boolean(testCaseId),
+		staleTime: LATEST_RUN_STALE_MS,
+		refetchOnWindowFocus: false
 	});
 }
 //#endregion
@@ -294,6 +319,25 @@ function useRerunRun() {
 		onSuccess: (_data, { testCaseId }) => {
 			qc.invalidateQueries({ queryKey: cacheKeys.testCases.latestRun(testCaseId) });
 			qc.invalidateQueries({ queryKey: cacheKeys.testCases.history(testCaseId) });
+			qc.invalidateQueries({ queryKey: cacheKeys.testCases.all });
+		}
+	});
+}
+//#endregion
+//#region src/hooks/useAddCellAndRun.ts
+function useAddCellAndRun() {
+	const { http } = useEvalSvc();
+	const qc = useQueryClient();
+	return useMutation({
+		mutationFn: async ({ runId, provider, modelId }) => {
+			return (await http.post(`/runs/${runId}/cells`, {
+				provider,
+				modelId
+			})).data;
+		},
+		onSuccess: (_data, { runId }) => {
+			qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
+			qc.invalidateQueries({ queryKey: cacheKeys.runs.one(runId) });
 		}
 	});
 }
@@ -312,6 +356,15 @@ function useCatalogModels() {
 //#endregion
 //#region src/hooks/useRunEventsSse.ts
 /**
+* Thrown to tell fetchEventSource to STOP retrying. The library retries on any
+* onerror that returns (or throws a non-FatalError); throwing this signals a
+* non-recoverable condition (auth failure, wrong content-type) where retrying
+* is pointless.
+*/
+var SseFatalError = class extends Error {};
+/** Base reconnect backoff for transient errors (ms). */
+var SSE_RETRY_MS = 2e3;
+/**
 * Opens an SSE stream for a run and patches the TanStack Query cache in real time.
 * - `cell.status` → updates the matching cell's status in the cells cache
 * - `cell.completed` → updates cell + increments run counters
@@ -328,6 +381,7 @@ function useRunEventsSse(runId, enabled = true) {
 	const qc = useQueryClient();
 	const abortRef = useRef(null);
 	const authRef = useRef(config.auth);
+	const authSignature = config.auth.mode;
 	useLayoutEffect(() => {
 		authRef.current = config.auth;
 	});
@@ -349,6 +403,9 @@ function useRunEventsSse(runId, enabled = true) {
 				signal: ctrl.signal,
 				onopen: async (response) => {
 					console.debug(`[SSE] onopen runId=${runId} status=${response.status} contentType=${response.headers.get("content-type") ?? "null"}`);
+					const contentType = response.headers.get("content-type");
+					if (response.status === 401 || response.status === 403) throw new SseFatalError(`SSE auth failed (${response.status})`);
+					if (!response.ok || !contentType?.includes(EventStreamContentType)) throw new SseFatalError(`SSE expected ${EventStreamContentType}, got status=${response.status} contentType=${contentType ?? "null"}`);
 					qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
 				},
 				onmessage(ev) {
@@ -385,8 +442,12 @@ function useRunEventsSse(runId, enabled = true) {
 						console.debug(`[SSE] onerror after abort runId=${runId}`);
 						return;
 					}
-					console.warn(`[SSE] onerror runId=${runId}`, err);
-					throw err;
+					if (err instanceof SseFatalError) {
+						console.warn(`[SSE] fatal, not retrying runId=${runId}`, err);
+						throw err;
+					}
+					console.warn(`[SSE] transient error, retrying runId=${runId}`, err);
+					return SSE_RETRY_MS;
 				}
 			}).catch((err) => {
 				console.debug(`[SSE] fetchEventSource promise rejected runId=${runId}`, err);
@@ -403,6 +464,7 @@ function useRunEventsSse(runId, enabled = true) {
 		runId,
 		enabled,
 		config.baseURL,
+		authSignature,
 		qc
 	]);
 }
@@ -466,24 +528,6 @@ function useUpdateEvalSettings() {
 	});
 }
 //#endregion
-//#region src/hooks/useAddCellAndRun.ts
-function useAddCellAndRun() {
-	const { http } = useEvalSvc();
-	const qc = useQueryClient();
-	return useMutation({
-		mutationFn: async ({ runId, provider, modelId }) => {
-			return (await http.post(`/runs/${runId}/cells`, {
-				provider,
-				modelId
-			})).data;
-		},
-		onSuccess: (_data, { runId }) => {
-			qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
-			qc.invalidateQueries({ queryKey: cacheKeys.runs.one(runId) });
-		}
-	});
-}
-//#endregion
-export { useTestCase as _, useCatalogModels as a, EvalSvcProvider as b, useLatestRunForTestCase as c, useRun as d, useSaveAndRun as f, useCreateTestCase as g, useUpdateTestCase as h, useRunEventsSse as i, useRunHistory as l, useDeleteTestCase as m, useEvalSettings as n, useRerunRun as o, useCloneTestCase as p, useUpdateEvalSettings as r, useRerunCell as s, useAddCellAndRun as t, useRunCells as u, useTestCases as v, useEvalSvc as x, cacheKeys as y };
+export { useTestCase as _, useAddCellAndRun as a, EvalSvcProvider as b, useLatestRunForTestCase as c, useRun as d, useSaveAndRun as f, useCreateTestCase as g, useUpdateTestCase as h, useCatalogModels as i, useRunHistory as l, useDeleteTestCase as m, useUpdateEvalSettings as n, useRerunRun as o, useCloneTestCase as p, useRunEventsSse as r, useRerunCell as s, useEvalSettings as t, useRunCells as u, useTestCases as v, useEvalSvc as x, cacheKeys as y };
 
-//# sourceMappingURL=useAddCellAndRun-BpnkfGaY.js.map
+//# sourceMappingURL=hooks-CLaA6NkL.js.map
