@@ -9,9 +9,6 @@ import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchPara
 import { Controller, appendErrors, get, set, useForm, useWatch } from "react-hook-form";
 import * as Dialog from "@radix-ui/react-dialog";
 import { z } from "zod";
-//#region \0rolldown/runtime.js
-var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod), cb = null), mod.exports);
-//#endregion
 //#region src/errors/parseEvalSvcError.ts
 function parseEvalSvcError(err) {
 	if (axios.isAxiosError(err)) {
@@ -144,20 +141,18 @@ function NotAuthorized({ missingPermission, className }) {
 	});
 }
 //#endregion
+//#region node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-type.enum.js
+var EvalTypeENUM;
+(function(EvalTypeENUM) {
+	EvalTypeENUM["JSON_EXACT"] = "JSON_EXACT";
+	EvalTypeENUM["JSON_SCHEMA_ONLY"] = "JSON_SCHEMA_ONLY";
+	EvalTypeENUM["JSON_REQUIRED_EXACT"] = "JSON_REQUIRED_EXACT";
+	EvalTypeENUM["JSON_REQUIRED_CLOSE"] = "JSON_REQUIRED_CLOSE";
+	EvalTypeENUM["JSON_EXACT_SHAPE_CLOSE"] = "JSON_EXACT_SHAPE_CLOSE";
+	EvalTypeENUM["AGENT"] = "AGENT";
+})(EvalTypeENUM || (EvalTypeENUM = {}));
+//#endregion
 //#region src/components/admin/TestCases/ModelsChips.tsx
-var import_eval_type_enum = (/* @__PURE__ */ __commonJSMin(((exports) => {
-	Object.defineProperty(exports, "__esModule", { value: true });
-	exports.EvalTypeENUM = void 0;
-	var EvalTypeENUM;
-	(function(EvalTypeENUM) {
-		EvalTypeENUM["JSON_EXACT"] = "JSON_EXACT";
-		EvalTypeENUM["JSON_SCHEMA_ONLY"] = "JSON_SCHEMA_ONLY";
-		EvalTypeENUM["JSON_REQUIRED_EXACT"] = "JSON_REQUIRED_EXACT";
-		EvalTypeENUM["JSON_REQUIRED_CLOSE"] = "JSON_REQUIRED_CLOSE";
-		EvalTypeENUM["JSON_EXACT_SHAPE_CLOSE"] = "JSON_EXACT_SHAPE_CLOSE";
-		EvalTypeENUM["AGENT"] = "AGENT";
-	})(EvalTypeENUM || (exports.EvalTypeENUM = EvalTypeENUM = {}));
-})))();
 var STRINGS$18 = { overflowLabel: (n) => `+${n}` };
 function ModelsChips({ models, maxVisible = 2 }) {
 	const visible = models.slice(0, maxVisible);
@@ -179,23 +174,21 @@ function ModelsChips({ models, maxVisible = 2 }) {
 	});
 }
 //#endregion
+//#region node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-run-status.enum.js
+/**
+* Lifecycle of an eval run. PENDING → RUNNING → (COMPLETED | ABORTED | FAILED).
+* FAILED is reached at runtime when erroredCells == totalCells (e.g. all auth-failed).
+*/
+var EvalRunStatusENUM;
+(function(EvalRunStatusENUM) {
+	EvalRunStatusENUM["PENDING"] = "PENDING";
+	EvalRunStatusENUM["RUNNING"] = "RUNNING";
+	EvalRunStatusENUM["COMPLETED"] = "COMPLETED";
+	EvalRunStatusENUM["ABORTED"] = "ABORTED";
+	EvalRunStatusENUM["FAILED"] = "FAILED";
+})(EvalRunStatusENUM || (EvalRunStatusENUM = {}));
+//#endregion
 //#region src/components/admin/TestCases/LastResultBadge.tsx
-var import_eval_run_status_enum = (/* @__PURE__ */ __commonJSMin(((exports) => {
-	Object.defineProperty(exports, "__esModule", { value: true });
-	exports.EvalRunStatusENUM = void 0;
-	/**
-	* Lifecycle of an eval run. PENDING → RUNNING → (COMPLETED | ABORTED | FAILED).
-	* FAILED is reached at runtime when erroredCells == totalCells (e.g. all auth-failed).
-	*/
-	var EvalRunStatusENUM;
-	(function(EvalRunStatusENUM) {
-		EvalRunStatusENUM["PENDING"] = "PENDING";
-		EvalRunStatusENUM["RUNNING"] = "RUNNING";
-		EvalRunStatusENUM["COMPLETED"] = "COMPLETED";
-		EvalRunStatusENUM["ABORTED"] = "ABORTED";
-		EvalRunStatusENUM["FAILED"] = "FAILED";
-	})(EvalRunStatusENUM || (exports.EvalRunStatusENUM = EvalRunStatusENUM = {}));
-})))();
 var STRINGS$17 = {
 	loading: "…",
 	noRuns: "—",
@@ -214,12 +207,12 @@ function LastResultBadge({ testCaseId }) {
 		className: "inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-400",
 		children: STRINGS$17.noRuns
 	});
-	if (run.status === import_eval_run_status_enum.EvalRunStatusENUM.RUNNING || run.status === import_eval_run_status_enum.EvalRunStatusENUM.PENDING) return /* @__PURE__ */ jsx("span", {
+	if (run.status === EvalRunStatusENUM.RUNNING || run.status === EvalRunStatusENUM.PENDING) return /* @__PURE__ */ jsx("span", {
 		"aria-label": `run ${run.status.toLowerCase()}`,
 		className: "inline-flex items-center rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-800",
-		children: run.status === import_eval_run_status_enum.EvalRunStatusENUM.RUNNING ? STRINGS$17.running : STRINGS$17.pending
+		children: run.status === EvalRunStatusENUM.RUNNING ? STRINGS$17.running : STRINGS$17.pending
 	});
-	if (run.status === import_eval_run_status_enum.EvalRunStatusENUM.FAILED) return /* @__PURE__ */ jsx("span", {
+	if (run.status === EvalRunStatusENUM.FAILED) return /* @__PURE__ */ jsx("span", {
 		"aria-label": "run failed",
 		className: "inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700",
 		children: STRINGS$17.failed
@@ -388,7 +381,7 @@ var STRINGS$15 = {
 	loading: "Loading…",
 	error: "Failed to load test cases."
 };
-var EVAL_TYPE_OPTIONS = Object.values(import_eval_type_enum.EvalTypeENUM);
+var EVAL_TYPE_OPTIONS = Object.values(EvalTypeENUM);
 function useDebounce(value, delay) {
 	const [debounced, setDebounced] = useState(value);
 	useEffect(() => {
@@ -940,37 +933,35 @@ function CloneDialogBody({ defaultName, pending, onConfirm }) {
 	});
 }
 //#endregion
+//#region node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-provider.enum.js
+/**
+* LLM providers eval-svc supports for v1. Distinct from AssistProviderENUM
+* (which lists Assist-specific providers) and any token-svc provider tracking.
+*/
+var EvalProviderENUM;
+(function(EvalProviderENUM) {
+	EvalProviderENUM["ANTHROPIC"] = "ANTHROPIC";
+	EvalProviderENUM["OPENAI"] = "OPENAI";
+	EvalProviderENUM["GEMINI"] = "GEMINI";
+	EvalProviderENUM["OLLAMA"] = "OLLAMA";
+})(EvalProviderENUM || (EvalProviderENUM = {}));
+//#endregion
 //#region src/components/admin/TestCaseDetail/EditorTab/test-case-zod-schema.ts
-var import_eval_provider_enum = (/* @__PURE__ */ __commonJSMin(((exports) => {
-	Object.defineProperty(exports, "__esModule", { value: true });
-	exports.EvalProviderENUM = void 0;
-	/**
-	* LLM providers eval-svc supports for v1. Distinct from AssistProviderENUM
-	* (which lists Assist-specific providers) and any token-svc provider tracking.
-	*/
-	var EvalProviderENUM;
-	(function(EvalProviderENUM) {
-		EvalProviderENUM["ANTHROPIC"] = "ANTHROPIC";
-		EvalProviderENUM["OPENAI"] = "OPENAI";
-		EvalProviderENUM["GEMINI"] = "GEMINI";
-		EvalProviderENUM["OLLAMA"] = "OLLAMA";
-	})(EvalProviderENUM || (exports.EvalProviderENUM = EvalProviderENUM = {}));
-})))();
 var modelSelection = z.object({
-	provider: z.nativeEnum(import_eval_provider_enum.EvalProviderENUM),
+	provider: z.nativeEnum(EvalProviderENUM),
 	modelId: z.string().min(1).max(200)
 });
 /** Eval types that use only programmatic comparison — no judge required. */
 var PROGRAMMATIC_ONLY = new Set([
-	import_eval_type_enum.EvalTypeENUM.JSON_EXACT,
-	import_eval_type_enum.EvalTypeENUM.JSON_SCHEMA_ONLY,
-	import_eval_type_enum.EvalTypeENUM.JSON_REQUIRED_EXACT
+	EvalTypeENUM.JSON_EXACT,
+	EvalTypeENUM.JSON_SCHEMA_ONLY,
+	EvalTypeENUM.JSON_REQUIRED_EXACT
 ]);
 /** Eval types that require a judge (evalPrompt is required). */
 var REQUIRES_JUDGE = new Set([
-	import_eval_type_enum.EvalTypeENUM.JSON_REQUIRED_CLOSE,
-	import_eval_type_enum.EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE,
-	import_eval_type_enum.EvalTypeENUM.AGENT
+	EvalTypeENUM.JSON_REQUIRED_CLOSE,
+	EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE,
+	EvalTypeENUM.AGENT
 ]);
 var testCaseEditSchema = z.object({
 	name: z.string().min(1, "Name is required").max(200),
@@ -978,14 +969,14 @@ var testCaseEditSchema = z.object({
 	systemPrompt: z.string().min(1, "System prompt is required").max(2e4),
 	userPrompt: z.string().min(1, "User prompt is required").max(2e4),
 	inputData: z.string().max(5e4).default(""),
-	evalType: z.nativeEnum(import_eval_type_enum.EvalTypeENUM),
+	evalType: z.nativeEnum(EvalTypeENUM),
 	expectedJson: z.unknown().nullable().default(null),
 	evalPrompt: z.string().max(2e4).nullable().default(null),
 	models: z.array(modelSelection).min(1, "At least one model is required"),
 	tags: z.array(z.string()).default([]),
 	enabled: z.boolean().default(true)
 }).superRefine((data, ctx) => {
-	if (data.evalType === import_eval_type_enum.EvalTypeENUM.AGENT) {
+	if (data.evalType === EvalTypeENUM.AGENT) {
 		if (data.expectedJson !== null && data.expectedJson !== void 0) ctx.addIssue({
 			code: "custom",
 			path: ["expectedJson"],
@@ -1015,7 +1006,7 @@ function evalTypeRequiresJudge(evalType) {
 }
 /** Eval types that should show the ExpectedJson field (all non-AGENT modes). */
 function evalTypeRequiresExpectedJson(evalType) {
-	return evalType !== import_eval_type_enum.EvalTypeENUM.AGENT;
+	return evalType !== EvalTypeENUM.AGENT;
 }
 /** Eval types that use only programmatic comparison (no judge). */
 function evalTypeIsProgrammaticOnly(evalType) {
@@ -1026,29 +1017,29 @@ function evalTypeIsProgrammaticOnly(evalType) {
 var STRINGS$13 = {
 	evalTypeLabel: "Eval type",
 	labels: {
-		[import_eval_type_enum.EvalTypeENUM.JSON_EXACT]: "JSON Exact",
-		[import_eval_type_enum.EvalTypeENUM.JSON_SCHEMA_ONLY]: "Schema Only",
-		[import_eval_type_enum.EvalTypeENUM.JSON_REQUIRED_EXACT]: "Required Exact",
-		[import_eval_type_enum.EvalTypeENUM.JSON_REQUIRED_CLOSE]: "Required Close",
-		[import_eval_type_enum.EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE]: "Exact Shape Close",
-		[import_eval_type_enum.EvalTypeENUM.AGENT]: "Agent"
+		[EvalTypeENUM.JSON_EXACT]: "JSON Exact",
+		[EvalTypeENUM.JSON_SCHEMA_ONLY]: "Schema Only",
+		[EvalTypeENUM.JSON_REQUIRED_EXACT]: "Required Exact",
+		[EvalTypeENUM.JSON_REQUIRED_CLOSE]: "Required Close",
+		[EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE]: "Exact Shape Close",
+		[EvalTypeENUM.AGENT]: "Agent"
 	},
 	descriptions: {
-		[import_eval_type_enum.EvalTypeENUM.JSON_EXACT]: "Deep-equal comparison, no extras or missing",
-		[import_eval_type_enum.EvalTypeENUM.JSON_SCHEMA_ONLY]: "Key-set equality (recursive), no extras",
-		[import_eval_type_enum.EvalTypeENUM.JSON_REQUIRED_EXACT]: "Required keys with exact values, extras allowed",
-		[import_eval_type_enum.EvalTypeENUM.JSON_REQUIRED_CLOSE]: "Required keys present + judge compares values",
-		[import_eval_type_enum.EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE]: "Shape matches + judge compares values",
-		[import_eval_type_enum.EvalTypeENUM.AGENT]: "Judge evaluates output against eval prompt"
+		[EvalTypeENUM.JSON_EXACT]: "Deep-equal comparison, no extras or missing",
+		[EvalTypeENUM.JSON_SCHEMA_ONLY]: "Key-set equality (recursive), no extras",
+		[EvalTypeENUM.JSON_REQUIRED_EXACT]: "Required keys with exact values, extras allowed",
+		[EvalTypeENUM.JSON_REQUIRED_CLOSE]: "Required keys present + judge compares values",
+		[EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE]: "Shape matches + judge compares values",
+		[EvalTypeENUM.AGENT]: "Judge evaluates output against eval prompt"
 	}
 };
 var EVAL_TYPES = [
-	import_eval_type_enum.EvalTypeENUM.JSON_EXACT,
-	import_eval_type_enum.EvalTypeENUM.JSON_SCHEMA_ONLY,
-	import_eval_type_enum.EvalTypeENUM.JSON_REQUIRED_EXACT,
-	import_eval_type_enum.EvalTypeENUM.JSON_REQUIRED_CLOSE,
-	import_eval_type_enum.EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE,
-	import_eval_type_enum.EvalTypeENUM.AGENT
+	EvalTypeENUM.JSON_EXACT,
+	EvalTypeENUM.JSON_SCHEMA_ONLY,
+	EvalTypeENUM.JSON_REQUIRED_EXACT,
+	EvalTypeENUM.JSON_REQUIRED_CLOSE,
+	EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE,
+	EvalTypeENUM.AGENT
 ];
 function EvalTypePicker({ value, onChange, disabled = false }) {
 	return /* @__PURE__ */ jsx("div", {
@@ -1085,7 +1076,7 @@ var STRINGS$12 = {
 	agentHelper: "Expected JSON is not used in Agent mode. Leave this empty."
 };
 function ExpectedJsonField({ control, errors, evalType, disabled, setError, clearErrors }) {
-	const isAgent = evalType === import_eval_type_enum.EvalTypeENUM.AGENT;
+	const isAgent = evalType === EvalTypeENUM.AGENT;
 	return /* @__PURE__ */ jsxs("div", {
 		className: "space-y-1",
 		children: [
@@ -1467,7 +1458,7 @@ var DEFAULT_VALUES = {
 	systemPrompt: "",
 	userPrompt: "",
 	inputData: "",
-	evalType: import_eval_type_enum.EvalTypeENUM.JSON_REQUIRED_CLOSE,
+	evalType: EvalTypeENUM.JSON_REQUIRED_CLOSE,
 	expectedJson: null,
 	evalPrompt: null,
 	models: [],
@@ -1899,24 +1890,22 @@ function SaveStatusPill({ saveState, isDirty }) {
 	});
 }
 //#endregion
+//#region node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-run-cell-status.enum.js
+/**
+* Per-cell outcome. PASSED/FAILED are validation outcomes; ERRORED is a real
+* error in the provider/judge call; SKIPPED means CostGuard drained this cell.
+*/
+var EvalRunCellStatusENUM;
+(function(EvalRunCellStatusENUM) {
+	EvalRunCellStatusENUM["PENDING"] = "PENDING";
+	EvalRunCellStatusENUM["RUNNING"] = "RUNNING";
+	EvalRunCellStatusENUM["PASSED"] = "PASSED";
+	EvalRunCellStatusENUM["FAILED"] = "FAILED";
+	EvalRunCellStatusENUM["ERRORED"] = "ERRORED";
+	EvalRunCellStatusENUM["SKIPPED"] = "SKIPPED";
+})(EvalRunCellStatusENUM || (EvalRunCellStatusENUM = {}));
+//#endregion
 //#region src/components/admin/TestCaseDetail/ResultsTab/ProgrammaticDiffView.tsx
-var import_eval_run_cell_status_enum = (/* @__PURE__ */ __commonJSMin(((exports) => {
-	Object.defineProperty(exports, "__esModule", { value: true });
-	exports.EvalRunCellStatusENUM = void 0;
-	/**
-	* Per-cell outcome. PASSED/FAILED are validation outcomes; ERRORED is a real
-	* error in the provider/judge call; SKIPPED means CostGuard drained this cell.
-	*/
-	var EvalRunCellStatusENUM;
-	(function(EvalRunCellStatusENUM) {
-		EvalRunCellStatusENUM["PENDING"] = "PENDING";
-		EvalRunCellStatusENUM["RUNNING"] = "RUNNING";
-		EvalRunCellStatusENUM["PASSED"] = "PASSED";
-		EvalRunCellStatusENUM["FAILED"] = "FAILED";
-		EvalRunCellStatusENUM["ERRORED"] = "ERRORED";
-		EvalRunCellStatusENUM["SKIPPED"] = "SKIPPED";
-	})(EvalRunCellStatusENUM || (exports.EvalRunCellStatusENUM = EvalRunCellStatusENUM = {}));
-})))();
 var STRINGS$7 = {
 	expected: "Expected",
 	captured: "Actual",
@@ -2117,12 +2106,12 @@ var STRINGS$5 = {
 	failed: "Failed",
 	errored: "Error",
 	statusLabels: {
-		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.PENDING]: "Pending",
-		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.RUNNING]: "Running",
-		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.PASSED]: "Passed",
-		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.FAILED]: "Failed",
-		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.ERRORED]: "Error",
-		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.SKIPPED]: "Skipped"
+		[EvalRunCellStatusENUM.PENDING]: "Pending",
+		[EvalRunCellStatusENUM.RUNNING]: "Running",
+		[EvalRunCellStatusENUM.PASSED]: "Passed",
+		[EvalRunCellStatusENUM.FAILED]: "Failed",
+		[EvalRunCellStatusENUM.ERRORED]: "Error",
+		[EvalRunCellStatusENUM.SKIPPED]: "Skipped"
 	},
 	unknownStatus: "Unknown",
 	providerLabels: {
@@ -2141,12 +2130,12 @@ var STRINGS$5 = {
 };
 function StatusPill({ status }) {
 	const colorMap = {
-		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.PENDING]: "bg-gray-100 text-gray-600",
-		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.RUNNING]: "bg-blue-100 text-blue-700 animate-pulse",
-		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.PASSED]: "bg-green-100 text-green-700",
-		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.FAILED]: "bg-red-100 text-red-700",
-		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.ERRORED]: "bg-yellow-100 text-yellow-700",
-		[import_eval_run_cell_status_enum.EvalRunCellStatusENUM.SKIPPED]: "bg-gray-100 text-gray-400"
+		[EvalRunCellStatusENUM.PENDING]: "bg-gray-100 text-gray-600",
+		[EvalRunCellStatusENUM.RUNNING]: "bg-blue-100 text-blue-700 animate-pulse",
+		[EvalRunCellStatusENUM.PASSED]: "bg-green-100 text-green-700",
+		[EvalRunCellStatusENUM.FAILED]: "bg-red-100 text-red-700",
+		[EvalRunCellStatusENUM.ERRORED]: "bg-yellow-100 text-yellow-700",
+		[EvalRunCellStatusENUM.SKIPPED]: "bg-gray-100 text-gray-400"
 	};
 	const isKnown = status in colorMap;
 	if (!isKnown) console.warn(`[eval-svc-ui] Unknown run-cell status: ${status}`);
@@ -2155,7 +2144,7 @@ function StatusPill({ status }) {
 	return /* @__PURE__ */ jsxs("span", {
 		className: `inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${color}`,
 		"aria-label": `Status: ${label}`,
-		children: [status === import_eval_run_cell_status_enum.EvalRunCellStatusENUM.RUNNING && /* @__PURE__ */ jsx("span", {
+		children: [status === EvalRunCellStatusENUM.RUNNING && /* @__PURE__ */ jsx("span", {
 			className: "mr-1 inline-block h-2 w-2 rounded-full bg-blue-500 animate-ping",
 			"aria-hidden": "true"
 		}), label]
@@ -2213,8 +2202,8 @@ function FailureDetailsView({ cell }) {
 }
 function ModelResultRow({ cell, expectedJson, evalType, onRerun }) {
 	const [expanded, setExpanded] = useState(false);
-	const isRunning = cell.status === import_eval_run_cell_status_enum.EvalRunCellStatusENUM.RUNNING;
-	const isPending = cell.status === import_eval_run_cell_status_enum.EvalRunCellStatusENUM.PENDING;
+	const isRunning = cell.status === EvalRunCellStatusENUM.RUNNING;
+	const isPending = cell.status === EvalRunCellStatusENUM.PENDING;
 	const isTerminal = !isRunning && !isPending;
 	const providerLabel = STRINGS$5.providerLabels[cell.provider] ?? cell.provider;
 	const costDisplay = cell.costUsd !== null && cell.costUsd !== void 0 ? `$${Number(cell.costUsd).toFixed(4)}` : "—";
@@ -2291,7 +2280,7 @@ function ModelResultRow({ cell, expectedJson, evalType, onRerun }) {
 						"aria-hidden": "true"
 					}), STRINGS$5.running]
 				}),
-				cell.status === import_eval_run_cell_status_enum.EvalRunCellStatusENUM.ERRORED && /* @__PURE__ */ jsxs("div", {
+				cell.status === EvalRunCellStatusENUM.ERRORED && /* @__PURE__ */ jsxs("div", {
 					className: "rounded-md border border-yellow-200 bg-yellow-50 px-4 py-3",
 					children: [/* @__PURE__ */ jsx("p", {
 						className: "text-sm font-semibold text-yellow-800",
@@ -2301,8 +2290,8 @@ function ModelResultRow({ cell, expectedJson, evalType, onRerun }) {
 						children: cell.errorMessage
 					})]
 				}),
-				cell.status === import_eval_run_cell_status_enum.EvalRunCellStatusENUM.FAILED && !hasProgrammaticDiff && !hasJudge && /* @__PURE__ */ jsx(FailureDetailsView, { cell }),
-				evalType === import_eval_type_enum.EvalTypeENUM.AGENT ? /* @__PURE__ */ jsx(JudgeVerdictView, {
+				cell.status === EvalRunCellStatusENUM.FAILED && !hasProgrammaticDiff && !hasJudge && /* @__PURE__ */ jsx(FailureDetailsView, { cell }),
+				evalType === EvalTypeENUM.AGENT ? /* @__PURE__ */ jsx(JudgeVerdictView, {
 					verdict: cell.judgeVerdict,
 					errorCode: cell.errorCode
 				}) : /* @__PURE__ */ jsxs(Fragment, { children: [hasProgrammaticDiff && /* @__PURE__ */ jsx(ProgrammaticDiffView, {
@@ -2356,17 +2345,17 @@ var STRINGS$4 = {
 };
 var snapshotSchema = z.object({
 	expectedJson: z.unknown().nullish(),
-	evalType: z.nativeEnum(import_eval_type_enum.EvalTypeENUM).catch(import_eval_type_enum.EvalTypeENUM.JSON_EXACT)
+	evalType: z.nativeEnum(EvalTypeENUM).catch(EvalTypeENUM.JSON_EXACT)
 }).partial().loose();
 function parseTestCaseSnapshot(raw) {
 	const result = snapshotSchema.safeParse(raw);
 	if (!result.success) return {
 		expectedJson: null,
-		evalType: import_eval_type_enum.EvalTypeENUM.JSON_EXACT
+		evalType: EvalTypeENUM.JSON_EXACT
 	};
 	return {
 		expectedJson: result.data.expectedJson ?? null,
-		evalType: result.data.evalType ?? import_eval_type_enum.EvalTypeENUM.JSON_EXACT
+		evalType: result.data.evalType ?? EvalTypeENUM.JSON_EXACT
 	};
 }
 function formatCost$1(cost) {
@@ -2399,13 +2388,13 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 	const { data: run, isLoading: runLoading } = useRun(runId);
 	const { data: cellsResp, isLoading: cellsLoading } = useRunCells(runId);
 	const { data: testCase } = useTestCase(testCaseId);
-	useRunEventsSse(runId, runLoading || run?.status === import_eval_run_status_enum.EvalRunStatusENUM.RUNNING || run?.status === import_eval_run_status_enum.EvalRunStatusENUM.PENDING);
+	useRunEventsSse(runId, runLoading || run?.status === EvalRunStatusENUM.RUNNING || run?.status === EvalRunStatusENUM.PENDING);
 	const rerunCellMutation = useRerunCell();
 	const rerunRunMutation = useRerunRun();
 	const { data: latestRun } = useLatestRunForTestCase(testCaseId);
 	const isLatest = latestRun?.id === runId;
 	const cells = cellsResp?.items ?? [];
-	const isFreshRun = run !== void 0 && run.completedCells === 0 && cells.length > 0 && cells.every((c) => c.status === import_eval_run_cell_status_enum.EvalRunCellStatusENUM.PENDING);
+	const isFreshRun = run !== void 0 && run.completedCells === 0 && cells.length > 0 && cells.every((c) => c.status === EvalRunCellStatusENUM.PENDING);
 	const { expectedJson, evalType } = parseTestCaseSnapshot(run?.testCaseSnapshot);
 	const mergedRows = buildMergedRows(testCase?.models ?? null, cells);
 	const handleRerunAll = async () => {
@@ -2423,7 +2412,7 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 	});
 	const statusLabel = STRINGS$4.runStatus[run.status] ?? run.status;
 	const statusColor = STRINGS$4.statusColors[run.status] ?? "bg-gray-100 text-gray-600";
-	const isRunning = run.status === import_eval_run_status_enum.EvalRunStatusENUM.RUNNING || run.status === import_eval_run_status_enum.EvalRunStatusENUM.PENDING;
+	const isRunning = run.status === EvalRunStatusENUM.RUNNING || run.status === EvalRunStatusENUM.PENDING;
 	return /* @__PURE__ */ jsxs("div", {
 		"data-testid": "results-tab",
 		className: "space-y-4",
@@ -3884,16 +3873,16 @@ var STRINGS$3 = {
 	loadMore: "Load more",
 	loading: "Loading…",
 	statusLabels: {
-		[import_eval_run_status_enum.EvalRunStatusENUM.PENDING]: "Pending",
-		[import_eval_run_status_enum.EvalRunStatusENUM.RUNNING]: "Running",
-		[import_eval_run_status_enum.EvalRunStatusENUM.COMPLETED]: "Completed",
-		[import_eval_run_status_enum.EvalRunStatusENUM.FAILED]: "Failed"
+		[EvalRunStatusENUM.PENDING]: "Pending",
+		[EvalRunStatusENUM.RUNNING]: "Running",
+		[EvalRunStatusENUM.COMPLETED]: "Completed",
+		[EvalRunStatusENUM.FAILED]: "Failed"
 	},
 	statusColors: {
-		[import_eval_run_status_enum.EvalRunStatusENUM.PENDING]: "bg-gray-100 text-gray-600",
-		[import_eval_run_status_enum.EvalRunStatusENUM.RUNNING]: "bg-blue-100 text-blue-700",
-		[import_eval_run_status_enum.EvalRunStatusENUM.COMPLETED]: "bg-green-100 text-green-700",
-		[import_eval_run_status_enum.EvalRunStatusENUM.FAILED]: "bg-red-100 text-red-700"
+		[EvalRunStatusENUM.PENDING]: "bg-gray-100 text-gray-600",
+		[EvalRunStatusENUM.RUNNING]: "bg-blue-100 text-blue-700",
+		[EvalRunStatusENUM.COMPLETED]: "bg-green-100 text-green-700",
+		[EvalRunStatusENUM.FAILED]: "bg-red-100 text-red-700"
 	}
 };
 function formatRelativeTime(dateStr, opts) {
@@ -4109,7 +4098,7 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 	const { data: latestRun, isLoading: latestRunLoading } = useLatestRunForTestCase(testCaseId ?? "");
 	const latestRunId = latestRun?.id ?? null;
 	const runsQueryResolved = !latestRunLoading;
-	const isLiveRun = latestRun?.status === import_eval_run_status_enum.EvalRunStatusENUM.RUNNING || latestRun?.status === import_eval_run_status_enum.EvalRunStatusENUM.PENDING;
+	const isLiveRun = latestRun?.status === EvalRunStatusENUM.RUNNING || latestRun?.status === EvalRunStatusENUM.PENDING;
 	const { data: historyData } = useRunHistory(testCaseId ?? "");
 	const hasAnyRuns = (historyData?.pages.flatMap((p) => p.items).length ?? 0) > 0;
 	function setActiveTab(tab) {
@@ -4310,19 +4299,19 @@ var STRINGS$1 = {
 };
 var PROVIDERS = [
 	{
-		value: import_eval_provider_enum.EvalProviderENUM.ANTHROPIC,
+		value: EvalProviderENUM.ANTHROPIC,
 		label: "Anthropic"
 	},
 	{
-		value: import_eval_provider_enum.EvalProviderENUM.OPENAI,
+		value: EvalProviderENUM.OPENAI,
 		label: "OpenAI"
 	},
 	{
-		value: import_eval_provider_enum.EvalProviderENUM.GEMINI,
+		value: EvalProviderENUM.GEMINI,
 		label: "Gemini"
 	},
 	{
-		value: import_eval_provider_enum.EvalProviderENUM.OLLAMA,
+		value: EvalProviderENUM.OLLAMA,
 		label: "Ollama (local)"
 	}
 ];
@@ -4330,7 +4319,7 @@ var CLEAR_SENTINEL = Symbol("clear-key");
 function SettingsPage() {
 	const { data, isLoading, isError, refetch } = useEvalSettings();
 	const mutation = useUpdateEvalSettings();
-	const [judgeProvider, setJudgeProvider] = useState(import_eval_provider_enum.EvalProviderENUM.ANTHROPIC);
+	const [judgeProvider, setJudgeProvider] = useState(EvalProviderENUM.ANTHROPIC);
 	const [judgeModelId, setJudgeModelId] = useState("");
 	const [ollamaBaseUrl, setOllamaBaseUrl] = useState("");
 	const [anthropicKey, setAnthropicKey] = useState({ pending: null });
