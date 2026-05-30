@@ -3,7 +3,7 @@ import { useRunHistory } from '../../../../hooks/useRunHistory';
 import type { RunDTO } from '@kineticflux/shared-dto/eval/run.dto';
 import { EvalRunStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-status.enum';
 import { formatDistanceToNow, type Locale } from 'date-fns';
-import { useEvalSvc } from '../../../../provider/EvalSvcProvider';
+import { useEvalSvc } from '../../../../provider/evalSvcContext';
 
 const STRINGS = {
   columns: {

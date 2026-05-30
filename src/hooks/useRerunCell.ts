@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';
-import { useEvalSvc } from '../provider/EvalSvcProvider';
+import { useEvalSvc } from '../provider/evalSvcContext';
 import { cacheKeys } from './cacheKeys';
 
 export interface RerunCellArgs {

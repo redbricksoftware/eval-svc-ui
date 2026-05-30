@@ -8,7 +8,7 @@ import {
 } from 'react-router';
 import { EvalSvcErrorBoundary } from '../../shared/EvalSvcErrorBoundary';
 import { NotAuthorized } from '../../shared/NotAuthorized';
-import { useEvalSvc } from '../../../provider/EvalSvcProvider';
+import { useEvalSvc } from '../../../provider/evalSvcContext';
 import { TestCasesListPage } from '../TestCases/TestCasesListPage';
 import { TestCaseDetailPage } from '../TestCaseDetail/TestCaseDetailPage';
 import { SettingsPage } from '../Settings/SettingsPage';

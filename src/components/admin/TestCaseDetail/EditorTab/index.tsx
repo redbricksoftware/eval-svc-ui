@@ -5,5 +5,7 @@ export { ExpectedJsonField } from './ExpectedJsonField';
 export { EvalPromptField } from './EvalPromptField';
 export { ModelsPicker } from './ModelsPicker';
 export { InputDataField } from './InputDataField';
-export { testCaseEditSchema, evalTypeRequiresJudge, evalTypeRequiresExpectedJson, evalTypeIsProgrammaticOnly } from './test-case-zod-schema';
-export type { TestCaseEditForm } from './test-case-zod-schema';
+// Schema + validation helpers (testCaseEditSchema, evalTypeRequires*, etc.) and
+// the TestCaseEditForm type are NOT re-exported here: this barrel exports only
+// the UI building blocks (react-refresh/only-export-components). Import the
+// schema directly from './test-case-zod-schema' — every consumer already does.

@@ -6,7 +6,7 @@ import {
 } from '@microsoft/fetch-event-source';
 import type { RunDTO } from '@kineticflux/shared-dto/eval/run.dto';
 import type { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';
-import { useEvalSvc } from '../provider/EvalSvcProvider';
+import { useEvalSvc } from '../provider/evalSvcContext';
 import { cacheKeys } from './cacheKeys';
 
 /**

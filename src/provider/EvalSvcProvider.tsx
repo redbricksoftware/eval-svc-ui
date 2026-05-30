@@ -1,15 +1,8 @@
-import React, { createContext, useContext, useMemo, useState, ReactNode } from 'react';
+import React, { useMemo, useState, ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AxiosInstance } from 'axios';
 import { EvalSvcConfig, validateEvalSvcConfig } from './config';
 import { createHttpClient } from './http';
-
-interface EvalSvcContextValue {
-  config: EvalSvcConfig;
-  http: AxiosInstance;
-}
-
-const EvalSvcContext = createContext<EvalSvcContextValue | null>(null);
+import { EvalSvcContext, type EvalSvcContextValue } from './evalSvcContext';
 
 function createDefaultQueryClient(): QueryClient {
   return new QueryClient({
@@ -48,12 +41,4 @@ export function EvalSvcProvider({ config, queryClient, children }: EvalSvcProvid
       <EvalSvcContext.Provider value={value}>{children}</EvalSvcContext.Provider>
     </QueryClientProvider>
   );
-}
-
-export function useEvalSvc(): EvalSvcContextValue {
-  const ctx = useContext(EvalSvcContext);
-  if (!ctx) {
-    throw new Error('useEvalSvc must be used inside <EvalSvcProvider>');
-  }
-  return ctx;
 }
