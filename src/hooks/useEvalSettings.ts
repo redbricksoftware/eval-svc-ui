@@ -3,7 +3,7 @@ import type {
   EvalSettingsDTO,
   UpdateEvalSettingsDTO,
 } from '@kineticflux/shared-dto/eval/eval-settings.dto';
-import { useEvalSvc } from '../provider/EvalSvcProvider';
+import { useEvalSvc } from '../provider/evalSvcContext';
 import { cacheKeys } from './cacheKeys';
 
 export function useEvalSettings() {

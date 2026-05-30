@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseTestCaseSnapshot } from '../../../../../src/components/admin/TestCaseDetail/ResultsTab/RunResultsView';
+import { parseTestCaseSnapshot } from '../../../../../src/components/admin/TestCaseDetail/ResultsTab/runResultsView.helpers';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 
 // quality (E17): run.testCaseSnapshot is `unknown` in shared-dto. It must be

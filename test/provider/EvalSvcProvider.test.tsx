@@ -2,7 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import React from 'react';
-import { EvalSvcProvider, useEvalSvc } from '../../src/provider/EvalSvcProvider';
+import { EvalSvcProvider } from '../../src/provider/EvalSvcProvider';
+import { useEvalSvc } from '../../src/provider/evalSvcContext';
 import type { EvalSvcConfig } from '../../src/provider/config';
 
 function wrap(children: React.ReactNode) {

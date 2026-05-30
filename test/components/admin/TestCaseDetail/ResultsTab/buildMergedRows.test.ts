@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildMergedRows } from '../../../../../src/components/admin/TestCaseDetail/ResultsTab/RunResultsView';
+import { buildMergedRows } from '../../../../../src/components/admin/TestCaseDetail/ResultsTab/runResultsView.helpers';
 import { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
 import { EvalRunCellStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-cell-status.enum';
 import type { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';

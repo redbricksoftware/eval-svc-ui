@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { RunDTO } from '@kineticflux/shared-dto/eval/run.dto';
-import { useEvalSvc } from '../provider/EvalSvcProvider';
+import { useEvalSvc } from '../provider/evalSvcContext';
 import { cacheKeys } from './cacheKeys';
 
 export function useRun(id: string) {

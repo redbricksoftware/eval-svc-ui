@@ -1,7 +1,8 @@
 export const evalSvcUiVersion = '0.1.0';
 
-export { EvalSvcProvider, useEvalSvc } from './provider/EvalSvcProvider';
+export { EvalSvcProvider } from './provider/EvalSvcProvider';
 export type { EvalSvcProviderProps } from './provider/EvalSvcProvider';
+export { useEvalSvc } from './provider/evalSvcContext';
 export type { EvalSvcConfig, EvalSvcAuthMode } from './provider/config';
 
 export { parseEvalSvcError } from './errors/parseEvalSvcError';

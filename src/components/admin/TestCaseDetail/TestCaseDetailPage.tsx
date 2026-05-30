@@ -20,7 +20,7 @@
  *     onSelectRun={(runId) => { setActiveTab('results'); setActiveRunId(runId); }}
  *   />
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useLatestRunForTestCase } from '../../../hooks/useLatestRunForTestCase';
 import { useRunHistory } from '../../../hooks/useRunHistory';
@@ -69,6 +69,10 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
 
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
 
+  // Whether the user has explicitly chosen a tab (via ?tab= at mount or a click).
+  // State (not a ref) so the auto-correct condition below can be read during render.
+  const [userPickedTab, setUserPickedTab] = useState(tabParam !== null);
+
   const { data: latestRun, isLoading: latestRunLoading } =
     useLatestRunForTestCase(testCaseId ?? '');
   const latestRunId = latestRun?.id ?? null;
@@ -85,7 +89,7 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
   const hasAnyRuns = (historyData?.pages.flatMap((p) => p.items).length ?? 0) > 0;
 
   function setActiveTab(tab: ActiveTab) {
-    userPickedTabRef.current = true;
+    setUserPickedTab(true);
     setActiveTabState(tab);
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -120,14 +124,18 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
   // would render an empty panel. Once the runs query RESOLVES (not just
   // initial loading state) and confirms no runs exist, snap to Editor.
   // Only fires when the user hasn't explicitly chosen a tab via URL or click.
-  const userPickedTabRef = useRef(tabParam !== null);
-  useEffect(() => {
-    if (userPickedTabRef.current) return;
-    if (!runsQueryResolved) return; // still loading — don't decide yet
-    if (activeTab === 'results' && resultsDisabled) {
-      setActiveTabState('editor');
-    }
-  }, [activeTab, resultsDisabled, runsQueryResolved]);
+  //
+  // React's "adjust state during render" pattern (not an effect): the branch
+  // converges because it sets activeTab to 'editor', after which the
+  // `activeTab === 'results'` guard is false on the immediate re-render.
+  if (
+    !userPickedTab &&
+    runsQueryResolved &&
+    activeTab === 'results' &&
+    resultsDisabled
+  ) {
+    setActiveTabState('editor');
+  }
 
   // B3: arrow-key navigation refs for tablist
   const tabRefs = useRef<Record<ActiveTab, HTMLButtonElement | null>>({

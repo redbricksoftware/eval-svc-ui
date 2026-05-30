@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
 import type { UpdateEvalSettingsDTO } from '@kineticflux/shared-dto/eval/eval-settings.dto';
 import {
@@ -77,13 +77,18 @@ export function SettingsPage() {
   const [openaiKey, setOpenaiKey] = useState<KeyFieldState>({ pending: null });
   const [geminiKey, setGeminiKey] = useState<KeyFieldState>({ pending: null });
 
-  useEffect(() => {
-    if (data) {
-      setJudgeProvider(data.judgeModelProvider);
-      setJudgeModelId(data.judgeModelId);
-      setOllamaBaseUrl(data.ollamaBaseUrl ?? '');
-    }
-  }, [data]);
+  // Sync the editable judge fields from server data when it (re)loads. This is
+  // React's "adjusting state when data changes" pattern (set state during render,
+  // not in an effect): it re-syncs on every new `data` reference — matching the
+  // prior [data]-keyed effect — and converges because `syncedFrom` then equals
+  // `data`, so the branch is skipped on the immediate re-render.
+  const [syncedFrom, setSyncedFrom] = useState(data);
+  if (data && data !== syncedFrom) {
+    setSyncedFrom(data);
+    setJudgeProvider(data.judgeModelProvider);
+    setJudgeModelId(data.judgeModelId);
+    setOllamaBaseUrl(data.ollamaBaseUrl ?? '');
+  }
 
   if (isLoading) {
     return (
