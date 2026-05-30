@@ -82,7 +82,10 @@ export function SettingsPage() {
   // not in an effect): it re-syncs on every new `data` reference — matching the
   // prior [data]-keyed effect — and converges because `syncedFrom` then equals
   // `data`, so the branch is skipped on the immediate re-render.
-  const [syncedFrom, setSyncedFrom] = useState(data);
+  //
+  // The sentinel starts at undefined (NOT `data`): a react-query cache hit makes
+  // `data` present on the very first render, and we still need to sync from it.
+  const [syncedFrom, setSyncedFrom] = useState<typeof data>(undefined);
   if (data && data !== syncedFrom) {
     setSyncedFrom(data);
     setJudgeProvider(data.judgeModelProvider);
