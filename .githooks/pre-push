@@ -1,0 +1,18 @@
+#!/usr/bin/env sh
+# Pre-push dist freshness guard.
+#
+# This package ships a prebuilt dist/ to consumers via a GitHub-URL dependency,
+# so pushing a stale or incomplete dist/ silently breaks every consumer
+# (undefined exports / missing modules). This hook does a CLEAN rebuild and
+# blocks the push if the committed dist/ differs from a fresh build — including
+# files that are newly created or no longer produced (`git add -N` makes
+# untracked build output visible to `git diff`).
+#
+# Activate after a fresh clone:  npm run hooks:install
+# Bypass for an intentional push: git push --no-verify
+if ! npm run check:dist; then
+  echo "" >&2
+  echo "✖ pre-push: dist/ is stale (or the build failed)." >&2
+  echo "  Run 'npm run build', commit dist/, and push again." >&2
+  exit 1
+fi
