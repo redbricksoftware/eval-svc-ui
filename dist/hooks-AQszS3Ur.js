@@ -1,74 +1,9 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { QueryClient, QueryClientProvider, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef } from "react";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
-import { jsx } from "react/jsx-runtime";
 import { EventStreamContentType, fetchEventSource } from "@microsoft/fetch-event-source";
-//#region src/provider/config.ts
-/**
-* Validate an EvalSvcConfig at provider mount so a malformed config fails
-* loudly up-front instead of lazily on the first request. Throws an Error with
-* a descriptive message; returns nothing on success.
-*/
-function validateEvalSvcConfig(config) {
-	if (!config || typeof config !== "object") throw new Error("EvalSvcConfig is required");
-	let parsed;
-	try {
-		parsed = new URL(config.baseURL);
-	} catch {
-		throw new Error(`EvalSvcConfig.baseURL must be an absolute http(s) URL, got: ${String(config.baseURL)}`);
-	}
-	if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error(`EvalSvcConfig.baseURL must use http or https, got protocol: ${parsed.protocol}`);
-	if (config.auth?.mode === "header" && typeof config.auth.getHeaders !== "function") throw new Error("EvalSvcConfig.auth.mode 'header' requires a getHeaders function");
-}
-//#endregion
-//#region src/provider/http.ts
-function createHttpClient(config) {
-	const client = axios.create({
-		baseURL: config.baseURL,
-		withCredentials: config.auth.mode === "cookie",
-		timeout: 15e3
-	});
-	client.interceptors.request.use(async (req) => {
-		if (config.auth.mode === "header") {
-			const headers = await config.auth.getHeaders();
-			for (const [k, v] of Object.entries(headers)) req.headers.set(k, v);
-		}
-		return req;
-	});
-	client.interceptors.response.use((res) => res, (err) => {
-		const status = err?.response?.status;
-		if (status === void 0 || status >= 500) config.onError?.(err);
-		return Promise.reject(err);
-	});
-	return client;
-}
-//#endregion
-//#region src/provider/EvalSvcProvider.tsx
+//#region src/provider/evalSvcContext.ts
 var EvalSvcContext = createContext(null);
-function createDefaultQueryClient() {
-	return new QueryClient({ defaultOptions: {
-		queries: {
-			retry: 1,
-			staleTime: 3e4
-		},
-		mutations: { retry: 0 }
-	} });
-}
-function EvalSvcProvider({ config, queryClient, children }) {
-	validateEvalSvcConfig(config);
-	const value = useMemo(() => ({
-		config,
-		http: createHttpClient(config)
-	}), [config.baseURL, config.auth.mode]);
-	const [ownQueryClient] = useState(createDefaultQueryClient);
-	return /* @__PURE__ */ jsx(QueryClientProvider, {
-		client: queryClient ?? ownQueryClient,
-		children: /* @__PURE__ */ jsx(EvalSvcContext.Provider, {
-			value,
-			children
-		})
-	});
-}
 function useEvalSvc() {
 	const ctx = useContext(EvalSvcContext);
 	if (!ctx) throw new Error("useEvalSvc must be used inside <EvalSvcProvider>");
@@ -528,6 +463,6 @@ function useUpdateEvalSettings() {
 	});
 }
 //#endregion
-export { useTestCase as _, useAddCellAndRun as a, EvalSvcProvider as b, useLatestRunForTestCase as c, useRun as d, useSaveAndRun as f, useCreateTestCase as g, useUpdateTestCase as h, useCatalogModels as i, useRunHistory as l, useDeleteTestCase as m, useUpdateEvalSettings as n, useRerunRun as o, useCloneTestCase as p, useRunEventsSse as r, useRerunCell as s, useEvalSettings as t, useRunCells as u, useTestCases as v, useEvalSvc as x, cacheKeys as y };
+export { useTestCase as _, useAddCellAndRun as a, EvalSvcContext as b, useLatestRunForTestCase as c, useRun as d, useSaveAndRun as f, useCreateTestCase as g, useUpdateTestCase as h, useCatalogModels as i, useRunHistory as l, useDeleteTestCase as m, useUpdateEvalSettings as n, useRerunRun as o, useCloneTestCase as p, useRunEventsSse as r, useRerunCell as s, useEvalSettings as t, useRunCells as u, useTestCases as v, useEvalSvc as x, cacheKeys as y };
 
-//# sourceMappingURL=hooks-CLaA6NkL.js.map
+//# sourceMappingURL=hooks-AQszS3Ur.js.map

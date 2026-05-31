@@ -1,5 +1,6 @@
-import axios, { AxiosInstance } from 'axios';
-import { EvalSvcConfig } from './config';
+import type { AxiosInstance } from 'axios';
+import axios from 'axios';
+import type { EvalSvcConfig } from './config';
 
 export function createHttpClient(config: EvalSvcConfig): AxiosInstance {
   const client = axios.create({
