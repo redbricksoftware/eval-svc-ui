@@ -1,6 +1,8 @@
-import React, { useMemo, useState, ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import React, { useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { EvalSvcConfig, validateEvalSvcConfig } from './config';
+import type { EvalSvcConfig } from './config';
+import { validateEvalSvcConfig } from './config';
 import { createHttpClient } from './http';
 import { EvalSvcContext, type EvalSvcContextValue } from './evalSvcContext';
 

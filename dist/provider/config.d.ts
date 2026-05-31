@@ -1,3 +1,4 @@
+import { Locale } from 'date-fns';
 export type EvalSvcAuthMode = {
     mode: 'cookie';
 } | {
@@ -17,7 +18,7 @@ export interface EvalSvcConfig {
      *   - `intlLocale`: a BCP-47 tag (e.g. `'fr-FR'`) for absolute timestamps.
      * Both are optional and independent.
      */
-    dateFnsLocale?: import('date-fns').Locale;
+    dateFnsLocale?: Locale;
     intlLocale?: string;
 }
 /**

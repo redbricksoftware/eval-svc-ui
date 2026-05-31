@@ -1,5 +1,6 @@
-import { _ as useTestCase, a as useAddCellAndRun, b as EvalSvcProvider, c as useLatestRunForTestCase, d as useRun, f as useSaveAndRun, g as useCreateTestCase, h as useUpdateTestCase, i as useCatalogModels, l as useRunHistory, m as useDeleteTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useCloneTestCase, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunCells, v as useTestCases, x as useEvalSvc, y as cacheKeys } from "./hooks-CLaA6NkL.js";
-import React, { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { _ as useTestCase, a as useAddCellAndRun, b as EvalSvcContext, c as useLatestRunForTestCase, d as useRun, f as useSaveAndRun, g as useCreateTestCase, h as useUpdateTestCase, i as useCatalogModels, l as useRunHistory, m as useDeleteTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useCloneTestCase, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunCells, v as useTestCases, x as useEvalSvc, y as cacheKeys } from "./hooks-AQszS3Ur.js";
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import axios from "axios";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import CodeMirror from "@uiw/react-codemirror";
@@ -9,6 +10,72 @@ import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchPara
 import { Controller, appendErrors, get, set, useForm, useWatch } from "react-hook-form";
 import * as Dialog from "@radix-ui/react-dialog";
 import { z } from "zod";
+//#region src/provider/config.ts
+/**
+* Validate an EvalSvcConfig at provider mount so a malformed config fails
+* loudly up-front instead of lazily on the first request. Throws an Error with
+* a descriptive message; returns nothing on success.
+*/
+function validateEvalSvcConfig(config) {
+	if (!config || typeof config !== "object") throw new Error("EvalSvcConfig is required");
+	let parsed;
+	try {
+		parsed = new URL(config.baseURL);
+	} catch {
+		throw new Error(`EvalSvcConfig.baseURL must be an absolute http(s) URL, got: ${String(config.baseURL)}`);
+	}
+	if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error(`EvalSvcConfig.baseURL must use http or https, got protocol: ${parsed.protocol}`);
+	if (config.auth?.mode === "header" && typeof config.auth.getHeaders !== "function") throw new Error("EvalSvcConfig.auth.mode 'header' requires a getHeaders function");
+}
+//#endregion
+//#region src/provider/http.ts
+function createHttpClient(config) {
+	const client = axios.create({
+		baseURL: config.baseURL,
+		withCredentials: config.auth.mode === "cookie",
+		timeout: 15e3
+	});
+	client.interceptors.request.use(async (req) => {
+		if (config.auth.mode === "header") {
+			const headers = await config.auth.getHeaders();
+			for (const [k, v] of Object.entries(headers)) req.headers.set(k, v);
+		}
+		return req;
+	});
+	client.interceptors.response.use((res) => res, (err) => {
+		const status = err?.response?.status;
+		if (status === void 0 || status >= 500) config.onError?.(err);
+		return Promise.reject(err);
+	});
+	return client;
+}
+//#endregion
+//#region src/provider/EvalSvcProvider.tsx
+function createDefaultQueryClient() {
+	return new QueryClient({ defaultOptions: {
+		queries: {
+			retry: 1,
+			staleTime: 3e4
+		},
+		mutations: { retry: 0 }
+	} });
+}
+function EvalSvcProvider({ config, queryClient, children }) {
+	validateEvalSvcConfig(config);
+	const value = useMemo(() => ({
+		config,
+		http: createHttpClient(config)
+	}), [config.baseURL, config.auth.mode]);
+	const [ownQueryClient] = useState(createDefaultQueryClient);
+	return /* @__PURE__ */ jsx(QueryClientProvider, {
+		client: queryClient ?? ownQueryClient,
+		children: /* @__PURE__ */ jsx(EvalSvcContext.Provider, {
+			value,
+			children
+		})
+	});
+}
+//#endregion
 //#region src/errors/parseEvalSvcError.ts
 function parseEvalSvcError(err) {
 	if (axios.isAxiosError(err)) {
@@ -2307,6 +2374,60 @@ function ModelResultRow({ cell, expectedJson, evalType, onRerun }) {
 	});
 }
 //#endregion
+//#region src/components/admin/TestCaseDetail/ResultsTab/runResultsView.helpers.ts
+var snapshotSchema = z.object({
+	expectedJson: z.unknown().nullish(),
+	evalType: z.nativeEnum(EvalTypeENUM).catch(EvalTypeENUM.JSON_EXACT)
+}).partial().loose();
+function parseTestCaseSnapshot(raw) {
+	const result = snapshotSchema.safeParse(raw);
+	if (!result.success) return {
+		expectedJson: null,
+		evalType: EvalTypeENUM.JSON_EXACT
+	};
+	return {
+		expectedJson: result.data.expectedJson ?? null,
+		evalType: result.data.evalType ?? EvalTypeENUM.JSON_EXACT
+	};
+}
+/**
+* Build the union of (a) every model currently configured on the test case
+* and (b) every cell produced by the displayed run. Order:
+*   1. configured models in their declared order (placeholder if no cell yet)
+*   2. cells from the run whose model isn't in the current config (orphans
+*      from a model that was removed after the run kicked off)
+*/
+function buildMergedRows(configuredModels, cells) {
+	const cellByKey = /* @__PURE__ */ new Map();
+	for (const c of cells) cellByKey.set(`${c.provider}::${c.modelId}`, c);
+	const consumed = /* @__PURE__ */ new Set();
+	const rows = [];
+	if (configuredModels) for (const m of configuredModels) {
+		const key = `${m.provider}::${m.modelId}`;
+		const cell = cellByKey.get(key);
+		if (cell) {
+			rows.push({
+				kind: "cell",
+				cell
+			});
+			consumed.add(key);
+		} else rows.push({
+			kind: "placeholder",
+			provider: m.provider,
+			modelId: m.modelId
+		});
+	}
+	for (const c of cells) {
+		const key = `${c.provider}::${c.modelId}`;
+		if (consumed.has(key)) continue;
+		rows.push({
+			kind: "cell",
+			cell: c
+		});
+	}
+	return rows;
+}
+//#endregion
 //#region src/components/admin/TestCaseDetail/ResultsTab/RunResultsView.tsx
 var STRINGS$4 = {
 	rerunAll: "↻ Re-run all",
@@ -2343,21 +2464,6 @@ var STRINGS$4 = {
 		FAILED: "bg-red-100 text-red-700"
 	}
 };
-var snapshotSchema = z.object({
-	expectedJson: z.unknown().nullish(),
-	evalType: z.nativeEnum(EvalTypeENUM).catch(EvalTypeENUM.JSON_EXACT)
-}).partial().loose();
-function parseTestCaseSnapshot(raw) {
-	const result = snapshotSchema.safeParse(raw);
-	if (!result.success) return {
-		expectedJson: null,
-		evalType: EvalTypeENUM.JSON_EXACT
-	};
-	return {
-		expectedJson: result.data.expectedJson ?? null,
-		evalType: result.data.evalType ?? EvalTypeENUM.JSON_EXACT
-	};
-}
 function formatCost$1(cost) {
 	return `$${cost.toFixed(4)}`;
 }
@@ -2508,45 +2614,6 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 			}, `pseudo-${row.provider}-${row.modelId}`))
 		})]
 	});
-}
-/**
-* Build the union of (a) every model currently configured on the test case
-* and (b) every cell produced by the displayed run. Order:
-*   1. configured models in their declared order (placeholder if no cell yet)
-*   2. cells from the run whose model isn't in the current config (orphans
-*      from a model that was removed after the run kicked off)
-*
-* Exported for unit testing.
-*/
-function buildMergedRows(configuredModels, cells) {
-	const cellByKey = /* @__PURE__ */ new Map();
-	for (const c of cells) cellByKey.set(`${c.provider}::${c.modelId}`, c);
-	const consumed = /* @__PURE__ */ new Set();
-	const rows = [];
-	if (configuredModels) for (const m of configuredModels) {
-		const key = `${m.provider}::${m.modelId}`;
-		const cell = cellByKey.get(key);
-		if (cell) {
-			rows.push({
-				kind: "cell",
-				cell
-			});
-			consumed.add(key);
-		} else rows.push({
-			kind: "placeholder",
-			provider: m.provider,
-			modelId: m.modelId
-		});
-	}
-	for (const c of cells) {
-		const key = `${c.provider}::${c.modelId}`;
-		if (consumed.has(key)) continue;
-		rows.push({
-			kind: "cell",
-			cell: c
-		});
-	}
-	return rows;
 }
 function PlaceholderModelRow({ runId, provider, modelId, isLatest }) {
 	const addCellMutation = useAddCellAndRun();
@@ -4095,6 +4162,7 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 		"history"
 	].includes(tabParam) ? tabParam : initialDefault);
 	const [activeRunId, setActiveRunId] = useState(null);
+	const [userPickedTab, setUserPickedTab] = useState(tabParam !== null);
 	const { data: latestRun, isLoading: latestRunLoading } = useLatestRunForTestCase(testCaseId ?? "");
 	const latestRunId = latestRun?.id ?? null;
 	const runsQueryResolved = !latestRunLoading;
@@ -4102,7 +4170,7 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 	const { data: historyData } = useRunHistory(testCaseId ?? "");
 	const hasAnyRuns = (historyData?.pages.flatMap((p) => p.items).length ?? 0) > 0;
 	function setActiveTab(tab) {
-		userPickedTabRef.current = true;
+		setUserPickedTab(true);
 		setActiveTabState(tab);
 		setSearchParams((prev) => {
 			const next = new URLSearchParams(prev);
@@ -4123,16 +4191,7 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 	}
 	const resultsDisabled = resolvedMode === "create" || latestRunId === null;
 	const historyDisabled = resolvedMode === "create" || !hasAnyRuns;
-	const userPickedTabRef = useRef(tabParam !== null);
-	useEffect(() => {
-		if (userPickedTabRef.current) return;
-		if (!runsQueryResolved) return;
-		if (activeTab === "results" && resultsDisabled) setActiveTabState("editor");
-	}, [
-		activeTab,
-		resultsDisabled,
-		runsQueryResolved
-	]);
+	if (!userPickedTab && runsQueryResolved && activeTab === "results" && resultsDisabled) setActiveTabState("editor");
 	const tabRefs = useRef({
 		editor: null,
 		results: null,
@@ -4325,13 +4384,13 @@ function SettingsPage() {
 	const [anthropicKey, setAnthropicKey] = useState({ pending: null });
 	const [openaiKey, setOpenaiKey] = useState({ pending: null });
 	const [geminiKey, setGeminiKey] = useState({ pending: null });
-	useEffect(() => {
-		if (data) {
-			setJudgeProvider(data.judgeModelProvider);
-			setJudgeModelId(data.judgeModelId);
-			setOllamaBaseUrl(data.ollamaBaseUrl ?? "");
-		}
-	}, [data]);
+	const [syncedFrom, setSyncedFrom] = useState(void 0);
+	if (data && data !== syncedFrom) {
+		setSyncedFrom(data);
+		setJudgeProvider(data.judgeModelProvider);
+		setJudgeModelId(data.judgeModelId);
+		setOllamaBaseUrl(data.ollamaBaseUrl ?? "");
+	}
 	if (isLoading) return /* @__PURE__ */ jsx("div", {
 		className: "flex items-center justify-center py-12 text-sm text-gray-400",
 		children: STRINGS$1.loading

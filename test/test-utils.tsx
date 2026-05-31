@@ -1,8 +1,10 @@
-import React, { ReactNode } from 'react';
-import { render, RenderOptions } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import React from 'react';
+import type { RenderOptions } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 import { EvalSvcProvider } from '../src/provider/EvalSvcProvider';
-import { EvalSvcConfig } from '../src/provider/config';
+import type { EvalSvcConfig } from '../src/provider/config';
 import { MemoryRouter } from 'react-router';
 
 export function makeQueryClient(): QueryClient {

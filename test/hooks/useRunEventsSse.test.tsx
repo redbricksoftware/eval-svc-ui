@@ -8,6 +8,7 @@ import { useRunEventsSse } from '../../src/hooks/useRunEventsSse';
 import { useRunCells } from '../../src/hooks/useRunCells';
 import { cacheKeys } from '../../src/hooks/cacheKeys';
 import { http, HttpResponse } from 'msw';
+import type * as FetchEventSource from '@microsoft/fetch-event-source';
 import { server } from '../setup';
 
 // Mock @microsoft/fetch-event-source so we can control what events get emitted.
@@ -15,7 +16,7 @@ import { server } from '../setup';
 // content-type check) by spreading the real module.
 const mockFetchEventSource = vi.fn();
 vi.mock('@microsoft/fetch-event-source', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@microsoft/fetch-event-source')>();
+  const actual = await importOriginal<typeof FetchEventSource>();
   return {
     ...actual,
     fetchEventSource: (...args: Parameters<typeof mockFetchEventSource>) =>

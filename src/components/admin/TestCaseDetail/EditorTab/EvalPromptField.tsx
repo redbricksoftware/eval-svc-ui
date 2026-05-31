@@ -1,6 +1,6 @@
 import React from 'react';
 import type { UseFormRegister, FieldErrors } from 'react-hook-form';
-import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
+import type { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { evalTypeRequiresJudge } from './test-case-zod-schema';
 import type { TestCaseEditForm } from './test-case-zod-schema';
 
