@@ -1,15 +1,6 @@
 import React from 'react';
-
-const STRINGS = {
-  expected: 'Expected',
-  captured: 'Actual',
-  missingKeys: 'Missing keys:',
-  extraKeys: 'Extra keys:',
-  diffPaths: 'Value differences:',
-  noExpected: '(none)',
-  noCaptured: '(none)',
-  noDiff: 'No differences detected',
-};
+import { useTranslation } from 'react-i18next';
+import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 export interface DiffSummary {
   missingKeys: string[];
@@ -111,6 +102,7 @@ export function ProgrammaticDiffView({
   capturedJson,
   diffSummary,
 }: ProgrammaticDiffViewProps) {
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const expectedStr = prettyPrint(expectedJson);
   const capturedStr = prettyPrint(capturedJson);
   const paths = diffSummary?.diffPaths ?? [];
@@ -121,24 +113,24 @@ export function ProgrammaticDiffView({
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1">
           <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
-            {STRINGS.expected}
+            {t('diff.expected')}
           </div>
           <pre
             className="overflow-auto max-h-64 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-mono whitespace-pre"
             tabIndex={0}
-            aria-label={STRINGS.expected}
+            aria-label={t('diff.expected')}
           >
             {highlightDiffPaths(expectedStr, paths)}
           </pre>
         </div>
         <div className="space-y-1">
           <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
-            {STRINGS.captured}
+            {t('diff.captured')}
           </div>
           <pre
             className="overflow-auto max-h-64 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-mono whitespace-pre"
             tabIndex={0}
-            aria-label={STRINGS.captured}
+            aria-label={t('diff.captured')}
           >
             {highlightDiffPaths(capturedStr, paths)}
           </pre>
@@ -150,26 +142,26 @@ export function ProgrammaticDiffView({
         <div className="space-y-2 text-xs">
           {diffSummary.missingKeys.length > 0 && (
             <div>
-              <span className="font-semibold text-red-700">{STRINGS.missingKeys}</span>{' '}
+              <span className="font-semibold text-red-700">{t('diff.missingKeys')}</span>{' '}
               <span className="text-red-600">{diffSummary.missingKeys.join(', ')}</span>
             </div>
           )}
           {diffSummary.extraKeys.length > 0 && (
             <div>
-              <span className="font-semibold text-yellow-700">{STRINGS.extraKeys}</span>{' '}
+              <span className="font-semibold text-yellow-700">{t('diff.extraKeys')}</span>{' '}
               <span className="text-yellow-600">{diffSummary.extraKeys.join(', ')}</span>
             </div>
           )}
           {diffSummary.diffPaths.length > 0 && (
             <div>
-              <span className="font-semibold text-orange-700">{STRINGS.diffPaths}</span>{' '}
+              <span className="font-semibold text-orange-700">{t('diff.diffPaths')}</span>{' '}
               <span className="text-orange-600">{diffSummary.diffPaths.join(', ')}</span>
             </div>
           )}
           {!diffSummary.missingKeys.length &&
             !diffSummary.extraKeys.length &&
             !diffSummary.diffPaths.length && (
-              <div className="text-green-600">{STRINGS.noDiff}</div>
+              <div className="text-green-600">{t('diff.noDiff')}</div>
             )}
         </div>
       ) : null}

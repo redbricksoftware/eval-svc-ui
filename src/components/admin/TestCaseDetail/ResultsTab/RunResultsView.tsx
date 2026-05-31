@@ -1,4 +1,6 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { useRun } from '../../../../hooks/useRun';
 import { useRunCells } from '../../../../hooks/useRunCells';
 import { useRunEventsSse } from '../../../../hooks/useRunEventsSse';
@@ -16,41 +18,15 @@ import {
   parseTestCaseSnapshot,
   buildMergedRows,
 } from './runResultsView.helpers';
+import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
-const STRINGS = {
-  rerunAll: '↻ Re-run all',
-  runAll: '▶ Run all',
-  runRow: '↻ Run',
-  passedOf: 'passed',
-  totalCost: 'Total cost:',
-  triggeredBy: 'Triggered by:',
-  startedAt: 'Started:',
-  unknown: 'unknown',
-  loading: 'Loading results…',
-  waitingForCells: 'Waiting for cells…',
-  notYetTested: 'Not yet tested',
-  notYetTestedHistoricalHint: 'Add this model and re-run to test it.',
-  errorModelNotInConfig: 'Save the model first, then Run.',
-  errorDuplicateCell: 'That model already has a cell on this run.',
-  errorGeneric: 'Could not start the run. Try again.',
-  providerLabels: {
-    ANTHROPIC: 'Anthropic',
-    OPENAI: 'OpenAI',
-    GEMINI: 'Gemini',
-    OLLAMA: 'Ollama',
-  } as Record<string, string>,
-  runStatus: {
-    PENDING: 'Pending',
-    RUNNING: 'Running',
-    COMPLETED: 'Completed',
-    FAILED: 'Failed',
-  } as Record<string, string>,
-  statusColors: {
-    PENDING: 'bg-gray-100 text-gray-600',
-    RUNNING: 'bg-blue-100 text-blue-700',
-    COMPLETED: 'bg-green-100 text-green-700',
-    FAILED: 'bg-red-100 text-red-700',
-  } as Record<string, string>,
+// Tailwind classes for run-status pills — visual styling, not translatable copy,
+// so these stay code-side rather than in the i18n bundle.
+const STATUS_COLORS: Record<string, string> = {
+  PENDING: 'bg-gray-100 text-gray-600',
+  RUNNING: 'bg-blue-100 text-blue-700',
+  COMPLETED: 'bg-green-100 text-green-700',
+  FAILED: 'bg-red-100 text-red-700',
 };
 
 function formatCost(cost: number): string {
@@ -93,6 +69,7 @@ export interface RunResultsViewProps {
 }
 
 export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsViewProps) {
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const { data: run, isLoading: runLoading } = useRun(runId);
   const { data: cellsResp, isLoading: cellsLoading } = useRunCells(runId);
   // testCase.models is the source of truth for "which models should appear
@@ -149,9 +126,20 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
   // `placeholder: true`.
   const mergedRows = buildMergedRows(testCase?.models ?? null, cells);
 
-  const handleRerunAll = async () => {
-    const result = await rerunRunMutation.mutateAsync({ testCaseId });
-    onRerunAll?.(result.runId);
+  // Use mutate (not mutateAsync) with onSuccess/onError so a rejected run-start
+  // can never become a floating promise: a 5xx/409/503 surfaces an inline error
+  // instead of being silently swallowed (the operator was left clicking with no
+  // feedback). Mirrors the parseEvalSvcError pattern used in TestCaseEditor.
+  const [rerunError, setRerunError] = React.useState<string | null>(null);
+  const handleRerunAll = () => {
+    setRerunError(null);
+    rerunRunMutation.mutate(
+      { testCaseId },
+      {
+        onSuccess: (result) => onRerunAll?.(result.runId),
+        onError: (err) => setRerunError(errorToMessage(err, t)),
+      },
+    );
   };
 
   if (runLoading) return <div data-testid="results-tab"><RunHeaderSkeleton /></div>;
@@ -159,13 +147,13 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
   if (!run) {
     return (
       <div data-testid="results-tab" className="flex items-center justify-center py-12 text-gray-400 text-sm">
-        {STRINGS.loading}
+        {t('results.loading')}
       </div>
     );
   }
 
-  const statusLabel = STRINGS.runStatus[run.status] ?? run.status;
-  const statusColor = STRINGS.statusColors[run.status] ?? 'bg-gray-100 text-gray-600';
+  const statusLabel = t(`results.runStatus.${run.status}`, { defaultValue: run.status });
+  const statusColor = STATUS_COLORS[run.status] ?? 'bg-gray-100 text-gray-600';
   const isRunning = run.status === EvalRunStatusENUM.RUNNING || run.status === EvalRunStatusENUM.PENDING;
 
   return (
@@ -183,43 +171,50 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
                 {statusLabel}
               </span>
               <span className="text-sm text-gray-600" aria-live="polite">
-                <strong>{run.passedCells}</strong>/{run.totalCells} {STRINGS.passedOf}
+                <strong>{run.passedCells}</strong>/{run.totalCells} {t('results.passedOf')}
               </span>
               {run.failedCells > 0 && (
-                <span className="text-xs text-red-600">{run.failedCells} failed</span>
+                <span className="text-xs text-red-600">{t('results.failedCount', { n: run.failedCells })}</span>
               )}
               {run.erroredCells > 0 && (
-                <span className="text-xs text-yellow-600">{run.erroredCells} errored</span>
+                <span className="text-xs text-yellow-600">{t('results.erroredCount', { n: run.erroredCells })}</span>
               )}
             </div>
 
             {/* Metadata */}
             <div className="flex items-center gap-4 text-xs text-gray-400">
               <span>
-                {STRINGS.totalCost}{' '}
+                {t('results.totalCost')}{' '}
                 <strong className="text-gray-600">{formatCost(run.totalCostUsd)}</strong>
               </span>
               <span>
-                {STRINGS.startedAt} {formatDate(run.startedAt)}
+                {t('results.startedAt')} {formatDate(run.startedAt)}
               </span>
               {run.triggeredByUserId && (
                 <span>
-                  {STRINGS.triggeredBy} {run.triggeredByUserId}
+                  {t('results.triggeredBy')} {run.triggeredByUserId}
                 </span>
               )}
             </div>
           </div>
 
           {/* Re-run all / Run all button */}
-          <button
-            type="button"
-            onClick={handleRerunAll}
-            disabled={rerunRunMutation.isPending || isRunning}
-            aria-label={isFreshRun ? STRINGS.runAll : STRINGS.rerunAll}
-            className="flex-shrink-0 cursor-pointer rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500"
-          >
-            {isFreshRun ? STRINGS.runAll : STRINGS.rerunAll}
-          </button>
+          <div className="flex flex-shrink-0 flex-col items-end gap-1">
+            <button
+              type="button"
+              onClick={handleRerunAll}
+              disabled={rerunRunMutation.isPending || isRunning}
+              aria-label={isFreshRun ? t('results.runAll') : t('results.rerunAll')}
+              className="cursor-pointer rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500"
+            >
+              {isFreshRun ? t('results.runAll') : t('results.rerunAll')}
+            </button>
+            {rerunError && (
+              <p className="max-w-xs text-right text-xs text-red-600" role="alert">
+                {rerunError}
+              </p>
+            )}
+          </div>
         </div>
       </div>
 
@@ -231,7 +226,7 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
         </div>
       ) : mergedRows.length === 0 ? (
         <div className="flex items-center justify-center py-8 text-gray-400 text-sm">
-          {STRINGS.waitingForCells}
+          {t('results.waitingForCells')}
         </div>
       ) : (
         <div className="space-y-2">
@@ -272,24 +267,25 @@ interface PlaceholderModelRowProps {
 }
 
 function PlaceholderModelRow({ runId, provider, modelId, isLatest }: PlaceholderModelRowProps) {
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
   // Per-row mutation: spawning one useAddCellAndRun per placeholder gives
   // each row its own isPending + error state. Without this, clicking Run on
   // row A would disable row B's button and surface A's error on B (the prior
   // shared-mutation behaviour).
   const addCellMutation = useAddCellAndRun();
-  const providerLabel = STRINGS.providerLabels[provider] ?? provider;
+  const providerLabel = t(`results.providerLabels.${provider}`, { defaultValue: provider });
   const onRun = isLatest
     ? () => addCellMutation.mutate({ runId, provider, modelId })
     : undefined;
   const isRunning = addCellMutation.isPending;
   const errorText = addCellMutation.isError
-    ? errorToMessage(addCellMutation.error)
+    ? errorToMessage(addCellMutation.error, t)
     : null;
 
   return (
     <div
       className="rounded-md border border-dashed border-gray-200 px-4 py-3 bg-gray-50"
-      aria-label={`${providerLabel}/${modelId} ${STRINGS.notYetTested}`}
+      aria-label={`${providerLabel}/${modelId} ${t('results.notYetTested')}`}
     >
       <div className="flex items-center gap-3">
         <span className="flex-1 min-w-0">
@@ -297,22 +293,22 @@ function PlaceholderModelRow({ runId, provider, modelId, isLatest }: Placeholder
           <span className="text-sm font-medium text-gray-600 truncate">{modelId}</span>
         </span>
         <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500">
-          {STRINGS.notYetTested}
+          {t('results.notYetTested')}
         </span>
         {onRun && (
           <button
             type="button"
             onClick={onRun}
             disabled={isRunning}
-            aria-label={`${STRINGS.runRow} ${providerLabel}/${modelId}`}
+            aria-label={`${t('results.runRow')} ${providerLabel}/${modelId}`}
             className="ml-1 rounded px-2 py-0.5 text-xs border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500"
           >
-            {STRINGS.runRow}
+            {t('results.runRow')}
           </button>
         )}
       </div>
       {!onRun && (
-        <p className="mt-1 text-xs text-gray-400">{STRINGS.notYetTestedHistoricalHint}</p>
+        <p className="mt-1 text-xs text-gray-400">{t('results.notYetTestedHistoricalHint')}</p>
       )}
       {errorText && (
         <p className="mt-2 text-xs text-red-600" role="alert">
@@ -330,12 +326,12 @@ function PlaceholderModelRow({ runId, provider, modelId, isLatest }: Placeholder
 // network / unknown errors stay generic — a raw server stack message is not
 // useful to the operator. (parseEvalSvcError uses axios.isAxiosError for
 // cross-realm safety since axios is a peerDep.)
-function errorToMessage(error: unknown): string {
+function errorToMessage(error: unknown, t: TFunction): string {
   const parsed = parseEvalSvcError(error);
-  if (parsed.status === 400) return STRINGS.errorModelNotInConfig;
-  if (parsed.status === 409) return STRINGS.errorDuplicateCell;
+  if (parsed.status === 400) return t('results.errorModelNotInConfig');
+  if (parsed.status === 409) return t('results.errorDuplicateCell');
   if (parsed.status !== null && parsed.status >= 400 && parsed.status < 500) {
-    return parsed.message || STRINGS.errorGeneric;
+    return parsed.message || t('results.errorGeneric');
   }
-  return STRINGS.errorGeneric;
+  return t('results.errorGeneric');
 }

@@ -3,11 +3,10 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { TestCasesTable } from '../../../src/components/admin/TestCases/TestCasesTable';
 
-// Mock LastResultBadge since it uses a hook requiring provider
-vi.mock('../../../src/components/admin/TestCases/LastResultBadge', () => ({
-  LastResultBadge: ({ testCaseId }: { testCaseId: string }) => (
-    <span data-testid={`last-result-${testCaseId}`}>—</span>
-  ),
+// The table resolves all rows' latest runs via one batch hook; mock it so these
+// tests don't need a provider. LastResultBadge is presentational (props only).
+vi.mock('../../../src/hooks/useLatestRunsForTestCases', () => ({
+  useLatestRunsForTestCases: () => ({ byTestCaseId: new Map(), isLoading: false }),
 }));
 
 const items = [

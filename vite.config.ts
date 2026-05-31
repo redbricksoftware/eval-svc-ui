@@ -33,6 +33,8 @@ export default defineConfig({
         'axios',
         'recharts',
         'zod',
+        'i18next',
+        'react-i18next',
         '@microsoft/fetch-event-source',
         '@uiw/react-codemirror',
         /^@codemirror\/.+/,

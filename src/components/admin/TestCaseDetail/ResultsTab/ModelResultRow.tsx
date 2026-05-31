@@ -1,44 +1,14 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';
 import { EvalRunCellStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-cell-status.enum';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { ProgrammaticDiffView, type DiffSummary } from './ProgrammaticDiffView';
 import { JudgeVerdictView, type JudgeVerdict } from './JudgeVerdictView';
-
-const STRINGS = {
-  rerun: '↻ Re-run',
-  expand: 'Expand',
-  collapse: 'Collapse',
-  pending: 'Pending',
-  running: 'Running…',
-  passed: 'Passed',
-  failed: 'Failed',
-  errored: 'Error',
-  statusLabels: {
-    [EvalRunCellStatusENUM.PENDING]: 'Pending',
-    [EvalRunCellStatusENUM.RUNNING]: 'Running',
-    [EvalRunCellStatusENUM.PASSED]: 'Passed',
-    [EvalRunCellStatusENUM.FAILED]: 'Failed',
-    [EvalRunCellStatusENUM.ERRORED]: 'Error',
-    [EvalRunCellStatusENUM.SKIPPED]: 'Skipped',
-  } as Record<string, string>,
-  unknownStatus: 'Unknown',
-  providerLabels: {
-    ANTHROPIC: 'Anthropic',
-    OPENAI: 'OpenAI',
-    GEMINI: 'Gemini',
-    OLLAMA: 'Ollama',
-  } as Record<string, string>,
-  tokensLabel: 'tokens',
-  costLabel: 'cost',
-  latencyLabel: 'ms',
-  failureDetails: 'Failure details',
-  rawOutput: 'Raw model output',
-  noRawOutput: '(no output captured)',
-  metrics: 'Metrics',
-};
+import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 function StatusPill({ status }: { status: string }) {
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const colorMap: Record<string, string> = {
     [EvalRunCellStatusENUM.PENDING]: 'bg-gray-100 text-gray-600',
     [EvalRunCellStatusENUM.RUNNING]: 'bg-blue-100 text-blue-700 animate-pulse',
@@ -56,12 +26,14 @@ function StatusPill({ status }: { status: string }) {
     console.warn(`[eval-svc-ui] Unknown run-cell status: ${status}`);
   }
   const color = isKnown ? colorMap[status] : 'bg-gray-100 text-gray-500';
-  const label = isKnown ? STRINGS.statusLabels[status] ?? status : STRINGS.unknownStatus;
+  const label = isKnown
+    ? t(`modelResult.statusLabels.${status}`, { defaultValue: status })
+    : t('modelResult.unknownStatus');
 
   return (
     <span
       className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${color}`}
-      aria-label={`Status: ${label}`}
+      aria-label={t('modelResult.statusAria', { label })}
     >
       {status === EvalRunCellStatusENUM.RUNNING && (
         <span className="mr-1 inline-block h-2 w-2 rounded-full bg-blue-500 animate-ping" aria-hidden="true" />
@@ -74,6 +46,7 @@ function StatusPill({ status }: { status: string }) {
 // ─── FailureDetailsView ────────────────────────────────────────────────────────
 
 function FailureDetailsView({ cell }: { cell: RunCellDTO }) {
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const costDisplay =
     cell.costUsd !== null && cell.costUsd !== undefined
       ? `$${Number(cell.costUsd).toFixed(4)}`
@@ -84,7 +57,7 @@ function FailureDetailsView({ cell }: { cell: RunCellDTO }) {
       {/* Error code + message */}
       <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3">
         <p className="text-sm font-semibold text-red-800">
-          {cell.errorCode ?? 'FAILED'}
+          {cell.errorCode ?? t('modelResult.defaultFailureCode')}
         </p>
         {cell.errorMessage && (
           <p className="mt-1 text-xs text-red-700">{cell.errorMessage}</p>
@@ -94,7 +67,7 @@ function FailureDetailsView({ cell }: { cell: RunCellDTO }) {
       {/* Metrics captured before failure */}
       {(cell.latencyMs > 0 || cell.tokensIn > 0 || cell.tokensOut > 0) && (
         <div className="flex items-center gap-4 text-xs text-gray-500">
-          <span className="font-medium text-gray-600">{STRINGS.metrics}</span>
+          <span className="font-medium text-gray-600">{t('modelResult.metrics')}</span>
           <span>{cell.latencyMs}ms</span>
           <span>{cell.tokensIn}/{cell.tokensOut} tokens</span>
           <span>{costDisplay}</span>
@@ -104,18 +77,18 @@ function FailureDetailsView({ cell }: { cell: RunCellDTO }) {
       {/* Raw model output — key for diagnosing MODEL_OUTPUT_INVALID_JSON etc. */}
       <div className="space-y-1">
         <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
-          {STRINGS.rawOutput}
+          {t('modelResult.rawOutput')}
         </p>
         {cell.capturedOutput ? (
           <pre
             className="overflow-auto max-h-64 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-mono whitespace-pre-wrap break-all"
             tabIndex={0}
-            aria-label={STRINGS.rawOutput}
+            aria-label={t('modelResult.rawOutput')}
           >
             {cell.capturedOutput}
           </pre>
         ) : (
-          <p className="text-xs text-gray-400 italic">{STRINGS.noRawOutput}</p>
+          <p className="text-xs text-gray-400 italic">{t('modelResult.noRawOutput')}</p>
         )}
       </div>
     </div>
@@ -130,13 +103,16 @@ export interface ModelResultRowProps {
 }
 
 export function ModelResultRow({ cell, expectedJson, evalType, onRerun }: ModelResultRowProps) {
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const [expanded, setExpanded] = useState(false);
 
   const isRunning = cell.status === EvalRunCellStatusENUM.RUNNING;
   const isPending = cell.status === EvalRunCellStatusENUM.PENDING;
   const isTerminal = !isRunning && !isPending;
 
-  const providerLabel = STRINGS.providerLabels[cell.provider] ?? cell.provider;
+  const providerLabel = t(`modelResult.providerLabels.${cell.provider}`, {
+    defaultValue: cell.provider,
+  });
   const costDisplay =
     cell.costUsd !== null && cell.costUsd !== undefined
       ? `$${Number(cell.costUsd).toFixed(4)}`
@@ -162,7 +138,10 @@ export function ModelResultRow({ cell, expectedJson, evalType, onRerun }: ModelR
         <button
           type="button"
           aria-expanded={expanded}
-          aria-label={`${providerLabel}/${cell.modelId} ${expanded ? STRINGS.collapse : STRINGS.expand}`}
+          aria-label={t('modelResult.expandToggleAria', {
+            model: `${providerLabel}/${cell.modelId}`,
+            action: expanded ? t('modelResult.collapse') : t('modelResult.expand'),
+          })}
           onClick={() => isTerminal && setExpanded((e) => !e)}
           disabled={!isTerminal}
           className={[
@@ -184,13 +163,13 @@ export function ModelResultRow({ cell, expectedJson, evalType, onRerun }: ModelR
           {/* Metrics */}
           {isTerminal && (
             <>
-              <span className="text-xs text-gray-400 tabular-nums" aria-label={`${STRINGS.latencyLabel} ${cell.latencyMs}`}>
+              <span className="text-xs text-gray-400 tabular-nums" aria-label={t('modelResult.latencyAria', { label: 'ms', value: cell.latencyMs })}>
                 {cell.latencyMs}ms
               </span>
-              <span className="text-xs text-gray-400 tabular-nums" aria-label={`tokens in: ${cell.tokensIn}, out: ${cell.tokensOut}`}>
+              <span className="text-xs text-gray-400 tabular-nums" aria-label={t('modelResult.tokensAria', { in: cell.tokensIn, out: cell.tokensOut })}>
                 {cell.tokensIn}/{cell.tokensOut}t
               </span>
-              <span className="text-xs text-gray-500 font-medium tabular-nums" aria-label={`cost: ${costDisplay}`}>
+              <span className="text-xs text-gray-500 font-medium tabular-nums" aria-label={t('modelResult.costAria', { cost: costDisplay })}>
                 {costDisplay}
               </span>
             </>
@@ -209,10 +188,13 @@ export function ModelResultRow({ cell, expectedJson, evalType, onRerun }: ModelR
           type="button"
           onClick={onRerun}
           disabled={isRunning}
-          aria-label={`${STRINGS.rerun} ${providerLabel}/${cell.modelId}`}
+          aria-label={t('modelResult.rerunAria', {
+            rerun: t('modelResult.rerun'),
+            model: `${providerLabel}/${cell.modelId}`,
+          })}
           className="ml-1 cursor-pointer rounded px-2 py-0.5 text-xs border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500"
         >
-          {STRINGS.rerun}
+          {t('modelResult.rerun')}
         </button>
       </div>
 
@@ -223,14 +205,14 @@ export function ModelResultRow({ cell, expectedJson, evalType, onRerun }: ModelR
           {(isRunning || isPending) && (
             <div className="flex items-center gap-2 text-sm text-blue-600">
               <span className="inline-block h-4 w-4 rounded-full border-2 border-blue-500 border-t-transparent animate-spin" aria-hidden="true" />
-              {STRINGS.running}
+              {t('modelResult.running')}
             </div>
           )}
 
           {/* ERRORED */}
           {cell.status === EvalRunCellStatusENUM.ERRORED && (
             <div className="rounded-md border border-yellow-200 bg-yellow-50 px-4 py-3">
-              <p className="text-sm font-semibold text-yellow-800">{cell.errorCode ?? 'UNKNOWN_ERROR'}</p>
+              <p className="text-sm font-semibold text-yellow-800">{cell.errorCode ?? t('modelResult.unknownErrorCode')}</p>
               {cell.errorMessage && (
                 <p className="mt-1 text-xs text-yellow-700">{cell.errorMessage}</p>
               )}

@@ -6,19 +6,14 @@ import {
   useNavigate,
   useLocation,
 } from 'react-router';
+import { useTranslation } from 'react-i18next';
 import { EvalSvcErrorBoundary } from '../../shared/EvalSvcErrorBoundary';
 import { NotAuthorized } from '../../shared/NotAuthorized';
 import { useEvalSvc } from '../../../provider/evalSvcContext';
+import { EVAL_SVC_I18N_NS } from '../../../i18n';
 import { TestCasesListPage } from '../TestCases/TestCasesListPage';
 import { TestCaseDetailPage } from '../TestCaseDetail/TestCaseDetailPage';
 import { SettingsPage } from '../Settings/SettingsPage';
-
-const STRINGS = {
-  tabs: {
-    testCases: 'Test Cases',
-    settings: 'Settings',
-  },
-};
 
 export interface EvalAdminConsoleProps {
   /**
@@ -60,6 +55,7 @@ function EvalAdminConsoleInner({ requirePermission }: EvalAdminConsoleProps) {
 function TopNav() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
   // EvalAdminConsole is mounted at an arbitrary base path by the consumer
   // (e.g. `/admin/eval/*`). To recover the mount base WITHOUT assuming detail
   // ids are UUID-shaped (the previous regex-strip approach), strip the splat
@@ -79,14 +75,14 @@ function TopNav() {
   return (
     <div
       role="tablist"
-      aria-label="Eval admin navigation"
+      aria-label={t('console.navAriaLabel')}
       className="flex items-center border-b border-gray-200 px-4 bg-white"
     >
       <TopNavTab active={!isSettings} onClick={() => navigate(indexPath)}>
-        {STRINGS.tabs.testCases}
+        {t('console.tabs.testCases')}
       </TopNavTab>
       <TopNavTab active={isSettings} onClick={() => navigate(settingsPath)}>
-        {STRINGS.tabs.settings}
+        {t('console.tabs.settings')}
       </TopNavTab>
     </div>
   );

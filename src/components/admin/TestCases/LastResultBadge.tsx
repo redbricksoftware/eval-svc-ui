@@ -1,26 +1,24 @@
 import React from 'react';
-import { useLatestRunForTestCase } from '../../../hooks/useLatestRunForTestCase';
+import { useTranslation } from 'react-i18next';
+import type { RunDTO } from '@kineticflux/shared-dto/eval/run.dto';
 import { EvalRunStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-status.enum';
-
-const STRINGS = {
-  loading: '…',
-  noRuns: '—',
-  running: 'running…',
-  pending: 'pending…',
-  failed: 'FAILED',
-};
+import { EVAL_SVC_I18N_NS } from '../../../i18n';
 
 export interface LastResultBadgeProps {
-  testCaseId: string;
+  // Presentational only — the run is resolved once per page by the parent table
+  // via useLatestRunsForTestCases (one batch request), NOT one query per badge.
+  // This is the N+1 fix: badges no longer each mount their own query.
+  run: RunDTO | null | undefined;
+  isLoading: boolean;
 }
 
-export function LastResultBadge({ testCaseId }: LastResultBadgeProps) {
-  const { data: run, isLoading } = useLatestRunForTestCase(testCaseId);
+export function LastResultBadge({ run, isLoading }: LastResultBadgeProps) {
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
 
   if (isLoading) {
     return (
       <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-400">
-        {STRINGS.loading}
+        {t('lastResult.loading')}
       </span>
     );
   }
@@ -28,10 +26,10 @@ export function LastResultBadge({ testCaseId }: LastResultBadgeProps) {
   if (!run) {
     return (
       <span
-        aria-label="no runs"
+        aria-label={t('lastResult.noRunsAria')}
         className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-400"
       >
-        {STRINGS.noRuns}
+        {t('lastResult.noRuns')}
       </span>
     );
   }
@@ -39,10 +37,12 @@ export function LastResultBadge({ testCaseId }: LastResultBadgeProps) {
   if (run.status === EvalRunStatusENUM.RUNNING || run.status === EvalRunStatusENUM.PENDING) {
     return (
       <span
-        aria-label={`run ${run.status.toLowerCase()}`}
+        aria-label={t('lastResult.runStatusAria', { status: run.status.toLowerCase() })}
         className="inline-flex items-center rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-800"
       >
-        {run.status === EvalRunStatusENUM.RUNNING ? STRINGS.running : STRINGS.pending}
+        {run.status === EvalRunStatusENUM.RUNNING
+          ? t('lastResult.running')
+          : t('lastResult.pending')}
       </span>
     );
   }
@@ -50,10 +50,10 @@ export function LastResultBadge({ testCaseId }: LastResultBadgeProps) {
   if (run.status === EvalRunStatusENUM.FAILED) {
     return (
       <span
-        aria-label="run failed"
+        aria-label={t('lastResult.runFailedAria')}
         className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700"
       >
-        {STRINGS.failed}
+        {t('lastResult.failed')}
       </span>
     );
   }
@@ -66,7 +66,10 @@ export function LastResultBadge({ testCaseId }: LastResultBadgeProps) {
 
   return (
     <span
-      aria-label={`${run.passedCells} of ${run.totalCells} passed`}
+      aria-label={t('lastResult.passedAria', {
+        passed: run.passedCells,
+        total: run.totalCells,
+      })}
       className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${colorClass}`}
     >
       {run.passedCells}/{run.totalCells}

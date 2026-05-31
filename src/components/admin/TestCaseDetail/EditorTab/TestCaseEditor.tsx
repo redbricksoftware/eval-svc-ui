@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { useForm, Controller, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useTranslation } from 'react-i18next';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { useTestCase } from '../../../../hooks/useTestCase';
 import { useCreateTestCase } from '../../../../hooks/useCreateTestCase';
@@ -16,44 +17,7 @@ import { ExpectedJsonField } from './ExpectedJsonField';
 import { EvalPromptField } from './EvalPromptField';
 import { ModelsPicker } from './ModelsPicker';
 import { InputDataField } from './InputDataField';
-
-const STRINGS = {
-  labels: {
-    name: 'Name',
-    description: 'Description',
-    systemPrompt: 'System Prompt',
-    userPrompt: 'User Prompt',
-    evalType: 'Eval Type',
-    tags: 'Tags',
-    enabled: 'Enabled',
-  },
-  placeholders: {
-    name: 'e.g. billing-invoice-extraction-v1',
-    description: 'Optional description of what this test case evaluates',
-    systemPrompt: 'Instructions for the model under test…',
-    userPrompt: 'The user message the model will receive…',
-    tags: 'comma-separated tags, e.g. billing, invoice',
-  },
-  buttons: {
-    cancel: 'Cancel',
-    clone: 'Clone',
-    save: 'Save',
-    saveAndRun: 'Save & Run',
-  },
-  errors: {
-    saveFailed: 'Save failed. Please try again.',
-    saveAndRunFailed: 'Save & Run failed. Please try again.',
-    cloneFailed: 'Clone failed. Please enter a name for the copy.',
-    // Partial success: the test case was created but the run failed to start.
-    savedButRunFailed: 'Test case saved, but the run failed to start. Use Save & Run to retry.',
-  },
-  status: {
-    unsaved: 'Unsaved changes',
-    saving: 'Saving…',
-    saved: 'Saved',
-  },
-  beforeUnloadPrompt: 'You have unsaved changes. Leave anyway?',
-};
+import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 const DEFAULT_VALUES: Partial<TestCaseEditForm> = {
   name: '',
@@ -84,6 +48,7 @@ export function TestCaseEditor({
   onCancel,
   onCloneSuccess,
 }: TestCaseEditorProps) {
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
   // After a successful create, subsequent saves target the created id (edit
   // semantics) so re-clicking Save can't trigger a duplicate-name conflict.
   const [createdId, setCreatedId] = React.useState<string | null>(null);
@@ -164,12 +129,12 @@ export function TestCaseEditor({
     const handler = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       // Modern browsers ignore the custom string but require returnValue to be set.
-      e.returnValue = STRINGS.beforeUnloadPrompt;
-      return STRINGS.beforeUnloadPrompt;
+      e.returnValue = t('editor.beforeUnloadPrompt');
+      return t('editor.beforeUnloadPrompt');
     };
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
-  }, [isDirty, saveState]);
+  }, [isDirty, saveState, t]);
 
   const applyApiError = (err: unknown, fallbackMsg: string) => {
     const parsed = parseEvalSvcError(err);
@@ -204,7 +169,7 @@ export function TestCaseEditor({
       setTimeout(() => setSaveState('idle'), 2000);
     } catch (err) {
       setSaveState('idle');
-      applyApiError(err, STRINGS.errors.saveFailed);
+      applyApiError(err, t('editor.errors.saveFailed'));
     }
   });
 
@@ -219,7 +184,7 @@ export function TestCaseEditor({
         onSaveAndRun(result.runId, effectiveId);
       } catch (err) {
         setSaveState('idle');
-        applyApiError(err, STRINGS.errors.saveAndRunFailed);
+        applyApiError(err, t('editor.errors.saveAndRunFailed'));
       }
       return;
     }
@@ -232,7 +197,7 @@ export function TestCaseEditor({
       setCreatedId(created.id);
     } catch (err) {
       setSaveState('idle');
-      applyApiError(err, STRINGS.errors.saveFailed);
+      applyApiError(err, t('editor.errors.saveFailed'));
       return;
     }
     // Create succeeded. If the run fails now, surface partial-success messaging
@@ -244,7 +209,7 @@ export function TestCaseEditor({
       onSaveAndRun(runResult.runId, created.id);
     } catch {
       setSaveState('idle');
-      setGlobalError(STRINGS.errors.savedButRunFailed);
+      setGlobalError(t('editor.errors.savedButRunFailed'));
     }
   });
 
@@ -255,14 +220,14 @@ export function TestCaseEditor({
       setCloneDialogOpen(false);
       onCloneSuccess?.(cloned.id);
     } catch {
-      setGlobalError(STRINGS.errors.cloneFailed);
+      setGlobalError(t('editor.errors.cloneFailed'));
     }
   };
 
   if (isLoading && isEdit) {
     return (
       <div data-testid="editor-tab" className="flex items-center justify-center py-12 text-gray-400 text-sm">
-        Loading…
+        {t('editor.loading')}
       </div>
     );
   }
@@ -280,12 +245,12 @@ export function TestCaseEditor({
       {/* Name */}
       <div className="space-y-1">
         <label htmlFor="name" className="block text-sm font-medium text-gray-700">
-          {STRINGS.labels.name} <span className="text-red-500" aria-hidden="true">*</span>
+          {t('editor.labels.name')} <span className="text-red-500" aria-hidden="true">*</span>
         </label>
         <input
           id="name"
           type="text"
-          placeholder={STRINGS.placeholders.name}
+          placeholder={t('editor.placeholders.name')}
           disabled={isBusy}
           aria-required="true"
           aria-invalid={Boolean(errors.name)}
@@ -303,13 +268,13 @@ export function TestCaseEditor({
       {/* Description */}
       <div className="space-y-1">
         <label htmlFor="description" className="block text-sm font-medium text-gray-700">
-          {STRINGS.labels.description}
+          {t('editor.labels.description')}
         </label>
         <textarea
           id="description"
           rows={2}
           disabled={isBusy}
-          placeholder={STRINGS.placeholders.description}
+          placeholder={t('editor.placeholders.description')}
           className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           {...register('description')}
         />
@@ -318,13 +283,13 @@ export function TestCaseEditor({
       {/* System Prompt */}
       <div className="space-y-1">
         <label htmlFor="systemPrompt" className="block text-sm font-medium text-gray-700">
-          {STRINGS.labels.systemPrompt} <span className="text-red-500" aria-hidden="true">*</span>
+          {t('editor.labels.systemPrompt')} <span className="text-red-500" aria-hidden="true">*</span>
         </label>
         <textarea
           id="systemPrompt"
           rows={5}
           disabled={isBusy}
-          placeholder={STRINGS.placeholders.systemPrompt}
+          placeholder={t('editor.placeholders.systemPrompt')}
           aria-required="true"
           aria-invalid={Boolean(errors.systemPrompt)}
           className={[
@@ -341,13 +306,13 @@ export function TestCaseEditor({
       {/* User Prompt */}
       <div className="space-y-1">
         <label htmlFor="userPrompt" className="block text-sm font-medium text-gray-700">
-          {STRINGS.labels.userPrompt} <span className="text-red-500" aria-hidden="true">*</span>
+          {t('editor.labels.userPrompt')} <span className="text-red-500" aria-hidden="true">*</span>
         </label>
         <textarea
           id="userPrompt"
           rows={5}
           disabled={isBusy}
-          placeholder={STRINGS.placeholders.userPrompt}
+          placeholder={t('editor.placeholders.userPrompt')}
           aria-required="true"
           aria-invalid={Boolean(errors.userPrompt)}
           className={[
@@ -364,7 +329,7 @@ export function TestCaseEditor({
       {/* Eval Type */}
       <div className="space-y-2">
         <label className="block text-sm font-medium text-gray-700">
-          {STRINGS.labels.evalType} <span className="text-red-500" aria-hidden="true">*</span>
+          {t('editor.labels.evalType')} <span className="text-red-500" aria-hidden="true">*</span>
         </label>
         <Controller
           name="evalType"
@@ -422,13 +387,13 @@ export function TestCaseEditor({
       {/* Tags */}
       <div className="space-y-1">
         <label htmlFor="tags" className="block text-sm font-medium text-gray-700">
-          {STRINGS.labels.tags}
+          {t('editor.labels.tags')}
         </label>
         <input
           id="tags"
           type="text"
           disabled={isBusy}
-          placeholder={STRINGS.placeholders.tags}
+          placeholder={t('editor.placeholders.tags')}
           className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           // Uncontrolled-against-RHF: render the raw local text (preserves
           // trailing comma / cursor) and project the parsed array into the form.
@@ -461,7 +426,7 @@ export function TestCaseEditor({
           )}
         />
         <label htmlFor="enabled" className="text-sm text-gray-700">
-          {STRINGS.labels.enabled}
+          {t('editor.labels.enabled')}
         </label>
       </div>
 
@@ -481,7 +446,7 @@ export function TestCaseEditor({
             disabled={isBusy}
             className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50"
           >
-            {STRINGS.buttons.cancel}
+            {t('editor.buttons.cancel')}
           </button>
         )}
 
@@ -492,7 +457,7 @@ export function TestCaseEditor({
             disabled={isBusy || cloneMutation.isPending}
             className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50"
           >
-            {STRINGS.buttons.clone}
+            {t('editor.buttons.clone')}
           </button>
         )}
 
@@ -501,7 +466,7 @@ export function TestCaseEditor({
           disabled={isBusy || hasBlockingFieldError}
           className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50"
         >
-          {STRINGS.buttons.save}
+          {t('editor.buttons.save')}
         </button>
 
         <button
@@ -510,7 +475,7 @@ export function TestCaseEditor({
           disabled={isBusy || hasBlockingFieldError}
           className="rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50"
         >
-          {STRINGS.buttons.saveAndRun}
+          {t('editor.buttons.saveAndRun')}
         </button>
 
         <SaveStatusPill saveState={saveState} isDirty={isDirty} />
@@ -534,18 +499,19 @@ function SaveStatusPill({
   saveState: 'idle' | 'saving' | 'saved';
   isDirty: boolean;
 }) {
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
   // Saving / Saved take precedence over the dirty flag — RHF clears isDirty
   // synchronously on reset, but we want the user to see "Saved" briefly.
   let text: string | null = null;
   let className = '';
   if (saveState === 'saving') {
-    text = STRINGS.status.saving;
+    text = t('editor.status.saving');
     className = 'text-gray-500';
   } else if (saveState === 'saved') {
-    text = STRINGS.status.saved;
+    text = t('editor.status.saved');
     className = 'text-green-600';
   } else if (isDirty) {
-    text = STRINGS.status.unsaved;
+    text = t('editor.status.unsaved');
     className = 'text-amber-600';
   }
   if (!text) return null;

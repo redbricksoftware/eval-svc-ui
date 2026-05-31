@@ -1,26 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
 import type { ModelSelectionDTO } from '@kineticflux/shared-dto/eval/model-selection.dto';
 import { useCatalogModels } from '../../../../hooks/useCatalogModels';
-
-const STRINGS = {
-  label: 'Models',
-  required: '*',
-  addModel: '+ Add model',
-  removeModel: 'Remove',
-  noModels: 'No models available',
-  unconfigured: 'API key not configured',
-  loading: 'Loading models…',
-  catalogError: "Couldn't load model catalog",
-  retry: 'Retry',
-  providerLabels: {
-    ANTHROPIC: 'Anthropic',
-    OPENAI: 'OpenAI',
-    GEMINI: 'Gemini',
-    OLLAMA: 'Ollama',
-  } as Record<string, string>,
-  emptyError: 'At least one model is required',
-};
+import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 export interface ModelsPickerProps {
   value: ModelSelectionDTO[];
@@ -38,9 +21,12 @@ function isModelSelected(
 }
 
 export function ModelsPicker({ value, onChange, error, disabled }: ModelsPickerProps) {
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const { data: catalog, isLoading, isError, refetch } = useCatalogModels();
   const [open, setOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const providerLabelOf = (provider: string) =>
+    t(`modelsPicker.providerLabels.${provider}`, { defaultValue: provider });
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -68,9 +54,9 @@ export function ModelsPicker({ value, onChange, error, disabled }: ModelsPickerP
   return (
     <div className="space-y-2">
       <label className="block text-sm font-medium text-gray-700">
-        {STRINGS.label}{' '}
+        {t('modelsPicker.label')}{' '}
         <span className="text-red-500" aria-hidden="true">
-          {STRINGS.required}
+          {t('modelsPicker.required')}
         </span>
       </label>
 
@@ -81,14 +67,14 @@ export function ModelsPicker({ value, onChange, error, disabled }: ModelsPickerP
             key={`${provider}/${modelId}`}
             className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 text-blue-800 text-xs font-medium px-3 py-1"
           >
-            <span className="text-blue-500 text-xs">{STRINGS.providerLabels[provider] ?? provider}</span>
+            <span className="text-blue-500 text-xs">{providerLabelOf(provider)}</span>
             <span>/</span>
             <span>{modelId}</span>
             {!disabled && (
               <button
                 type="button"
                 onClick={() => handleRemove(provider, modelId)}
-                aria-label={`${STRINGS.removeModel} ${provider}/${modelId}`}
+                aria-label={t('modelsPicker.removeModelAria', { provider, modelId })}
                 className="ml-0.5 text-blue-400 hover:text-blue-700 focus-visible:outline-1 focus-visible:outline-blue-500 rounded-full"
               >
                 ×
@@ -108,36 +94,35 @@ export function ModelsPicker({ value, onChange, error, disabled }: ModelsPickerP
             aria-expanded={open}
             className="inline-flex items-center gap-1 rounded-md border border-dashed border-gray-400 px-3 py-1.5 text-sm text-gray-600 hover:border-blue-400 hover:text-blue-600 focus-visible:outline-2 focus-visible:outline-blue-500"
           >
-            {STRINGS.addModel}
+            {t('modelsPicker.addModel')}
           </button>
 
           {open && (
             <div
               role="listbox"
-              aria-label="Select model"
+              aria-label={t('modelsPicker.selectModelAria')}
               className="absolute left-0 top-full mt-1 z-50 w-72 max-h-80 overflow-y-auto rounded-md border border-gray-200 bg-white shadow-lg"
             >
               {isLoading && (
-                <div className="px-3 py-2 text-sm text-gray-400">{STRINGS.loading}</div>
+                <div className="px-3 py-2 text-sm text-gray-400">{t('modelsPicker.loading')}</div>
               )}
               {!isLoading && isError && (
                 <div className="flex items-center justify-between gap-2 px-3 py-2" role="alert">
-                  <span className="text-sm text-red-600">{STRINGS.catalogError}</span>
+                  <span className="text-sm text-red-600">{t('modelsPicker.catalogError')}</span>
                   <button
                     type="button"
                     onClick={() => refetch()}
                     className="flex-shrink-0 rounded border border-red-300 px-2 py-0.5 text-xs text-red-600 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-red-500"
                   >
-                    {STRINGS.retry}
+                    {t('modelsPicker.retry')}
                   </button>
                 </div>
               )}
               {!isLoading && !isError && !catalog?.providers?.length && (
-                <div className="px-3 py-2 text-sm text-gray-400">{STRINGS.noModels}</div>
+                <div className="px-3 py-2 text-sm text-gray-400">{t('modelsPicker.noModels')}</div>
               )}
               {catalog?.providers?.map((providerEntry) => {
-                const providerLabel =
-                  STRINGS.providerLabels[providerEntry.provider] ?? providerEntry.provider;
+                const providerLabel = providerLabelOf(providerEntry.provider);
                 const isConfigured = providerEntry.configured;
 
                 return (
@@ -151,7 +136,7 @@ export function ModelsPicker({ value, onChange, error, disabled }: ModelsPickerP
                       {providerLabel}
                       {!isConfigured && (
                         <span className="ml-1 normal-case font-normal tracking-normal text-gray-300">
-                          — {STRINGS.unconfigured}
+                          — {t('modelsPicker.unconfigured')}
                         </span>
                       )}
                     </div>
@@ -168,7 +153,7 @@ export function ModelsPicker({ value, onChange, error, disabled }: ModelsPickerP
                           aria-disabled={isDisabled}
                           disabled={isDisabled}
                           onClick={() => handleAdd(providerEntry.provider, model.modelId)}
-                          title={!isConfigured ? STRINGS.unconfigured : undefined}
+                          title={!isConfigured ? t('modelsPicker.unconfigured') : undefined}
                           className={[
                             'w-full text-left px-4 py-2 text-sm',
                             isDisabled
@@ -178,7 +163,7 @@ export function ModelsPicker({ value, onChange, error, disabled }: ModelsPickerP
                         >
                           {model.label || model.modelId}
                           {alreadySelected && (
-                            <span className="ml-2 text-blue-400 text-xs">✓ added</span>
+                            <span className="ml-2 text-blue-400 text-xs">{t('modelsPicker.addedTag')}</span>
                           )}
                         </button>
                       );
@@ -193,13 +178,13 @@ export function ModelsPicker({ value, onChange, error, disabled }: ModelsPickerP
 
       {isError && !open && (
         <p className="text-xs text-red-500" role="alert">
-          {STRINGS.catalogError}{' '}
+          {t('modelsPicker.catalogError')}{' '}
           <button
             type="button"
             onClick={() => refetch()}
             className="underline hover:no-underline focus-visible:outline-1 focus-visible:outline-red-500"
           >
-            {STRINGS.retry}
+            {t('modelsPicker.retry')}
           </button>
         </p>
       )}

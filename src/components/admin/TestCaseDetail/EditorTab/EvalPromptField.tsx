@@ -1,16 +1,10 @@
 import React from 'react';
 import type { UseFormRegister, FieldErrors } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import type { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { evalTypeRequiresJudge } from './test-case-zod-schema';
 import type { TestCaseEditForm } from './test-case-zod-schema';
-
-const STRINGS = {
-  label: 'Eval Prompt',
-  required: '(required)',
-  hiddenHelper: 'Not used for this eval mode — comparison is fully programmatic.',
-  placeholder:
-    'Describe how the judge should compare the expected and actual output. E.g. "Consider minor date formatting differences as equivalent."',
-};
+import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 export interface EvalPromptFieldProps {
   register: UseFormRegister<TestCaseEditForm>;
@@ -20,6 +14,7 @@ export interface EvalPromptFieldProps {
 }
 
 export function EvalPromptField({ register, errors, evalType, disabled }: EvalPromptFieldProps) {
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const isVisible = evalTypeRequiresJudge(evalType);
 
   if (!isVisible) {
@@ -29,14 +24,14 @@ export function EvalPromptField({ register, errors, evalType, disabled }: EvalPr
   return (
     <div className="space-y-1">
       <label htmlFor="evalPrompt" className="block text-sm font-medium text-gray-700">
-        {STRINGS.label}{' '}
+        {t('evalPrompt.label')}{' '}
         <span className="text-red-500" aria-hidden="true">*</span>
       </label>
       <textarea
         id="evalPrompt"
         rows={10}
         disabled={disabled}
-        placeholder={STRINGS.placeholder}
+        placeholder={t('evalPrompt.placeholder')}
         className={[
           'w-full rounded-md border px-3 py-2 font-mono text-sm',
           'focus:outline-none focus:ring-2 focus:ring-blue-500',

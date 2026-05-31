@@ -16,6 +16,8 @@ export type { RunCellsArgs, RunCellsResponse } from './hooks/useRunCells';
 export { useRunHistory } from './hooks/useRunHistory';
 export type { RunHistoryResponse } from './hooks/useRunHistory';
 export { useLatestRunForTestCase } from './hooks/useLatestRunForTestCase';
+export { useLatestRunsForTestCases } from './hooks/useLatestRunsForTestCases';
+export type { LatestRunsResult } from './hooks/useLatestRunsForTestCases';
 export { useRerunCell } from './hooks/useRerunCell';
 export type { RerunCellArgs } from './hooks/useRerunCell';
 export { useRerunRun } from './hooks/useRerunRun';

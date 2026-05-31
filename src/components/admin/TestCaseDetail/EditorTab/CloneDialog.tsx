@@ -1,13 +1,7 @@
 import React from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-
-const STRINGS = {
-  title: 'Clone test case',
-  description: 'Enter a name for the copy.',
-  nameLabel: 'New name',
-  cancel: 'Cancel',
-  confirm: 'Clone',
-};
+import { useTranslation } from 'react-i18next';
+import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 export interface CloneDialogProps {
   open: boolean;
@@ -53,6 +47,7 @@ function CloneDialogBody({
   pending,
   onConfirm,
 }: Pick<CloneDialogProps, 'defaultName' | 'pending' | 'onConfirm'>) {
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const [name, setName] = React.useState(defaultName);
 
   const trimmed = name.trim();
@@ -73,10 +68,10 @@ function CloneDialogBody({
       }}
     >
       <Dialog.Title className="text-lg font-semibold text-gray-900">
-        {STRINGS.title}
+        {t('cloneDialog.title')}
       </Dialog.Title>
       <Dialog.Description className="mt-1 text-sm text-gray-500">
-        {STRINGS.description}
+        {t('cloneDialog.description')}
       </Dialog.Description>
 
       <div className="mt-4 space-y-1">
@@ -84,7 +79,7 @@ function CloneDialogBody({
           htmlFor="clone-name"
           className="block text-sm font-medium text-gray-700"
         >
-          {STRINGS.nameLabel}
+          {t('cloneDialog.nameLabel')}
         </label>
         <input
           id="clone-name"
@@ -106,7 +101,7 @@ function CloneDialogBody({
             disabled={pending}
             className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50"
           >
-            {STRINGS.cancel}
+            {t('cloneDialog.cancel')}
           </button>
         </Dialog.Close>
         <button
@@ -116,7 +111,7 @@ function CloneDialogBody({
           disabled={!canConfirm}
           className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50"
         >
-          {STRINGS.confirm}
+          {t('cloneDialog.confirm')}
         </button>
       </div>
     </Dialog.Content>

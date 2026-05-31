@@ -4,6 +4,7 @@ export declare const cacheKeys: {
         readonly list: (q: Record<string, unknown>) => readonly ["evalSvc", "testCases", "list", Record<string, unknown>];
         readonly one: (id: string) => readonly ["evalSvc", "testCases", string];
         readonly latestRun: (id: string) => readonly ["evalSvc", "testCases", string, "runs", "latest"];
+        readonly latestRunsBatch: (ids: readonly string[]) => readonly ["evalSvc", "testCases", "runs", "latest", "batch", readonly string[]];
         readonly history: (id: string) => readonly ["evalSvc", "testCases", string, "runs"];
     };
     readonly runs: {

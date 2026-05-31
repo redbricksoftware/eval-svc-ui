@@ -1,13 +1,6 @@
 import React from 'react';
-
-const STRINGS = {
-  equivalent: 'Equivalent',
-  notEquivalent: 'Not Equivalent',
-  judgeLabel: 'Judge:',
-  defaultJudge: 'default',
-  nullVerdict: 'Judge has not run yet',
-  judgeUnavailable: 'Judge unavailable',
-};
+import { useTranslation } from 'react-i18next';
+import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 export interface JudgeVerdict {
   equivalent: boolean;
@@ -21,12 +14,14 @@ export interface JudgeVerdictViewProps {
 }
 
 export function JudgeVerdictView({ verdict, judgeModel, errorCode }: JudgeVerdictViewProps) {
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
+
   if (verdict === null || verdict === undefined) {
     const isUnavailable = errorCode === 'JUDGE_UNAVAILABLE';
     return (
       <div className="rounded-md border border-gray-200 bg-gray-50 px-4 py-3">
         <p className="text-sm text-gray-400">
-          {isUnavailable ? STRINGS.judgeUnavailable : STRINGS.nullVerdict}
+          {isUnavailable ? t('judgeVerdict.judgeUnavailable') : t('judgeVerdict.nullVerdict')}
         </p>
       </div>
     );
@@ -41,7 +36,7 @@ export function JudgeVerdictView({ verdict, judgeModel, errorCode }: JudgeVerdic
           : 'border-red-200 bg-red-50',
       ].join(' ')}
       role="region"
-      aria-label={verdict.equivalent ? STRINGS.equivalent : STRINGS.notEquivalent}
+      aria-label={verdict.equivalent ? t('judgeVerdict.equivalent') : t('judgeVerdict.notEquivalent')}
     >
       {/* Header */}
       <div className="flex items-center gap-2">
@@ -52,7 +47,7 @@ export function JudgeVerdictView({ verdict, judgeModel, errorCode }: JudgeVerdic
           ].join(' ')}
           aria-live="polite"
         >
-          {verdict.equivalent ? `✓ ${STRINGS.equivalent}` : `✗ ${STRINGS.notEquivalent}`}
+          {verdict.equivalent ? `✓ ${t('judgeVerdict.equivalent')}` : `✗ ${t('judgeVerdict.notEquivalent')}`}
         </span>
       </div>
 
@@ -68,7 +63,7 @@ export function JudgeVerdictView({ verdict, judgeModel, errorCode }: JudgeVerdic
 
       {/* Judge caption */}
       <p className="text-xs text-gray-400">
-        {STRINGS.judgeLabel} {judgeModel ?? STRINGS.defaultJudge}
+        {t('judgeVerdict.judgeLabel')} {judgeModel ?? t('judgeVerdict.defaultJudge')}
       </p>
     </div>
   );

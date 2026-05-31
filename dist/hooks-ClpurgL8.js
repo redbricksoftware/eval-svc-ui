@@ -32,6 +32,14 @@ var cacheKeys = {
 			"runs",
 			"latest"
 		],
+		latestRunsBatch: (ids) => [
+			"evalSvc",
+			"testCases",
+			"runs",
+			"latest",
+			"batch",
+			ids
+		],
 		history: (id) => [
 			"evalSvc",
 			"testCases",
@@ -226,6 +234,28 @@ function useLatestRunForTestCase(testCaseId) {
 		staleTime: LATEST_RUN_STALE_MS,
 		refetchOnWindowFocus: false
 	});
+}
+//#endregion
+//#region src/hooks/useLatestRunsForTestCases.ts
+var LATEST_RUNS_STALE_MS = 15e3;
+function useLatestRunsForTestCases(testCaseIds) {
+	const { http } = useEvalSvc();
+	const ids = [...new Set(testCaseIds)].sort();
+	const query = useQuery({
+		queryKey: cacheKeys.testCases.latestRunsBatch(ids),
+		queryFn: async () => {
+			return (await http.get("/runs/latest", { params: { testCaseIds: ids.join(",") } })).data;
+		},
+		enabled: ids.length > 0,
+		staleTime: LATEST_RUNS_STALE_MS,
+		refetchOnWindowFocus: false
+	});
+	const byTestCaseId = /* @__PURE__ */ new Map();
+	for (const run of query.data ?? []) byTestCaseId.set(run.testCaseId, run);
+	return {
+		byTestCaseId,
+		isLoading: ids.length > 0 && query.isLoading
+	};
 }
 //#endregion
 //#region src/hooks/useRerunCell.ts
@@ -463,6 +493,6 @@ function useUpdateEvalSettings() {
 	});
 }
 //#endregion
-export { useTestCase as _, useAddCellAndRun as a, EvalSvcContext as b, useLatestRunForTestCase as c, useRun as d, useSaveAndRun as f, useCreateTestCase as g, useUpdateTestCase as h, useCatalogModels as i, useRunHistory as l, useDeleteTestCase as m, useUpdateEvalSettings as n, useRerunRun as o, useCloneTestCase as p, useRunEventsSse as r, useRerunCell as s, useEvalSettings as t, useRunCells as u, useTestCases as v, useEvalSvc as x, cacheKeys as y };
+export { useEvalSvc as S, useCreateTestCase as _, useAddCellAndRun as a, cacheKeys as b, useLatestRunsForTestCases as c, useRunCells as d, useRun as f, useUpdateTestCase as g, useDeleteTestCase as h, useCatalogModels as i, useLatestRunForTestCase as l, useCloneTestCase as m, useUpdateEvalSettings as n, useRerunRun as o, useSaveAndRun as p, useRunEventsSse as r, useRerunCell as s, useEvalSettings as t, useRunHistory as u, useTestCase as v, EvalSvcContext as x, useTestCases as y };
 
-//# sourceMappingURL=hooks-AQszS3Ur.js.map
+//# sourceMappingURL=hooks-ClpurgL8.js.map

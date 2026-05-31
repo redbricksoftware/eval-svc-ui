@@ -5,6 +5,14 @@ import type { EvalSvcConfig } from './config';
 import { validateEvalSvcConfig } from './config';
 import { createHttpClient } from './http';
 import { EvalSvcContext, type EvalSvcContextValue } from './evalSvcContext';
+import { registerEvalSvcI18n } from '../i18n';
+
+// Register the evalSvc i18n namespace on the host's shared i18next instance as
+// soon as this module loads. eval-svc-ui doesn't own an i18next instance
+// (react-i18next is a peerDependency); it attaches its English bundle to the
+// singleton the host already initialized. Idempotent + non-destructive, so the
+// host can still override individual keys / add locales.
+registerEvalSvcI18n();
 
 function createDefaultQueryClient(): QueryClient {
   return new QueryClient({

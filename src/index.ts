@@ -8,6 +8,16 @@ export type { EvalSvcConfig, EvalSvcAuthMode } from './provider/config';
 export { parseEvalSvcError } from './errors/parseEvalSvcError';
 export type { EvalSvcError } from './errors/parseEvalSvcError';
 
+// i18n — the EvalSvcProvider auto-registers the English namespace bundle on the
+// host's shared i18next instance, so hosts normally need do nothing. These are
+// exported for hosts that want to register eagerly (e.g. at i18next init time)
+// or add their own locales for the `evalSvc` namespace.
+export {
+  registerEvalSvcI18n,
+  evalSvcEnResources,
+  EVAL_SVC_I18N_NS,
+} from './i18n';
+
 export { JsonEditor } from './components/shared/JsonEditor';
 export { EvalSvcErrorBoundary } from './components/shared/EvalSvcErrorBoundary';
 export { NotAuthorized } from './components/shared/NotAuthorized';
