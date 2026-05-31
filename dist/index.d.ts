@@ -5,6 +5,7 @@ export { useEvalSvc } from './provider/evalSvcContext';
 export type { EvalSvcConfig, EvalSvcAuthMode } from './provider/config';
 export { parseEvalSvcError } from './errors/parseEvalSvcError';
 export type { EvalSvcError } from './errors/parseEvalSvcError';
+export { registerEvalSvcI18n, evalSvcEnResources, EVAL_SVC_I18N_NS, } from './i18n';
 export { JsonEditor } from './components/shared/JsonEditor';
 export { EvalSvcErrorBoundary } from './components/shared/EvalSvcErrorBoundary';
 export { NotAuthorized } from './components/shared/NotAuthorized';

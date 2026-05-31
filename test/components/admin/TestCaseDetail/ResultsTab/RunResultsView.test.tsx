@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../../../setup';
 import { makeWrapper, makeQueryClient } from '../../../../test-utils';
@@ -137,6 +138,37 @@ describe('RunResultsView', () => {
     );
     await waitFor(() => {
       expect(screen.getByText(/↻ Re-run all/i)).toBeTruthy();
+    });
+  });
+
+  it('surfaces an inline error when Re-run all fails (no silent swallow)', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(`${baseUrl}/runs/${RUN_ID}`, () => HttpResponse.json(mockRun)),
+      http.get(`${baseUrl}/runs/${RUN_ID}/cells`, () => HttpResponse.json({ items: mockCells, nextCursor: null })),
+      http.get(`${baseUrl}/runs/${RUN_ID}/events`, () => new Response('', { status: 200 })),
+      // latest-run lookup makes this run the latest so the button is enabled
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs/latest`, () => HttpResponse.json(mockRun)),
+      // The rerun POST fails with a 503
+      http.post(`${baseUrl}/test-cases/${TEST_CASE_ID}/run`, () =>
+        HttpResponse.json({ message: 'eval-svc is busy' }, { status: 503 }),
+      ),
+    );
+    render(
+      <RunResultsView runId={RUN_ID} testCaseId={TEST_CASE_ID} onRerunAll={vi.fn()} />,
+      { wrapper: makeWrapper() },
+    );
+
+    const button = await screen.findByRole('button', { name: /Re-run all/i });
+    await user.click(button);
+
+    // The operator must get feedback — an inline error, not a silent no-op.
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toBeTruthy();
+    });
+    // Button re-enables so the operator can retry.
+    await waitFor(() => {
+      expect((button as HTMLButtonElement).disabled).toBe(false);
     });
   });
 

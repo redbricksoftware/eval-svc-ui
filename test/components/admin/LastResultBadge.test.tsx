@@ -1,18 +1,14 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { LastResultBadge } from '../../../src/components/admin/TestCases/LastResultBadge';
+import type { RunDTO } from '@kineticflux/shared-dto/eval/run.dto';
 
-// Mock the hook at the module level
-vi.mock('../../../src/hooks/useLatestRunForTestCase', () => ({
-  useLatestRunForTestCase: vi.fn(),
-}));
+// LastResultBadge is now presentational: the parent table resolves the latest
+// run for every row in ONE batch request and passes each result down as props
+// (the N+1 fix). These tests drive the badge directly via props.
 
-import { useLatestRunForTestCase } from '../../../src/hooks/useLatestRunForTestCase';
-
-const mockUseLatestRun = useLatestRunForTestCase as ReturnType<typeof vi.fn>;
-
-function makeRun(overrides = {}) {
+function makeRun(overrides: Partial<RunDTO> = {}): RunDTO {
   return {
     id: 'run1',
     testCaseId: 'tc1',
@@ -30,71 +26,59 @@ function makeRun(overrides = {}) {
     completedAt: null,
     createdAt: '2026-05-22T00:00:00Z',
     ...overrides,
-  };
+  } as RunDTO;
 }
 
 describe('LastResultBadge', () => {
   it('renders loading placeholder while fetching', () => {
-    mockUseLatestRun.mockReturnValue({ data: undefined, isLoading: true });
-    render(<LastResultBadge testCaseId="tc1" />);
+    render(<LastResultBadge run={undefined} isLoading={true} />);
     expect(screen.getByText('…')).toBeInTheDocument();
   });
 
   it('renders grey dash when no run exists', () => {
-    mockUseLatestRun.mockReturnValue({ data: null, isLoading: false });
-    render(<LastResultBadge testCaseId="tc1" />);
+    render(<LastResultBadge run={null} isLoading={false} />);
     expect(screen.getByLabelText('no runs')).toBeInTheDocument();
     expect(screen.getByText('—')).toBeInTheDocument();
   });
 
   it('renders green pill when all cells passed', () => {
-    mockUseLatestRun.mockReturnValue({
-      data: makeRun({ passedCells: 3, failedCells: 0, erroredCells: 0, totalCells: 3 }),
-      isLoading: false,
-    });
-    const { container } = render(<LastResultBadge testCaseId="tc1" />);
+    const { container } = render(
+      <LastResultBadge
+        run={makeRun({ passedCells: 3, failedCells: 0, erroredCells: 0, totalCells: 3 })}
+        isLoading={false}
+      />,
+    );
     expect(screen.getByText('3/3')).toBeInTheDocument();
     const badge = container.querySelector('[aria-label]');
     expect(badge?.className).toContain('green');
   });
 
   it('renders red pill when some cells failed', () => {
-    mockUseLatestRun.mockReturnValue({
-      data: makeRun({ passedCells: 1, failedCells: 1, erroredCells: 0, totalCells: 2 }),
-      isLoading: false,
-    });
-    const { container } = render(<LastResultBadge testCaseId="tc1" />);
+    const { container } = render(
+      <LastResultBadge
+        run={makeRun({ passedCells: 1, failedCells: 1, erroredCells: 0, totalCells: 2 })}
+        isLoading={false}
+      />,
+    );
     expect(screen.getByText('1/2')).toBeInTheDocument();
     const badge = container.querySelector('[aria-label]');
     expect(badge?.className).toContain('red');
   });
 
   it('renders red FAILED pill when run status is FAILED', () => {
-    mockUseLatestRun.mockReturnValue({
-      data: makeRun({ status: 'FAILED' }),
-      isLoading: false,
-    });
-    render(<LastResultBadge testCaseId="tc1" />);
+    render(<LastResultBadge run={makeRun({ status: 'FAILED' })} isLoading={false} />);
     expect(screen.getByLabelText('run failed')).toBeInTheDocument();
     expect(screen.getByText('FAILED')).toBeInTheDocument();
   });
 
   it('renders yellow running pill when run is RUNNING', () => {
-    mockUseLatestRun.mockReturnValue({
-      data: makeRun({ status: 'RUNNING' }),
-      isLoading: false,
-    });
-    render(<LastResultBadge testCaseId="tc1" />);
+    render(<LastResultBadge run={makeRun({ status: 'RUNNING' })} isLoading={false} />);
     expect(screen.getByLabelText(/run running/i)).toBeInTheDocument();
     expect(screen.getByText('running…')).toBeInTheDocument();
   });
 
   it('renders yellow pending pill when run is PENDING', () => {
-    mockUseLatestRun.mockReturnValue({
-      data: makeRun({ status: 'PENDING' }),
-      isLoading: false,
-    });
-    render(<LastResultBadge testCaseId="tc1" />);
+    render(<LastResultBadge run={makeRun({ status: 'PENDING' })} isLoading={false} />);
     expect(screen.getByLabelText(/run pending/i)).toBeInTheDocument();
     expect(screen.getByText('pending…')).toBeInTheDocument();
   });

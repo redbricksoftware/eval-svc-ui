@@ -1,0 +1,344 @@
+import { default as i18next } from 'i18next';
+/**
+ * The i18next namespace this component library registers its strings under.
+ * Components call `useTranslation(EVAL_SVC_I18N_NS)` and key into this bundle.
+ */
+export declare const EVAL_SVC_I18N_NS = "evalSvc";
+/**
+ * English (default/fallback) resource bundle for the evalSvc namespace. Exported
+ * so the host app (`web/`) can pre-register it at i18next init time if it
+ * prefers eager registration over the provider-driven path below — and so tests
+ * can seed a bare i18next instance with it.
+ */
+export declare const evalSvcEnResources: {
+    console: {
+        tabs: {
+            testCases: string;
+            settings: string;
+        };
+        navAriaLabel: string;
+    };
+    list: {
+        pageTitle: string;
+        newButton: string;
+        filters: {
+            searchPlaceholder: string;
+            evalTypeAll: string;
+            tagsPlaceholder: string;
+            enabledOnly: string;
+        };
+        loadMore: string;
+        empty: {
+            heading: string;
+            cta: string;
+        };
+        loading: string;
+        error: string;
+    };
+    table: {
+        columns: {
+            name: string;
+            evalType: string;
+            models: string;
+            tags: string;
+            lastResult: string;
+            enabled: string;
+            actions: string;
+        };
+        actions: {
+            open: string;
+            run: string;
+        };
+        openAria: string;
+        runAria: string;
+        enabled: string;
+        disabled: string;
+    };
+    modelsChips: {
+        overflowLabel: string;
+    };
+    lastResult: {
+        loading: string;
+        noRuns: string;
+        noRunsAria: string;
+        running: string;
+        pending: string;
+        failed: string;
+        runStatusAria: string;
+        runFailedAria: string;
+        passedAria: string;
+    };
+    detail: {
+        tabs: {
+            editor: string;
+            results: string;
+            history: string;
+        };
+        backToList: string;
+        backToListAria: string;
+        liveLabel: string;
+        tablistAria: string;
+    };
+    editor: {
+        labels: {
+            name: string;
+            description: string;
+            systemPrompt: string;
+            userPrompt: string;
+            evalType: string;
+            tags: string;
+            enabled: string;
+        };
+        placeholders: {
+            name: string;
+            description: string;
+            systemPrompt: string;
+            userPrompt: string;
+            tags: string;
+        };
+        buttons: {
+            cancel: string;
+            clone: string;
+            save: string;
+            saveAndRun: string;
+        };
+        errors: {
+            saveFailed: string;
+            saveAndRunFailed: string;
+            cloneFailed: string;
+            savedButRunFailed: string;
+        };
+        status: {
+            unsaved: string;
+            saving: string;
+            saved: string;
+        };
+        beforeUnloadPrompt: string;
+        loading: string;
+    };
+    evalTypePicker: {
+        evalTypeLabel: string;
+        optionAria: string;
+        labels: {
+            JSON_EXACT: string;
+            JSON_SCHEMA_ONLY: string;
+            JSON_REQUIRED_EXACT: string;
+            JSON_REQUIRED_CLOSE: string;
+            JSON_EXACT_SHAPE_CLOSE: string;
+            AGENT: string;
+        };
+        descriptions: {
+            JSON_EXACT: string;
+            JSON_SCHEMA_ONLY: string;
+            JSON_REQUIRED_EXACT: string;
+            JSON_REQUIRED_CLOSE: string;
+            JSON_EXACT_SHAPE_CLOSE: string;
+            AGENT: string;
+        };
+    };
+    expectedJson: {
+        label: string;
+        required: string;
+        optional: string;
+        invalidJson: string;
+        agentHelper: string;
+    };
+    evalPrompt: {
+        label: string;
+        required: string;
+        hiddenHelper: string;
+        placeholder: string;
+    };
+    inputData: {
+        label: string;
+        toggleText: string;
+        toggleJson: string;
+        placeholder: string;
+        formatGroupAria: string;
+    };
+    modelsPicker: {
+        label: string;
+        required: string;
+        addModel: string;
+        removeModel: string;
+        removeModelAria: string;
+        noModels: string;
+        unconfigured: string;
+        loading: string;
+        catalogError: string;
+        retry: string;
+        selectModelAria: string;
+        addedTag: string;
+        emptyError: string;
+        providerLabels: {
+            ANTHROPIC: string;
+            OPENAI: string;
+            GEMINI: string;
+            OLLAMA: string;
+        };
+    };
+    cloneDialog: {
+        title: string;
+        description: string;
+        nameLabel: string;
+        cancel: string;
+        confirm: string;
+    };
+    results: {
+        rerunAll: string;
+        runAll: string;
+        runRow: string;
+        passedOf: string;
+        failedCount: string;
+        erroredCount: string;
+        totalCost: string;
+        triggeredBy: string;
+        startedAt: string;
+        unknown: string;
+        loading: string;
+        waitingForCells: string;
+        notYetTested: string;
+        notYetTestedHistoricalHint: string;
+        errorModelNotInConfig: string;
+        errorDuplicateCell: string;
+        errorGeneric: string;
+        providerLabels: {
+            ANTHROPIC: string;
+            OPENAI: string;
+            GEMINI: string;
+            OLLAMA: string;
+        };
+        runStatus: {
+            PENDING: string;
+            RUNNING: string;
+            COMPLETED: string;
+            FAILED: string;
+        };
+    };
+    modelResult: {
+        rerun: string;
+        expand: string;
+        collapse: string;
+        running: string;
+        statusLabels: {
+            PENDING: string;
+            RUNNING: string;
+            PASSED: string;
+            FAILED: string;
+            ERRORED: string;
+            SKIPPED: string;
+        };
+        unknownStatus: string;
+        providerLabels: {
+            ANTHROPIC: string;
+            OPENAI: string;
+            GEMINI: string;
+            OLLAMA: string;
+        };
+        rawOutput: string;
+        noRawOutput: string;
+        metrics: string;
+        statusAria: string;
+        expandToggleAria: string;
+        rerunAria: string;
+        latencyAria: string;
+        tokensAria: string;
+        costAria: string;
+        defaultFailureCode: string;
+        unknownErrorCode: string;
+    };
+    judgeVerdict: {
+        equivalent: string;
+        notEquivalent: string;
+        judgeLabel: string;
+        defaultJudge: string;
+        nullVerdict: string;
+        judgeUnavailable: string;
+    };
+    diff: {
+        expected: string;
+        captured: string;
+        missingKeys: string;
+        extraKeys: string;
+        diffPaths: string;
+        noDiff: string;
+    };
+    history: {
+        columns: {
+            startedAt: string;
+            status: string;
+            passedOf: string;
+            erroredCells: string;
+            totalCost: string;
+            triggeredBy: string;
+        };
+        empty: string;
+        loadMore: string;
+        loading: string;
+        tableAria: string;
+        rowAria: string;
+        statusLabels: {
+            PENDING: string;
+            RUNNING: string;
+            COMPLETED: string;
+            FAILED: string;
+        };
+    };
+    settings: {
+        title: string;
+        judgeSection: string;
+        apiKeysSection: string;
+        ollamaSection: string;
+        judgeProviderLabel: string;
+        judgeModelLabel: string;
+        judgeModelRequired: string;
+        ollamaUrlLabel: string;
+        anthropicKeyLabel: string;
+        openaiKeyLabel: string;
+        geminiKeyLabel: string;
+        saveButton: string;
+        saving: string;
+        saved: string;
+        loading: string;
+        loadError: string;
+        retry: string;
+        keyStored: string;
+        keyEditing: string;
+        keyClear: string;
+        keyClearAria: string;
+        keyMarkedForClear: string;
+        keyWillClearOnSave: string;
+        replace: string;
+        set: string;
+        cancel: string;
+        undo: string;
+        keyHintEmpty: string;
+        keyHintStored: string;
+        providerHint: string;
+        providers: {
+            anthropic: string;
+            openai: string;
+            gemini: string;
+            ollamaLocal: string;
+        };
+        dash: string;
+    };
+};
+/**
+ * Register the evalSvc namespace bundle on the host's i18next instance.
+ *
+ * eval-svc-ui is a COMPONENT LIBRARY: it does NOT own / initialize an i18next
+ * instance (`react-i18next` is a peerDependency). The host (`web/`) initializes
+ * the singleton i18next via `initReactI18next` before first render; we attach
+ * our namespace to whatever instance is passed (defaulting to the shared
+ * `i18next` singleton that `react-i18next`'s `useTranslation` reads from).
+ *
+ * Idempotent + non-destructive: `addResourceBundle(lng, ns, res, deep=true,
+ * overwrite=false)` deep-merges and never clobbers host-provided overrides, so
+ * calling this on every provider mount is safe. Only the English bundle is
+ * shipped here; the host supplies any additional locales for the `evalSvc`
+ * namespace (mirroring how `web/` adds per-locale bundles for its own
+ * namespaces).
+ */
+export declare function registerEvalSvcI18n(instance?: typeof i18next): void;
+//# sourceMappingURL=index.d.ts.map

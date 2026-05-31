@@ -1,25 +1,7 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
-
-const STRINGS = {
-  evalTypeLabel: 'Eval type',
-  labels: {
-    [EvalTypeENUM.JSON_EXACT]: 'JSON Exact',
-    [EvalTypeENUM.JSON_SCHEMA_ONLY]: 'Schema Only',
-    [EvalTypeENUM.JSON_REQUIRED_EXACT]: 'Required Exact',
-    [EvalTypeENUM.JSON_REQUIRED_CLOSE]: 'Required Close',
-    [EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE]: 'Exact Shape Close',
-    [EvalTypeENUM.AGENT]: 'Agent',
-  } as Record<EvalTypeENUM, string>,
-  descriptions: {
-    [EvalTypeENUM.JSON_EXACT]: 'Deep-equal comparison, no extras or missing',
-    [EvalTypeENUM.JSON_SCHEMA_ONLY]: 'Key-set equality (recursive), no extras',
-    [EvalTypeENUM.JSON_REQUIRED_EXACT]: 'Required keys with exact values, extras allowed',
-    [EvalTypeENUM.JSON_REQUIRED_CLOSE]: 'Required keys present + judge compares values',
-    [EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE]: 'Shape matches + judge compares values',
-    [EvalTypeENUM.AGENT]: 'Judge evaluates output against eval prompt',
-  } as Record<EvalTypeENUM, string>,
-};
+import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 const EVAL_TYPES: EvalTypeENUM[] = [
   EvalTypeENUM.JSON_EXACT,
@@ -37,17 +19,20 @@ export interface EvalTypePickerProps {
 }
 
 export function EvalTypePicker({ value, onChange, disabled = false }: EvalTypePickerProps) {
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
   return (
-    <div role="radiogroup" aria-label={STRINGS.evalTypeLabel} className="flex flex-wrap gap-2">
+    <div role="radiogroup" aria-label={t('evalTypePicker.evalTypeLabel')} className="flex flex-wrap gap-2">
       {EVAL_TYPES.map((type) => {
         const isSelected = value === type;
+        const label = t(`evalTypePicker.labels.${type}`);
+        const description = t(`evalTypePicker.descriptions.${type}`);
         return (
           <button
             key={type}
             type="button"
             role="radio"
             aria-checked={isSelected}
-            aria-label={`${STRINGS.labels[type]}: ${STRINGS.descriptions[type]}`}
+            aria-label={t('evalTypePicker.optionAria', { label, description })}
             disabled={disabled}
             onClick={() => onChange(type)}
             className={[
@@ -61,7 +46,7 @@ export function EvalTypePicker({ value, onChange, disabled = false }: EvalTypePi
               .filter(Boolean)
               .join(' ')}
           >
-            {STRINGS.labels[type]}
+            {label}
           </button>
         );
       })}

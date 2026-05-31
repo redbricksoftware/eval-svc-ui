@@ -1,14 +1,9 @@
 import React, { useState } from 'react';
 import type { UseFormRegister } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { JsonEditor } from '../../../shared/JsonEditor';
 import type { TestCaseEditForm } from './test-case-zod-schema';
-
-const STRINGS = {
-  label: 'Input Data',
-  toggleText: 'Text',
-  toggleJson: 'JSON',
-  placeholder: 'Enter the input payload the model will receive…',
-};
+import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 export interface InputDataFieldProps {
   register: UseFormRegister<TestCaseEditForm>;
@@ -18,6 +13,7 @@ export interface InputDataFieldProps {
 }
 
 export function InputDataField({ register, value, onChange, disabled }: InputDataFieldProps) {
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const [mode, setMode] = useState<'text' | 'json'>('text');
 
   // Register the field with react-hook-form but override onChange/value
@@ -28,11 +24,11 @@ export function InputDataField({ register, value, onChange, disabled }: InputDat
     <div className="space-y-1">
       <div className="flex items-center justify-between">
         <label htmlFor="inputData" className="block text-sm font-medium text-gray-700">
-          {STRINGS.label}
+          {t('inputData.label')}
         </label>
         <div
           role="group"
-          aria-label="Input data format"
+          aria-label={t('inputData.formatGroupAria')}
           className="inline-flex rounded-md border border-gray-300 overflow-hidden text-xs"
         >
           <button
@@ -46,7 +42,7 @@ export function InputDataField({ register, value, onChange, disabled }: InputDat
                 : 'bg-white text-gray-600 hover:bg-gray-50',
             ].join(' ')}
           >
-            {STRINGS.toggleText}
+            {t('inputData.toggleText')}
           </button>
           <button
             type="button"
@@ -59,7 +55,7 @@ export function InputDataField({ register, value, onChange, disabled }: InputDat
                 : 'bg-white text-gray-600 hover:bg-gray-50',
             ].join(' ')}
           >
-            {STRINGS.toggleJson}
+            {t('inputData.toggleJson')}
           </button>
         </div>
       </div>
@@ -76,7 +72,7 @@ export function InputDataField({ register, value, onChange, disabled }: InputDat
           id="inputData"
           rows={6}
           disabled={disabled}
-          placeholder={STRINGS.placeholder}
+          placeholder={t('inputData.placeholder')}
           value={value}
           ref={ref}
           {...registerRest}

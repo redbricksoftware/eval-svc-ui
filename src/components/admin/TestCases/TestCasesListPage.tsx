@@ -1,28 +1,12 @@
 import React, { useState, useReducer, useEffect } from 'react';
 import { useNavigate } from 'react-router';
+import { useTranslation } from 'react-i18next';
 import type { TestCaseDTO } from '@kineticflux/shared-dto/eval/test-case.dto';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import type { TestCasesListArgs } from '../../../hooks/useTestCases';
 import { useTestCases } from '../../../hooks/useTestCases';
+import { EVAL_SVC_I18N_NS } from '../../../i18n';
 import { TestCasesTable } from './TestCasesTable';
-
-const STRINGS = {
-  pageTitle: 'Test Cases',
-  newButton: '+ New Test Case',
-  filters: {
-    searchPlaceholder: 'Search by name…',
-    evalTypeAll: 'All eval types',
-    tagsPlaceholder: 'Tags (comma-separated)',
-    enabledOnly: 'Enabled only',
-  },
-  loadMore: 'Load more',
-  empty: {
-    heading: 'No test cases yet.',
-    cta: 'Create your first.',
-  },
-  loading: 'Loading…',
-  error: 'Failed to load test cases.',
-};
 
 const EVAL_TYPE_OPTIONS = Object.values(EvalTypeENUM);
 
@@ -79,6 +63,7 @@ export interface TestCasesListPageProps {
 
 export function TestCasesListPage({ onCreateNew }: TestCasesListPageProps) {
   const navigate = useNavigate();
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
 
   const [search, setSearch] = useState('');
   const [evalType, setEvalType] = useState('');
@@ -159,13 +144,13 @@ export function TestCasesListPage({ onCreateNew }: TestCasesListPageProps) {
     <div className="flex flex-col gap-6 p-6">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-gray-900">{STRINGS.pageTitle}</h1>
+        <h1 className="text-2xl font-semibold text-gray-900">{t('list.pageTitle')}</h1>
         <button
           type="button"
           onClick={handleCreateNew}
           className="inline-flex items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors"
         >
-          {STRINGS.newButton}
+          {t('list.newButton')}
         </button>
       </div>
 
@@ -175,17 +160,17 @@ export function TestCasesListPage({ onCreateNew }: TestCasesListPageProps) {
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder={STRINGS.filters.searchPlaceholder}
-          aria-label={STRINGS.filters.searchPlaceholder}
+          placeholder={t('list.filters.searchPlaceholder')}
+          aria-label={t('list.filters.searchPlaceholder')}
           className="rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 min-w-[200px]"
         />
         <select
           value={evalType}
           onChange={(e) => setEvalType(e.target.value)}
-          aria-label={STRINGS.filters.evalTypeAll}
+          aria-label={t('list.filters.evalTypeAll')}
           className="rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
         >
-          <option value="">{STRINGS.filters.evalTypeAll}</option>
+          <option value="">{t('list.filters.evalTypeAll')}</option>
           {EVAL_TYPE_OPTIONS.map((type) => (
             <option key={type} value={type}>
               {type}
@@ -196,8 +181,8 @@ export function TestCasesListPage({ onCreateNew }: TestCasesListPageProps) {
           type="text"
           value={tagsInput}
           onChange={(e) => setTagsInput(e.target.value)}
-          placeholder={STRINGS.filters.tagsPlaceholder}
-          aria-label={STRINGS.filters.tagsPlaceholder}
+          placeholder={t('list.filters.tagsPlaceholder')}
+          aria-label={t('list.filters.tagsPlaceholder')}
           className="rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 min-w-[180px]"
         />
         <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
@@ -207,28 +192,28 @@ export function TestCasesListPage({ onCreateNew }: TestCasesListPageProps) {
             onChange={(e) => setEnabledOnly(e.target.checked)}
             className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
           />
-          {STRINGS.filters.enabledOnly}
+          {t('list.filters.enabledOnly')}
         </label>
       </div>
 
       {/* Table / states */}
       {isError && (
         <p role="alert" className="text-sm text-red-600">
-          {STRINGS.error}
+          {t('list.error')}
         </p>
       )}
 
       {isLoading && allItems.length === 0 ? (
-        <p className="text-sm text-gray-500">{STRINGS.loading}</p>
+        <p className="text-sm text-gray-500">{t('list.loading')}</p>
       ) : allItems.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">
-          <p className="text-gray-500 text-sm">{STRINGS.empty.heading}</p>
+          <p className="text-gray-500 text-sm">{t('list.empty.heading')}</p>
           <button
             type="button"
             onClick={handleCreateNew}
             className="mt-2 text-sm text-blue-600 hover:underline"
           >
-            {STRINGS.empty.cta}
+            {t('list.empty.cta')}
           </button>
         </div>
       ) : (
@@ -248,7 +233,7 @@ export function TestCasesListPage({ onCreateNew }: TestCasesListPageProps) {
             disabled={isLoading}
             className="rounded-md border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50 transition-colors"
           >
-            {STRINGS.loadMore}
+            {t('list.loadMore')}
           </button>
         </div>
       )}

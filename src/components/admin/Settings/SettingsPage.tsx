@@ -1,50 +1,21 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
 import type { UpdateEvalSettingsDTO } from '@kineticflux/shared-dto/eval/eval-settings.dto';
 import {
   useEvalSettings,
   useUpdateEvalSettings,
 } from '../../../hooks/useEvalSettings';
+import { EVAL_SVC_I18N_NS } from '../../../i18n';
 
-const STRINGS = {
-  title: 'Settings',
-  judgeSection: 'Judge model',
-  apiKeysSection: 'Provider API keys',
-  ollamaSection: 'Ollama',
-  judgeProviderLabel: 'Provider',
-  judgeModelLabel: 'Model ID',
-  judgeModelRequired: 'A judge model ID is required.',
-  ollamaUrlLabel: 'Base URL',
-  anthropicKeyLabel: 'Anthropic API key',
-  openaiKeyLabel: 'OpenAI API key',
-  geminiKeyLabel: 'Gemini API key',
-  saveButton: 'Save changes',
-  saving: 'Saving…',
-  saved: 'Saved',
-  loading: 'Loading settings…',
-  loadError: "Couldn't load settings.",
-  keyStored: '•••••••• (stored)',
-  keyEditing: 'Enter new key',
-  keyClear: 'Clear stored key',
-  keyMarkedForClear: 'Will be cleared on Save',
-  keyWillClearOnSave: 'The stored key will be removed when you click Save.',
-  replace: 'Replace',
-  set: 'Set',
-  cancel: 'Cancel',
-  undo: 'Undo',
-  keyHintEmpty:
-    'Not set. Enter a key here to enable this provider.',
-  keyHintStored:
-    'A key is stored. Enter a new value to replace it, or click Clear.',
-  providerHint:
-    'The judge LLM that scores JSON_REQUIRED_CLOSE / JSON_EXACT_SHAPE_CLOSE / AGENT cells. Switching providers takes effect immediately on the next run — no restart required.',
-};
-
-const PROVIDERS: { value: EvalProviderENUM; label: string }[] = [
-  { value: EvalProviderENUM.ANTHROPIC, label: 'Anthropic' },
-  { value: EvalProviderENUM.OPENAI, label: 'OpenAI' },
-  { value: EvalProviderENUM.GEMINI, label: 'Gemini' },
-  { value: EvalProviderENUM.OLLAMA, label: 'Ollama (local)' },
+// Provider order + their i18n label keys. Labels are resolved through t() at
+// render so they translate; the order/value pairing stays code-side.
+const PROVIDERS: { value: EvalProviderENUM; labelKey: string }[] = [
+  { value: EvalProviderENUM.ANTHROPIC, labelKey: 'settings.providers.anthropic' },
+  { value: EvalProviderENUM.OPENAI, labelKey: 'settings.providers.openai' },
+  { value: EvalProviderENUM.GEMINI, labelKey: 'settings.providers.gemini' },
+  { value: EvalProviderENUM.OLLAMA, labelKey: 'settings.providers.ollamaLocal' },
 ];
 
 // `null`        = "field is closed, key state unchanged from server."
@@ -63,6 +34,7 @@ interface KeyFieldState {
 }
 
 export function SettingsPage() {
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const { data, isLoading, isError, refetch } = useEvalSettings();
   const mutation = useUpdateEvalSettings();
 
@@ -96,7 +68,7 @@ export function SettingsPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12 text-sm text-gray-400">
-        {STRINGS.loading}
+        {t('settings.loading')}
       </div>
     );
   }
@@ -104,13 +76,13 @@ export function SettingsPage() {
   if (isError || !data) {
     return (
       <div className="m-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-        {STRINGS.loadError}
+        {t('settings.loadError')}
         <button
           type="button"
           onClick={() => refetch()}
           className="ml-3 cursor-pointer text-red-800 underline focus-visible:outline-2 focus-visible:outline-blue-500"
         >
-          Retry
+          {t('settings.retry')}
         </button>
       </div>
     );
@@ -160,20 +132,20 @@ export function SettingsPage() {
   return (
     <div className="mx-auto max-w-3xl px-6 py-8" data-testid="settings-page">
       <h1 className="text-2xl font-semibold text-gray-900 mb-6">
-        {STRINGS.title}
+        {t('settings.title')}
       </h1>
 
       <form onSubmit={handleSave} className="space-y-8">
         {/* Judge model */}
         <section className="rounded-md border border-gray-200 bg-white px-5 py-4 space-y-3">
           <h2 className="text-sm font-semibold text-gray-700">
-            {STRINGS.judgeSection}
+            {t('settings.judgeSection')}
           </h2>
-          <p className="text-xs text-gray-500">{STRINGS.providerHint}</p>
+          <p className="text-xs text-gray-500">{t('settings.providerHint')}</p>
           <div className="space-y-3">
             <label className="block">
               <span className="block text-xs font-medium text-gray-600 mb-1">
-                {STRINGS.judgeProviderLabel}
+                {t('settings.judgeProviderLabel')}
               </span>
               <select
                 value={judgeProvider}
@@ -184,14 +156,14 @@ export function SettingsPage() {
               >
                 {PROVIDERS.map((p) => (
                   <option key={p.value} value={p.value}>
-                    {p.label}
+                    {t(p.labelKey)}
                   </option>
                 ))}
               </select>
             </label>
             <label className="block">
               <span className="block text-xs font-medium text-gray-600 mb-1">
-                {STRINGS.judgeModelLabel}
+                {t('settings.judgeModelLabel')}
               </span>
               <input
                 type="text"
@@ -203,7 +175,7 @@ export function SettingsPage() {
               />
               {!judgeModelValid && (
                 <span className="mt-1 block text-xs text-red-600" role="alert">
-                  {STRINGS.judgeModelRequired}
+                  {t('settings.judgeModelRequired')}
                 </span>
               )}
             </label>
@@ -213,11 +185,11 @@ export function SettingsPage() {
         {/* Ollama URL */}
         <section className="rounded-md border border-gray-200 bg-white px-5 py-4 space-y-3">
           <h2 className="text-sm font-semibold text-gray-700">
-            {STRINGS.ollamaSection}
+            {t('settings.ollamaSection')}
           </h2>
           <label className="block">
             <span className="block text-xs font-medium text-gray-600 mb-1">
-              {STRINGS.ollamaUrlLabel}
+              {t('settings.ollamaUrlLabel')}
             </span>
             <input
               type="text"
@@ -232,25 +204,28 @@ export function SettingsPage() {
         {/* API keys */}
         <section className="rounded-md border border-gray-200 bg-white px-5 py-4 space-y-4">
           <h2 className="text-sm font-semibold text-gray-700">
-            {STRINGS.apiKeysSection}
+            {t('settings.apiKeysSection')}
           </h2>
           <ApiKeyField
-            label={STRINGS.anthropicKeyLabel}
+            label={t('settings.anthropicKeyLabel')}
             isStored={data.hasAnthropicKey}
             state={anthropicKey}
             setState={setAnthropicKey}
+            t={t}
           />
           <ApiKeyField
-            label={STRINGS.openaiKeyLabel}
+            label={t('settings.openaiKeyLabel')}
             isStored={data.hasOpenaiKey}
             state={openaiKey}
             setState={setOpenaiKey}
+            t={t}
           />
           <ApiKeyField
-            label={STRINGS.geminiKeyLabel}
+            label={t('settings.geminiKeyLabel')}
             isStored={data.hasGeminiKey}
             state={geminiKey}
             setState={setGeminiKey}
+            t={t}
           />
         </section>
 
@@ -260,10 +235,10 @@ export function SettingsPage() {
             disabled={mutation.isPending || !judgeModelValid}
             className="cursor-pointer rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-white"
           >
-            {mutation.isPending ? STRINGS.saving : STRINGS.saveButton}
+            {mutation.isPending ? t('settings.saving') : t('settings.saveButton')}
           </button>
           {mutation.isSuccess && !mutation.isPending && (
-            <span className="text-sm text-green-600">{STRINGS.saved}</span>
+            <span className="text-sm text-green-600">{t('settings.saved')}</span>
           )}
           {mutation.isError && (
             <span className="text-sm text-red-600">
@@ -281,9 +256,10 @@ interface ApiKeyFieldProps {
   isStored: boolean;
   state: KeyFieldState;
   setState: (s: KeyFieldState) => void;
+  t: TFunction;
 }
 
-function ApiKeyField({ label, isStored, state, setState }: ApiKeyFieldProps) {
+function ApiKeyField({ label, isStored, state, setState, t }: ApiKeyFieldProps) {
   const willClear = state.pending === CLEAR_SENTINEL;
   // "editing" = the password input is open. The Clear sentinel is NOT editing —
   // it shows a "will clear on Save" notice with an Undo affordance instead.
@@ -301,7 +277,7 @@ function ApiKeyField({ label, isStored, state, setState }: ApiKeyFieldProps) {
             type="password"
             value={typeof state.pending === 'string' ? state.pending : ''}
             onChange={(e) => setState({ pending: e.target.value })}
-            placeholder={STRINGS.keyEditing}
+            placeholder={t('settings.keyEditing')}
             aria-label={label}
             className="block flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
           />
@@ -310,51 +286,51 @@ function ApiKeyField({ label, isStored, state, setState }: ApiKeyFieldProps) {
             onClick={() => setState({ pending: null })}
             className="cursor-pointer rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-100"
           >
-            {STRINGS.cancel}
+            {t('settings.cancel')}
           </button>
         </div>
       ) : willClear ? (
         <div className="flex items-center gap-2">
           <span className="flex-1 text-sm text-red-600 font-mono">
-            {STRINGS.keyMarkedForClear}
+            {t('settings.keyMarkedForClear')}
           </span>
           <button
             type="button"
             onClick={() => setState({ pending: null })}
             className="cursor-pointer rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-100"
           >
-            {STRINGS.undo}
+            {t('settings.undo')}
           </button>
         </div>
       ) : (
         <div className="flex items-center gap-2">
           <span className="flex-1 text-sm text-gray-500 font-mono">
-            {isStored ? STRINGS.keyStored : '—'}
+            {isStored ? t('settings.keyStored') : t('settings.dash')}
           </span>
           <button
             type="button"
             onClick={() => setState({ pending: '' })}
             className="cursor-pointer rounded px-2 py-1 text-xs border border-gray-300 text-gray-700 hover:bg-gray-100"
           >
-            {isStored ? STRINGS.replace : STRINGS.set}
+            {isStored ? t('settings.replace') : t('settings.set')}
           </button>
           {isStored && (
             <button
               type="button"
               onClick={() => setState({ pending: CLEAR_SENTINEL })}
               className="cursor-pointer rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50"
-              aria-label={`${STRINGS.keyClear}: ${label}`}
+              aria-label={t('settings.keyClearAria', { label, action: t('settings.keyClear') })}
             >
-              {STRINGS.keyClear}
+              {t('settings.keyClear')}
             </button>
           )}
         </div>
       )}
       {willClear && (
-        <p className="mt-1 text-xs text-red-600">{STRINGS.keyWillClearOnSave}</p>
+        <p className="mt-1 text-xs text-red-600">{t('settings.keyWillClearOnSave')}</p>
       )}
       {!editing && !willClear && !isStored && (
-        <p className="mt-1 text-xs text-gray-400">{STRINGS.keyHintEmpty}</p>
+        <p className="mt-1 text-xs text-gray-400">{t('settings.keyHintEmpty')}</p>
       )}
     </div>
   );

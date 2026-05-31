@@ -22,24 +22,16 @@
  */
 import React, { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useTranslation } from 'react-i18next';
 import { useLatestRunForTestCase } from '../../../hooks/useLatestRunForTestCase';
 import { useRunHistory } from '../../../hooks/useRunHistory';
 import { EvalRunStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-status.enum';
+import { EVAL_SVC_I18N_NS } from '../../../i18n';
 
 // Stub imports — Subagent 3b replaces these with real components from their directories
 import { EditorTab } from './EditorTab/index';
 import { ResultsTab } from './ResultsTab/index';
 import { HistoryTab } from './HistoryTab/index';
-
-const STRINGS = {
-  tabs: {
-    editor: 'Editor',
-    results: 'Results',
-    history: 'History',
-  },
-  backToList: '← Back to list',
-  liveLabel: 'live',
-};
 
 type ActiveTab = 'editor' | 'results' | 'history';
 // Visual / keyboard order. Results is first so the operator lands on it when
@@ -55,6 +47,7 @@ export interface TestCaseDetailPageProps {
 export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetailPageProps) {
   const resolvedMode: 'create' | 'edit' = testCaseId ? mode : 'create';
   const navigate = useNavigate();
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab') as ActiveTab | null;
@@ -181,15 +174,15 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
           to=".."
           relative="path"
           className="mr-4 text-sm text-gray-500 hover:text-gray-800 focus-visible:outline-2 focus-visible:outline-blue-500 shrink-0"
-          aria-label="Back to test cases list"
+          aria-label={t('detail.backToListAria')}
         >
-          {STRINGS.backToList}
+          {t('detail.backToList')}
         </Link>
 
         {/* Tab list */}
         <div
           role="tablist"
-          aria-label="Test case detail tabs"
+          aria-label={t('detail.tablistAria')}
           className="flex items-center gap-0"
           onKeyDown={handleTablistKeyDown}
         >
@@ -199,10 +192,10 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
             active={activeTab === 'results'}
             disabled={resultsDisabled}
             onClick={() => !resultsDisabled && setActiveTab('results')}
-            badge={isLiveRun ? STRINGS.liveLabel : undefined}
+            badge={isLiveRun ? t('detail.liveLabel') : undefined}
             ref={(el) => { tabRefs.current.results = el; }}
           >
-            {STRINGS.tabs.results}
+            {t('detail.tabs.results')}
           </TabButton>
           <TabButton
             id="tab-editor"
@@ -211,7 +204,7 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
             onClick={() => setActiveTab('editor')}
             ref={(el) => { tabRefs.current.editor = el; }}
           >
-            {STRINGS.tabs.editor}
+            {t('detail.tabs.editor')}
           </TabButton>
           <TabButton
             id="tab-history"
@@ -221,7 +214,7 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
             onClick={() => !historyDisabled && setActiveTab('history')}
             ref={(el) => { tabRefs.current.history = el; }}
           >
-            {STRINGS.tabs.history}
+            {t('detail.tabs.history')}
           </TabButton>
         </div>
       </div>

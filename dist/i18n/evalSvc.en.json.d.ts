@@ -1,0 +1,317 @@
+declare const _default: {
+  "console": {
+    "tabs": {
+      "testCases": "Test Cases",
+      "settings": "Settings"
+    },
+    "navAriaLabel": "Eval admin navigation"
+  },
+  "list": {
+    "pageTitle": "Test Cases",
+    "newButton": "+ New Test Case",
+    "filters": {
+      "searchPlaceholder": "Search by name…",
+      "evalTypeAll": "All eval types",
+      "tagsPlaceholder": "Tags (comma-separated)",
+      "enabledOnly": "Enabled only"
+    },
+    "loadMore": "Load more",
+    "empty": {
+      "heading": "No test cases yet.",
+      "cta": "Create your first."
+    },
+    "loading": "Loading…",
+    "error": "Failed to load test cases."
+  },
+  "table": {
+    "columns": {
+      "name": "Name",
+      "evalType": "Eval Type",
+      "models": "Models",
+      "tags": "Tags",
+      "lastResult": "Last Result",
+      "enabled": "Status",
+      "actions": "Actions"
+    },
+    "actions": {
+      "open": "Open",
+      "run": "Run"
+    },
+    "openAria": "Open {{name}}",
+    "runAria": "Run {{name}}",
+    "enabled": "Enabled",
+    "disabled": "Disabled"
+  },
+  "modelsChips": {
+    "overflowLabel": "+{{n}}"
+  },
+  "lastResult": {
+    "loading": "…",
+    "noRuns": "—",
+    "noRunsAria": "no runs",
+    "running": "running…",
+    "pending": "pending…",
+    "failed": "FAILED",
+    "runStatusAria": "run {{status}}",
+    "runFailedAria": "run failed",
+    "passedAria": "{{passed}} of {{total}} passed"
+  },
+  "detail": {
+    "tabs": {
+      "editor": "Editor",
+      "results": "Results",
+      "history": "History"
+    },
+    "backToList": "← Back to list",
+    "backToListAria": "Back to test cases list",
+    "liveLabel": "live",
+    "tablistAria": "Test case detail tabs"
+  },
+  "editor": {
+    "labels": {
+      "name": "Name",
+      "description": "Description",
+      "systemPrompt": "System Prompt",
+      "userPrompt": "User Prompt",
+      "evalType": "Eval Type",
+      "tags": "Tags",
+      "enabled": "Enabled"
+    },
+    "placeholders": {
+      "name": "e.g. billing-invoice-extraction-v1",
+      "description": "Optional description of what this test case evaluates",
+      "systemPrompt": "Instructions for the model under test…",
+      "userPrompt": "The user message the model will receive…",
+      "tags": "comma-separated tags, e.g. billing, invoice"
+    },
+    "buttons": {
+      "cancel": "Cancel",
+      "clone": "Clone",
+      "save": "Save",
+      "saveAndRun": "Save & Run"
+    },
+    "errors": {
+      "saveFailed": "Save failed. Please try again.",
+      "saveAndRunFailed": "Save & Run failed. Please try again.",
+      "cloneFailed": "Clone failed. Please enter a name for the copy.",
+      "savedButRunFailed": "Test case saved, but the run failed to start. Use Save & Run to retry."
+    },
+    "status": {
+      "unsaved": "Unsaved changes",
+      "saving": "Saving…",
+      "saved": "Saved"
+    },
+    "beforeUnloadPrompt": "You have unsaved changes. Leave anyway?",
+    "loading": "Loading…"
+  },
+  "evalTypePicker": {
+    "evalTypeLabel": "Eval type",
+    "optionAria": "{{label}}: {{description}}",
+    "labels": {
+      "JSON_EXACT": "JSON Exact",
+      "JSON_SCHEMA_ONLY": "Schema Only",
+      "JSON_REQUIRED_EXACT": "Required Exact",
+      "JSON_REQUIRED_CLOSE": "Required Close",
+      "JSON_EXACT_SHAPE_CLOSE": "Exact Shape Close",
+      "AGENT": "Agent"
+    },
+    "descriptions": {
+      "JSON_EXACT": "Deep-equal comparison, no extras or missing",
+      "JSON_SCHEMA_ONLY": "Key-set equality (recursive), no extras",
+      "JSON_REQUIRED_EXACT": "Required keys with exact values, extras allowed",
+      "JSON_REQUIRED_CLOSE": "Required keys present + judge compares values",
+      "JSON_EXACT_SHAPE_CLOSE": "Shape matches + judge compares values",
+      "AGENT": "Judge evaluates output against eval prompt"
+    }
+  },
+  "expectedJson": {
+    "label": "Expected JSON",
+    "required": "(required)",
+    "optional": "(not used for Agent mode)",
+    "invalidJson": "Invalid JSON — fix before saving",
+    "agentHelper": "Expected JSON is not used in Agent mode. Leave this empty."
+  },
+  "evalPrompt": {
+    "label": "Eval Prompt",
+    "required": "(required)",
+    "hiddenHelper": "Not used for this eval mode — comparison is fully programmatic.",
+    "placeholder": "Describe how the judge should compare the expected and actual output. E.g. \"Consider minor date formatting differences as equivalent.\""
+  },
+  "inputData": {
+    "label": "Input Data",
+    "toggleText": "Text",
+    "toggleJson": "JSON",
+    "placeholder": "Enter the input payload the model will receive…",
+    "formatGroupAria": "Input data format"
+  },
+  "modelsPicker": {
+    "label": "Models",
+    "required": "*",
+    "addModel": "+ Add model",
+    "removeModel": "Remove",
+    "removeModelAria": "Remove {{provider}}/{{modelId}}",
+    "noModels": "No models available",
+    "unconfigured": "API key not configured",
+    "loading": "Loading models…",
+    "catalogError": "Couldn't load model catalog",
+    "retry": "Retry",
+    "selectModelAria": "Select model",
+    "addedTag": "✓ added",
+    "emptyError": "At least one model is required",
+    "providerLabels": {
+      "ANTHROPIC": "Anthropic",
+      "OPENAI": "OpenAI",
+      "GEMINI": "Gemini",
+      "OLLAMA": "Ollama"
+    }
+  },
+  "cloneDialog": {
+    "title": "Clone test case",
+    "description": "Enter a name for the copy.",
+    "nameLabel": "New name",
+    "cancel": "Cancel",
+    "confirm": "Clone"
+  },
+  "results": {
+    "rerunAll": "↻ Re-run all",
+    "runAll": "▶ Run all",
+    "runRow": "↻ Run",
+    "passedOf": "passed",
+    "failedCount": "{{n}} failed",
+    "erroredCount": "{{n}} errored",
+    "totalCost": "Total cost:",
+    "triggeredBy": "Triggered by:",
+    "startedAt": "Started:",
+    "unknown": "unknown",
+    "loading": "Loading results…",
+    "waitingForCells": "Waiting for cells…",
+    "notYetTested": "Not yet tested",
+    "notYetTestedHistoricalHint": "Add this model and re-run to test it.",
+    "errorModelNotInConfig": "Save the model first, then Run.",
+    "errorDuplicateCell": "That model already has a cell on this run.",
+    "errorGeneric": "Could not start the run. Try again.",
+    "providerLabels": {
+      "ANTHROPIC": "Anthropic",
+      "OPENAI": "OpenAI",
+      "GEMINI": "Gemini",
+      "OLLAMA": "Ollama"
+    },
+    "runStatus": {
+      "PENDING": "Pending",
+      "RUNNING": "Running",
+      "COMPLETED": "Completed",
+      "FAILED": "Failed"
+    }
+  },
+  "modelResult": {
+    "rerun": "↻ Re-run",
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "running": "Running…",
+    "statusLabels": {
+      "PENDING": "Pending",
+      "RUNNING": "Running",
+      "PASSED": "Passed",
+      "FAILED": "Failed",
+      "ERRORED": "Error",
+      "SKIPPED": "Skipped"
+    },
+    "unknownStatus": "Unknown",
+    "providerLabels": {
+      "ANTHROPIC": "Anthropic",
+      "OPENAI": "OpenAI",
+      "GEMINI": "Gemini",
+      "OLLAMA": "Ollama"
+    },
+    "rawOutput": "Raw model output",
+    "noRawOutput": "(no output captured)",
+    "metrics": "Metrics",
+    "statusAria": "Status: {{label}}",
+    "expandToggleAria": "{{model}} {{action}}",
+    "rerunAria": "{{rerun}} {{model}}",
+    "latencyAria": "{{label}} {{value}}",
+    "tokensAria": "tokens in: {{in}}, out: {{out}}",
+    "costAria": "cost: {{cost}}",
+    "defaultFailureCode": "FAILED",
+    "unknownErrorCode": "UNKNOWN_ERROR"
+  },
+  "judgeVerdict": {
+    "equivalent": "Equivalent",
+    "notEquivalent": "Not Equivalent",
+    "judgeLabel": "Judge:",
+    "defaultJudge": "default",
+    "nullVerdict": "Judge has not run yet",
+    "judgeUnavailable": "Judge unavailable"
+  },
+  "diff": {
+    "expected": "Expected",
+    "captured": "Actual",
+    "missingKeys": "Missing keys:",
+    "extraKeys": "Extra keys:",
+    "diffPaths": "Value differences:",
+    "noDiff": "No differences detected"
+  },
+  "history": {
+    "columns": {
+      "startedAt": "Started",
+      "status": "Status",
+      "passedOf": "Passed",
+      "erroredCells": "Errors",
+      "totalCost": "Cost",
+      "triggeredBy": "Triggered by"
+    },
+    "empty": "No runs yet.",
+    "loadMore": "Load more",
+    "loading": "Loading…",
+    "tableAria": "Run history",
+    "rowAria": "Run started {{absolute}}",
+    "statusLabels": {
+      "PENDING": "Pending",
+      "RUNNING": "Running",
+      "COMPLETED": "Completed",
+      "FAILED": "Failed"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "judgeSection": "Judge model",
+    "apiKeysSection": "Provider API keys",
+    "ollamaSection": "Ollama",
+    "judgeProviderLabel": "Provider",
+    "judgeModelLabel": "Model ID",
+    "judgeModelRequired": "A judge model ID is required.",
+    "ollamaUrlLabel": "Base URL",
+    "anthropicKeyLabel": "Anthropic API key",
+    "openaiKeyLabel": "OpenAI API key",
+    "geminiKeyLabel": "Gemini API key",
+    "saveButton": "Save changes",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "loading": "Loading settings…",
+    "loadError": "Couldn't load settings.",
+    "retry": "Retry",
+    "keyStored": "•••••••• (stored)",
+    "keyEditing": "Enter new key",
+    "keyClear": "Clear stored key",
+    "keyClearAria": "{{action}}: {{label}}",
+    "keyMarkedForClear": "Will be cleared on Save",
+    "keyWillClearOnSave": "The stored key will be removed when you click Save.",
+    "replace": "Replace",
+    "set": "Set",
+    "cancel": "Cancel",
+    "undo": "Undo",
+    "keyHintEmpty": "Not set. Enter a key here to enable this provider.",
+    "keyHintStored": "A key is stored. Enter a new value to replace it, or click Clear.",
+    "providerHint": "The judge LLM that scores JSON_REQUIRED_CLOSE / JSON_EXACT_SHAPE_CLOSE / AGENT cells. Switching providers takes effect immediately on the next run — no restart required.",
+    "providers": {
+      "anthropic": "Anthropic",
+      "openai": "OpenAI",
+      "gemini": "Gemini",
+      "ollamaLocal": "Ollama (local)"
+    },
+    "dash": "—"
+  }
+}
+;
+
+export default _default;

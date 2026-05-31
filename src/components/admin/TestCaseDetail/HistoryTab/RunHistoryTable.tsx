@@ -1,34 +1,19 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { useRunHistory } from '../../../../hooks/useRunHistory';
 import type { RunDTO } from '@kineticflux/shared-dto/eval/run.dto';
 import { EvalRunStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-status.enum';
 import { formatDistanceToNow, type Locale } from 'date-fns';
 import { useEvalSvc } from '../../../../provider/evalSvcContext';
+import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
-const STRINGS = {
-  columns: {
-    startedAt: 'Started',
-    status: 'Status',
-    passedOf: 'Passed',
-    erroredCells: 'Errors',
-    totalCost: 'Cost',
-    triggeredBy: 'Triggered by',
-  },
-  empty: 'No runs yet.',
-  loadMore: 'Load more',
-  loading: 'Loading…',
-  statusLabels: {
-    [EvalRunStatusENUM.PENDING]: 'Pending',
-    [EvalRunStatusENUM.RUNNING]: 'Running',
-    [EvalRunStatusENUM.COMPLETED]: 'Completed',
-    [EvalRunStatusENUM.FAILED]: 'Failed',
-  } as Record<string, string>,
-  statusColors: {
-    [EvalRunStatusENUM.PENDING]: 'bg-gray-100 text-gray-600',
-    [EvalRunStatusENUM.RUNNING]: 'bg-blue-100 text-blue-700',
-    [EvalRunStatusENUM.COMPLETED]: 'bg-green-100 text-green-700',
-    [EvalRunStatusENUM.FAILED]: 'bg-red-100 text-red-700',
-  } as Record<string, string>,
+// Tailwind classes for run-status pills — visual styling, not translatable copy.
+const STATUS_COLORS: Record<string, string> = {
+  [EvalRunStatusENUM.PENDING]: 'bg-gray-100 text-gray-600',
+  [EvalRunStatusENUM.RUNNING]: 'bg-blue-100 text-blue-700',
+  [EvalRunStatusENUM.COMPLETED]: 'bg-green-100 text-green-700',
+  [EvalRunStatusENUM.FAILED]: 'bg-red-100 text-red-700',
 };
 
 function formatRelativeTime(
@@ -59,15 +44,16 @@ interface RunRowProps {
   onClick: () => void;
   dateFnsLocale?: Locale;
   intlLocale?: string;
+  t: TFunction;
 }
 
-function RunRow({ run, onClick, dateFnsLocale, intlLocale }: RunRowProps) {
+function RunRow({ run, onClick, dateFnsLocale, intlLocale, t }: RunRowProps) {
   const { relative, absolute } = formatRelativeTime(run.startedAt, {
     dateFnsLocale,
     intlLocale,
   });
-  const statusLabel = STRINGS.statusLabels[run.status] ?? run.status;
-  const statusColor = STRINGS.statusColors[run.status] ?? 'bg-gray-100 text-gray-500';
+  const statusLabel = t(`history.statusLabels.${run.status}`, { defaultValue: run.status });
+  const statusColor = STATUS_COLORS[run.status] ?? 'bg-gray-100 text-gray-500';
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTableRowElement>) {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -82,7 +68,7 @@ function RunRow({ run, onClick, dateFnsLocale, intlLocale }: RunRowProps) {
       onClick={onClick}
       onKeyDown={handleKeyDown}
       tabIndex={0}
-      aria-label={`Run started ${absolute}`}
+      aria-label={t('history.rowAria', { absolute })}
     >
       <td className="px-4 py-3 text-sm text-gray-700" title={absolute}>
         <time dateTime={run.startedAt ?? ''} title={absolute}>
@@ -119,6 +105,7 @@ export interface RunHistoryTableProps {
 }
 
 export function RunHistoryTable({ testCaseId, onSelectRun }: RunHistoryTableProps) {
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const { config } = useEvalSvc();
   const {
     data,
@@ -133,7 +120,7 @@ export function RunHistoryTable({ testCaseId, onSelectRun }: RunHistoryTableProp
   if (isLoading) {
     return (
       <div data-testid="history-tab" className="flex items-center justify-center py-8 text-gray-400 text-sm">
-        {STRINGS.loading}
+        {t('history.loading')}
       </div>
     );
   }
@@ -141,7 +128,7 @@ export function RunHistoryTable({ testCaseId, onSelectRun }: RunHistoryTableProp
   if (!runs.length) {
     return (
       <div data-testid="history-tab" className="flex items-center justify-center py-8 text-gray-400 text-sm">
-        {STRINGS.empty}
+        {t('history.empty')}
       </div>
     );
   }
@@ -149,26 +136,26 @@ export function RunHistoryTable({ testCaseId, onSelectRun }: RunHistoryTableProp
   return (
     <div data-testid="history-tab" className="space-y-3">
       <div className="overflow-x-auto rounded-md border border-gray-200">
-        <table className="min-w-full divide-y divide-gray-200" aria-label="Run history">
+        <table className="min-w-full divide-y divide-gray-200" aria-label={t('history.tableAria')}>
           <thead className="bg-gray-50">
             <tr>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                {STRINGS.columns.startedAt}
+                {t('history.columns.startedAt')}
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                {STRINGS.columns.status}
+                {t('history.columns.status')}
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                {STRINGS.columns.passedOf}
+                {t('history.columns.passedOf')}
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                {STRINGS.columns.erroredCells}
+                {t('history.columns.erroredCells')}
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                {STRINGS.columns.totalCost}
+                {t('history.columns.totalCost')}
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                {STRINGS.columns.triggeredBy}
+                {t('history.columns.triggeredBy')}
               </th>
             </tr>
           </thead>
@@ -180,6 +167,7 @@ export function RunHistoryTable({ testCaseId, onSelectRun }: RunHistoryTableProp
                 onClick={() => onSelectRun(run.id)}
                 dateFnsLocale={config.dateFnsLocale}
                 intlLocale={config.intlLocale}
+                t={t}
               />
             ))}
           </tbody>
@@ -194,7 +182,7 @@ export function RunHistoryTable({ testCaseId, onSelectRun }: RunHistoryTableProp
             disabled={!hasNextPage || isFetchingNextPage}
             className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-blue-500"
           >
-            {isFetchingNextPage ? STRINGS.loading : STRINGS.loadMore}
+            {isFetchingNextPage ? t('history.loading') : t('history.loadMore')}
           </button>
         </div>
       )}

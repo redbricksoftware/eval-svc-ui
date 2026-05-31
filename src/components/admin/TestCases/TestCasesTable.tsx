@@ -1,25 +1,10 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import type { TestCaseDTO } from '@kineticflux/shared-dto/eval/test-case.dto';
+import { useLatestRunsForTestCases } from '../../../hooks/useLatestRunsForTestCases';
+import { EVAL_SVC_I18N_NS } from '../../../i18n';
 import { ModelsChips } from './ModelsChips';
 import { LastResultBadge } from './LastResultBadge';
-
-const STRINGS = {
-  columns: {
-    name: 'Name',
-    evalType: 'Eval Type',
-    models: 'Models',
-    tags: 'Tags',
-    lastResult: 'Last Result',
-    enabled: 'Status',
-    actions: 'Actions',
-  },
-  actions: {
-    open: 'Open',
-    run: 'Run',
-  },
-  enabled: 'Enabled',
-  disabled: 'Disabled',
-};
 
 export interface TestCasesTableProps {
   items: TestCaseDTO[];
@@ -28,31 +13,38 @@ export interface TestCasesTableProps {
 }
 
 export function TestCasesTable({ items, onRowClick, onRunClick }: TestCasesTableProps) {
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
+  // One batch request resolves the latest run for every row on this page,
+  // replacing the prior per-row N+1 (one GET per LastResultBadge).
+  const { byTestCaseId, isLoading: lastRunsLoading } = useLatestRunsForTestCases(
+    items.map((item) => item.id),
+  );
+
   return (
     <div className="overflow-x-auto rounded-lg border border-gray-200">
       <table className="min-w-full divide-y divide-gray-200 text-sm">
         <thead className="bg-gray-50">
           <tr>
             <th scope="col" className="px-4 py-3 text-left font-medium text-gray-600">
-              {STRINGS.columns.name}
+              {t('table.columns.name')}
             </th>
             <th scope="col" className="px-4 py-3 text-left font-medium text-gray-600">
-              {STRINGS.columns.evalType}
+              {t('table.columns.evalType')}
             </th>
             <th scope="col" className="px-4 py-3 text-left font-medium text-gray-600">
-              {STRINGS.columns.models}
+              {t('table.columns.models')}
             </th>
             <th scope="col" className="px-4 py-3 text-left font-medium text-gray-600">
-              {STRINGS.columns.tags}
+              {t('table.columns.tags')}
             </th>
             <th scope="col" className="px-4 py-3 text-left font-medium text-gray-600">
-              {STRINGS.columns.lastResult}
+              {t('table.columns.lastResult')}
             </th>
             <th scope="col" className="px-4 py-3 text-left font-medium text-gray-600">
-              {STRINGS.columns.enabled}
+              {t('table.columns.enabled')}
             </th>
             <th scope="col" className="px-4 py-3 text-left font-medium text-gray-600">
-              {STRINGS.columns.actions}
+              {t('table.columns.actions')}
             </th>
           </tr>
         </thead>
@@ -92,7 +84,10 @@ export function TestCasesTable({ items, onRowClick, onRunClick }: TestCasesTable
                 </span>
               </td>
               <td className="px-4 py-3">
-                <LastResultBadge testCaseId={item.id} />
+                <LastResultBadge
+                  run={byTestCaseId.get(item.id) ?? null}
+                  isLoading={lastRunsLoading}
+                />
               </td>
               <td className="px-4 py-3">
                 <span
@@ -102,26 +97,26 @@ export function TestCasesTable({ items, onRowClick, onRunClick }: TestCasesTable
                       : 'bg-gray-100 text-gray-500'
                   }`}
                 >
-                  {item.enabled ? STRINGS.enabled : STRINGS.disabled}
+                  {item.enabled ? t('table.enabled') : t('table.disabled')}
                 </span>
               </td>
               <td className="px-4 py-3">
                 <span className="flex items-center gap-2">
                   <button
                     type="button"
-                    aria-label={`Open ${item.name}`}
+                    aria-label={t('table.openAria', { name: item.name })}
                     onClick={() => onRowClick(item.id)}
                     className="rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-colors"
                   >
-                    {STRINGS.actions.open}
+                    {t('table.actions.open')}
                   </button>
                   <button
                     type="button"
-                    aria-label={`Run ${item.name}`}
+                    aria-label={t('table.runAria', { name: item.name })}
                     onClick={() => onRunClick(item.id)}
                     className="rounded px-2 py-1 text-xs text-blue-600 hover:bg-blue-50 hover:text-blue-700 transition-colors"
                   >
-                    {STRINGS.actions.run}
+                    {t('table.actions.run')}
                   </button>
                 </span>
               </td>

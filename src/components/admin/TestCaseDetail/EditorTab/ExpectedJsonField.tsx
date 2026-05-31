@@ -6,17 +6,11 @@ import type {
   UseFormSetError,
 } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { JsonEditor } from '../../../shared/JsonEditor';
 import type { TestCaseEditForm } from './test-case-zod-schema';
-
-const STRINGS = {
-  label: 'Expected JSON',
-  required: '(required)',
-  optional: '(not used for Agent mode)',
-  invalidJson: 'Invalid JSON — fix before saving',
-  agentHelper: 'Expected JSON is not used in Agent mode. Leave this empty.',
-};
+import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 export interface ExpectedJsonFieldProps {
   control: Control<TestCaseEditForm>;
@@ -35,14 +29,15 @@ export function ExpectedJsonField({
   setError,
   clearErrors,
 }: ExpectedJsonFieldProps) {
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const isAgent = evalType === EvalTypeENUM.AGENT;
 
   return (
     <div className="space-y-1">
       <label className="block text-sm font-medium text-gray-700">
-        {STRINGS.label}{' '}
+        {t('expectedJson.label')}{' '}
         {isAgent ? (
-          <span className="text-gray-400 font-normal text-xs">{STRINGS.optional}</span>
+          <span className="text-gray-400 font-normal text-xs">{t('expectedJson.optional')}</span>
         ) : (
           <span className="text-red-500" aria-hidden="true">*</span>
         )}
@@ -50,7 +45,7 @@ export function ExpectedJsonField({
 
       {isAgent ? (
         <div className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-400 select-none">
-          {STRINGS.agentHelper}
+          {t('expectedJson.agentHelper')}
         </div>
       ) : (
         <Controller
@@ -85,7 +80,7 @@ export function ExpectedJsonField({
                     field.onChange(v);
                     setError('expectedJson', {
                       type: 'invalidJson',
-                      message: STRINGS.invalidJson,
+                      message: t('expectedJson.invalidJson'),
                     });
                   }
                 }}
