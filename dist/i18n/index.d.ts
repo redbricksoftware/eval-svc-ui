@@ -150,6 +150,12 @@ export declare const evalSvcEnResources: {
         hiddenHelper: string;
         placeholder: string;
     };
+    expectedText: {
+        label: string;
+        required: string;
+        helper: string;
+        placeholder: string;
+    };
     inputData: {
         label: string;
         toggleText: string;
@@ -332,6 +338,7 @@ export declare const evalSvcEnResources: {
         expectedJsonRequiredAgent: string;
         evalPromptRequiredAgent: string;
         expectedJsonRequired: string;
+        expectedTextRequired: string;
         evalPromptRequired: string;
         invalidJson: string;
     };

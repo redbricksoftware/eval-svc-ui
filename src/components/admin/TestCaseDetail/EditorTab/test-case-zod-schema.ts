@@ -41,6 +41,9 @@ export const testCaseEditSchema = z
     inputData: z.string().max(50000).default(''),
     evalType: z.enum(EvalTypeENUM),
     expectedJson: z.unknown().nullable().default(null),
+    // Gold reference for TEXT_CLOSE (H15). Required for TEXT_CLOSE, ignored (and
+    // dropped from the DTO) for every other eval type.
+    expectedText: z.string().max(50000).nullable().default(null),
     evalPrompt: z.string().max(20000).nullable().default(null),
     models: z.array(modelSelection).min(1, 'validation.modelsRequired'),
     tags: z.array(z.string()).default([]),
@@ -56,9 +59,23 @@ export const testCaseEditSchema = z
           message: 'validation.expectedJsonRequiredAgent',
         });
       }
+      // TEXT_CLOSE judges the output against a gold reference, so expectedText
+      // is required. RUBRIC has no gold (it grades against the eval prompt), so
+      // expectedText stays empty there — the editor only ever sets it for
+      // TEXT_CLOSE, and toDto drops it for every other type, so no "must be null"
+      // rule is needed (that would trap the user behind a hidden field).
+      if (
+        data.evalType === EvalTypeENUM.TEXT_CLOSE &&
+        (!data.expectedText || !data.expectedText.trim())
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['expectedText'],
+          message: 'validation.expectedTextRequired',
+        });
+      }
       // RUBRIC requires an eval prompt (the requirements checklist). TEXT_CLOSE
-      // leaves evalPrompt optional (the gold expectedText is the reference; its
-      // dedicated editor is a follow-up).
+      // leaves evalPrompt optional (the gold expectedText is the reference).
       if (
         REQUIRES_JUDGE.has(data.evalType) &&
         (!data.evalPrompt || !data.evalPrompt.trim())
@@ -106,6 +123,14 @@ export function evalTypeRequiresExpectedJson(evalType: EvalTypeENUM): boolean {
 /** Text eval types (H15) whose output is judged as free-form text, not JSON. */
 export function evalTypeIsTextEval(evalType: EvalTypeENUM): boolean {
   return TEXT_EVAL_TYPES.has(evalType);
+}
+
+/**
+ * Eval types that judge against a gold expectedText reference (TEXT_CLOSE only,
+ * H15). RUBRIC is a text eval but has no gold reference.
+ */
+export function evalTypeRequiresExpectedText(evalType: EvalTypeENUM): boolean {
+  return evalType === EvalTypeENUM.TEXT_CLOSE;
 }
 
 /** Eval types that use only programmatic comparison (no judge). */

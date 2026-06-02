@@ -13,6 +13,7 @@ import { CloneDialog } from './CloneDialog';
 import { testCaseEditSchema, type TestCaseEditForm } from './test-case-zod-schema';
 import { EvalTypePicker } from './EvalTypePicker';
 import { ExpectedJsonField } from './ExpectedJsonField';
+import { ExpectedTextField } from './ExpectedTextField';
 import { EvalPromptField } from './EvalPromptField';
 import { ModelsPicker } from './ModelsPicker';
 import { InputDataField } from './InputDataField';
@@ -28,6 +29,7 @@ const DEFAULT_VALUES: Partial<TestCaseEditForm> = {
   inputData: '',
   evalType: EvalTypeENUM.JSON_REQUIRED_CLOSE,
   expectedJson: null,
+  expectedText: null,
   evalPrompt: null,
   models: [],
   tags: [],
@@ -90,6 +92,7 @@ export function TestCaseEditor({
         inputData: existing.inputData,
         evalType: existing.evalType,
         expectedJson: existing.expectedJson ?? null,
+        expectedText: existing.expectedText ?? null,
         evalPrompt: existing.evalPrompt ?? null,
         models: existing.models ?? [],
         tags: existing.tags ?? [],
@@ -150,6 +153,13 @@ export function TestCaseEditor({
     description: data.description ?? undefined,
     evalPrompt: data.evalPrompt ?? undefined,
     expectedJson: data.expectedJson ?? undefined,
+    // Only TEXT_CLOSE carries a gold reference; for every other eval type drop
+    // any stale value so a type-switch can't ship an expectedText the backend
+    // invariant rejects ("expectedText must be null when evalType is X").
+    expectedText:
+      data.evalType === EvalTypeENUM.TEXT_CLOSE
+        ? data.expectedText ?? undefined
+        : undefined,
   });
 
   const onSave = handleSubmit(async (data) => {
@@ -358,7 +368,7 @@ export function TestCaseEditor({
         disabled={isBusy}
       />
 
-      {/* Expected JSON — conditional */}
+      {/* Expected JSON — conditional (hidden for text evals) */}
       <ExpectedJsonField
         control={control}
         errors={errors}
@@ -366,6 +376,14 @@ export function TestCaseEditor({
         disabled={isBusy}
         setError={setError}
         clearErrors={clearErrors}
+      />
+
+      {/* Expected Text (gold reference) — TEXT_CLOSE only */}
+      <ExpectedTextField
+        register={register}
+        errors={errors}
+        evalType={evalType}
+        disabled={isBusy}
       />
 
       {/* Eval Prompt — conditional */}

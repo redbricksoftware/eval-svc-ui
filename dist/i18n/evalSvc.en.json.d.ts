@@ -138,6 +138,12 @@ declare const _default: {
     "hiddenHelper": "Not used for this eval mode — comparison is fully programmatic.",
     "placeholder": "Describe how the judge should compare the expected and actual output. E.g. \"Consider minor date formatting differences as equivalent.\""
   },
+  "expectedText": {
+    "label": "Gold Reference",
+    "required": "(required)",
+    "helper": "Used only for Text Close evals. The judge compares the model's text output to this expected answer.",
+    "placeholder": "The expected answer the output is judged against — e.g. \"Smith, Jane\", or a sample welcome email."
+  },
   "inputData": {
     "label": "Input Data",
     "toggleText": "Text",
@@ -320,6 +326,7 @@ declare const _default: {
     "expectedJsonRequiredAgent": "Expected JSON must be empty for text eval modes",
     "evalPromptRequiredAgent": "Eval Prompt is required for Rubric mode",
     "expectedJsonRequired": "Expected JSON is required for this eval type",
+    "expectedTextRequired": "A gold reference is required for Text Close mode",
     "evalPromptRequired": "Eval Prompt is required for this eval mode",
     "invalidJson": "Invalid JSON — fix before saving"
   },

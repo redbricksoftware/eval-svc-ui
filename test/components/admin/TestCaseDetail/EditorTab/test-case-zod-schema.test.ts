@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { testCaseEditSchema, evalTypeRequiresJudge, evalTypeRequiresExpectedJson, evalTypeIsProgrammaticOnly } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/test-case-zod-schema';
+import { testCaseEditSchema, evalTypeRequiresJudge, evalTypeRequiresExpectedJson, evalTypeRequiresExpectedText, evalTypeIsProgrammaticOnly } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/test-case-zod-schema';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
 
@@ -69,12 +69,13 @@ describe('testCaseEditSchema — RUBRIC invariants (was AGENT)', () => {
   });
 });
 
-describe('testCaseEditSchema — TEXT_CLOSE invariants (new)', () => {
+describe('testCaseEditSchema — TEXT_CLOSE invariants (H15)', () => {
   it('TEXT_CLOSE rejects non-null expectedJson', () => {
     const result = testCaseEditSchema.safeParse({
       ...baseValid,
       evalType: EvalTypeENUM.TEXT_CLOSE,
       expectedJson: { key: 'value' },
+      expectedText: 'Smith, Jane',
       evalPrompt: null,
     });
     expect(result.success).toBe(false);
@@ -84,14 +85,58 @@ describe('testCaseEditSchema — TEXT_CLOSE invariants (new)', () => {
     }
   });
 
-  it('TEXT_CLOSE accepts null expectedJson and an optional (null) evalPrompt', () => {
+  it('TEXT_CLOSE accepts null expectedJson + a gold expectedText, with optional (null) evalPrompt', () => {
     // evalPrompt is optional for TEXT_CLOSE (the gold expectedText is the
-    // reference; its dedicated editor is a follow-up).
+    // reference). expectedText is the required gold answer.
     const result = testCaseEditSchema.safeParse({
       ...baseValid,
       evalType: EvalTypeENUM.TEXT_CLOSE,
       expectedJson: null,
+      expectedText: 'Smith, Jane',
       evalPrompt: null,
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('TEXT_CLOSE requires expectedText (null is rejected)', () => {
+    const result = testCaseEditSchema.safeParse({
+      ...baseValid,
+      evalType: EvalTypeENUM.TEXT_CLOSE,
+      expectedJson: null,
+      expectedText: null,
+      evalPrompt: null,
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const paths = result.error.issues.map((i) => i.path.join('.'));
+      expect(paths).toContain('expectedText');
+    }
+  });
+
+  it('TEXT_CLOSE rejects a whitespace-only expectedText', () => {
+    const result = testCaseEditSchema.safeParse({
+      ...baseValid,
+      evalType: EvalTypeENUM.TEXT_CLOSE,
+      expectedJson: null,
+      expectedText: '   ',
+      evalPrompt: null,
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const paths = result.error.issues.map((i) => i.path.join('.'));
+      expect(paths).toContain('expectedText');
+    }
+  });
+
+  it('RUBRIC does NOT require expectedText (gold-less)', () => {
+    // RUBRIC grades against the eval prompt, not a gold reference. Omitting
+    // expectedText must not block a RUBRIC test case.
+    const result = testCaseEditSchema.safeParse({
+      ...baseValid,
+      evalType: EvalTypeENUM.RUBRIC,
+      expectedJson: null,
+      expectedText: null,
+      evalPrompt: 'Is the answer helpful?',
     });
     expect(result.success).toBe(true);
   });
@@ -219,6 +264,18 @@ describe('evalTypeRequiresExpectedJson', () => {
     expect(evalTypeRequiresExpectedJson(EvalTypeENUM.TEXT_CLOSE)).toBe(false);
     expect(evalTypeRequiresExpectedJson(EvalTypeENUM.JSON_EXACT)).toBe(true);
     expect(evalTypeRequiresExpectedJson(EvalTypeENUM.JSON_REQUIRED_CLOSE)).toBe(true);
+  });
+});
+
+describe('evalTypeRequiresExpectedText', () => {
+  it('returns true only for TEXT_CLOSE', () => {
+    expect(evalTypeRequiresExpectedText(EvalTypeENUM.TEXT_CLOSE)).toBe(true);
+  });
+
+  it('returns false for RUBRIC and all JSON modes', () => {
+    expect(evalTypeRequiresExpectedText(EvalTypeENUM.RUBRIC)).toBe(false);
+    expect(evalTypeRequiresExpectedText(EvalTypeENUM.JSON_EXACT)).toBe(false);
+    expect(evalTypeRequiresExpectedText(EvalTypeENUM.JSON_REQUIRED_CLOSE)).toBe(false);
   });
 });
 

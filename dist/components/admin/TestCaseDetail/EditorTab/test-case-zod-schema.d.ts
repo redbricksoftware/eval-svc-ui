@@ -9,6 +9,7 @@ export declare const testCaseEditSchema: z.ZodObject<{
     inputData: z.ZodDefault<z.ZodString>;
     evalType: z.ZodEnum<typeof EvalTypeENUM>;
     expectedJson: z.ZodDefault<z.ZodNullable<z.ZodUnknown>>;
+    expectedText: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     evalPrompt: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     models: z.ZodArray<z.ZodObject<{
         provider: z.ZodEnum<typeof EvalProviderENUM>;
@@ -24,6 +25,11 @@ export declare function evalTypeRequiresJudge(evalType: EvalTypeENUM): boolean;
 export declare function evalTypeRequiresExpectedJson(evalType: EvalTypeENUM): boolean;
 /** Text eval types (H15) whose output is judged as free-form text, not JSON. */
 export declare function evalTypeIsTextEval(evalType: EvalTypeENUM): boolean;
+/**
+ * Eval types that judge against a gold expectedText reference (TEXT_CLOSE only,
+ * H15). RUBRIC is a text eval but has no gold reference.
+ */
+export declare function evalTypeRequiresExpectedText(evalType: EvalTypeENUM): boolean;
 /** Eval types that use only programmatic comparison (no judge). */
 export declare function evalTypeIsProgrammaticOnly(evalType: EvalTypeENUM): boolean;
 //# sourceMappingURL=test-case-zod-schema.d.ts.map

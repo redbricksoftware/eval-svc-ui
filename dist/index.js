@@ -191,6 +191,12 @@ var evalSvc_en_default = {
 		"hiddenHelper": "Not used for this eval mode — comparison is fully programmatic.",
 		"placeholder": "Describe how the judge should compare the expected and actual output. E.g. \"Consider minor date formatting differences as equivalent.\""
 	},
+	expectedText: {
+		"label": "Gold Reference",
+		"required": "(required)",
+		"helper": "Used only for Text Close evals. The judge compares the model's text output to this expected answer.",
+		"placeholder": "The expected answer the output is judged against — e.g. \"Smith, Jane\", or a sample welcome email."
+	},
 	inputData: {
 		"label": "Input Data",
 		"toggleText": "Text",
@@ -373,6 +379,7 @@ var evalSvc_en_default = {
 		"expectedJsonRequiredAgent": "Expected JSON must be empty for text eval modes",
 		"evalPromptRequiredAgent": "Eval Prompt is required for Rubric mode",
 		"expectedJsonRequired": "Expected JSON is required for this eval type",
+		"expectedTextRequired": "A gold reference is required for Text Close mode",
 		"evalPromptRequired": "Eval Prompt is required for this eval mode",
 		"invalidJson": "Invalid JSON — fix before saving"
 	},
@@ -1375,6 +1382,7 @@ var testCaseEditSchema = z.object({
 	inputData: z.string().max(5e4).default(""),
 	evalType: z.enum(EvalTypeENUM),
 	expectedJson: z.unknown().nullable().default(null),
+	expectedText: z.string().max(5e4).nullable().default(null),
 	evalPrompt: z.string().max(2e4).nullable().default(null),
 	models: z.array(modelSelection).min(1, "validation.modelsRequired"),
 	tags: z.array(z.string()).default([]),
@@ -1385,6 +1393,11 @@ var testCaseEditSchema = z.object({
 			code: "custom",
 			path: ["expectedJson"],
 			message: "validation.expectedJsonRequiredAgent"
+		});
+		if (data.evalType === EvalTypeENUM.TEXT_CLOSE && (!data.expectedText || !data.expectedText.trim())) ctx.addIssue({
+			code: "custom",
+			path: ["expectedText"],
+			message: "validation.expectedTextRequired"
 		});
 		if (REQUIRES_JUDGE.has(data.evalType) && (!data.evalPrompt || !data.evalPrompt.trim())) ctx.addIssue({
 			code: "custom",
@@ -1415,6 +1428,13 @@ function evalTypeRequiresExpectedJson(evalType) {
 /** Text eval types (H15) whose output is judged as free-form text, not JSON. */
 function evalTypeIsTextEval(evalType) {
 	return TEXT_EVAL_TYPES.has(evalType);
+}
+/**
+* Eval types that judge against a gold expectedText reference (TEXT_CLOSE only,
+* H15). RUBRIC is a text eval but has no gold reference.
+*/
+function evalTypeRequiresExpectedText(evalType) {
+	return evalType === EvalTypeENUM.TEXT_CLOSE;
 }
 /** Eval types that use only programmatic comparison (no judge). */
 function evalTypeIsProgrammaticOnly(evalType) {
@@ -1595,6 +1615,60 @@ function ExpectedJsonEditor({ value, onChange, disabled, setError, clearErrors }
 		},
 		height: "200px",
 		readOnly: disabled
+	});
+}
+//#endregion
+//#region src/components/admin/TestCaseDetail/EditorTab/ExpectedTextField.tsx
+/**
+* Gold-reference editor for TEXT_CLOSE (H15). The judge compares the model's
+* free-form text output against this expected answer. Shown ONLY for TEXT_CLOSE:
+* RUBRIC grades against the eval prompt (no gold) and JSON modes use the Expected
+* JSON editor.
+*/
+function ExpectedTextField({ register, errors, evalType, disabled }) {
+	const { t } = useTranslation(EVAL_SVC_I18N_NS);
+	if (!evalTypeRequiresExpectedText(evalType)) return null;
+	return /* @__PURE__ */ jsxs("div", {
+		className: "space-y-1",
+		children: [
+			/* @__PURE__ */ jsxs("label", {
+				htmlFor: "expectedText",
+				className: "block text-sm font-medium text-gray-700",
+				children: [
+					t("expectedText.label"),
+					" ",
+					/* @__PURE__ */ jsx("span", {
+						className: "text-red-500",
+						"aria-hidden": "true",
+						children: "*"
+					})
+				]
+			}),
+			/* @__PURE__ */ jsx("p", {
+				className: "text-xs text-gray-500",
+				children: t("expectedText.helper")
+			}),
+			/* @__PURE__ */ jsx("textarea", {
+				id: "expectedText",
+				rows: 6,
+				disabled,
+				placeholder: t("expectedText.placeholder"),
+				className: [
+					"w-full rounded-md border px-3 py-2 text-sm",
+					"focus:outline-none focus:ring-2 focus:ring-blue-500",
+					errors.expectedText ? "border-red-500" : "border-gray-300",
+					disabled && "bg-gray-50 opacity-60 cursor-not-allowed"
+				].filter(Boolean).join(" "),
+				"aria-required": "true",
+				"aria-invalid": Boolean(errors.expectedText),
+				"aria-describedby": errors.expectedText ? "expectedText-error" : void 0,
+				...register("expectedText")
+			}),
+			/* @__PURE__ */ jsx(FieldError, {
+				id: "expectedText-error",
+				message: translateFieldError(t, errors.expectedText?.message)
+			})
+		]
 	});
 }
 //#endregion
@@ -1873,6 +1947,7 @@ var DEFAULT_VALUES = {
 	inputData: "",
 	evalType: EvalTypeENUM.JSON_REQUIRED_CLOSE,
 	expectedJson: null,
+	expectedText: null,
 	evalPrompt: null,
 	models: [],
 	tags: [],
@@ -1900,6 +1975,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 				inputData: existing.inputData,
 				evalType: existing.evalType,
 				expectedJson: existing.expectedJson ?? null,
+				expectedText: existing.expectedText ?? null,
 				evalPrompt: existing.evalPrompt ?? null,
 				models: existing.models ?? [],
 				tags: existing.tags ?? [],
@@ -1945,7 +2021,8 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 		...data,
 		description: data.description ?? void 0,
 		evalPrompt: data.evalPrompt ?? void 0,
-		expectedJson: data.expectedJson ?? void 0
+		expectedJson: data.expectedJson ?? void 0,
+		expectedText: data.evalType === EvalTypeENUM.TEXT_CLOSE ? data.expectedText ?? void 0 : void 0
 	});
 	const onSave = handleSubmit(async (data) => {
 		setGlobalError(null);
@@ -2168,6 +2245,12 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 				disabled: isBusy,
 				setError,
 				clearErrors
+			}),
+			/* @__PURE__ */ jsx(ExpectedTextField, {
+				register,
+				errors,
+				evalType,
+				disabled: isBusy
 			}),
 			/* @__PURE__ */ jsx(EvalPromptField, {
 				register,
@@ -4964,7 +5047,7 @@ function EvalAdminConsole(props) {
 }
 //#endregion
 //#region src/index.ts
-var evalSvcUiVersion = "0.1.40";
+var evalSvcUiVersion = "0.1.41";
 //#endregion
 export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useSaveAndRun, useTestCase, useTestCases, useUpdateEvalSettings, useUpdateTestCase };
 
