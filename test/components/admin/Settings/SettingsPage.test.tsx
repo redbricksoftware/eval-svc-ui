@@ -88,6 +88,32 @@ describe('SettingsPage', () => {
     expect('anthropicApiKey' in patched!).toBe(false);
   });
 
+  // M7: a failed save must show the PARSED server message ({code,message}),
+  // not the raw axios "Request failed with status code 400".
+  it('surfaces the parsed server error message on a failed save', async () => {
+    server.use(
+      http.get(`${baseUrl}/settings`, () => HttpResponse.json(settings)),
+      http.patch(`${baseUrl}/settings`, () =>
+        HttpResponse.json(
+          { code: 'VALIDATION', message: 'judgeModelId must not be empty' },
+          { status: 400 },
+        ),
+      ),
+    );
+    render(<SettingsPage />, { wrapper: makeWrapper() });
+
+    // Ensure the form is submittable (judge model field non-empty).
+    const modelInput = (await screen.findByDisplayValue('claude-sonnet-4-6')) as HTMLInputElement;
+    fireEvent.change(modelInput, { target: { value: 'gpt-4o' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+
+    // The server's parsed message is shown…
+    await screen.findByText('judgeModelId must not be empty');
+    // …and the raw axios message is NOT.
+    expect(screen.queryByText(/Request failed with status code 400/i)).toBeNull();
+  });
+
   it('does not PATCH an empty judge model id', async () => {
     let patched: Record<string, unknown> | null = null;
     server.use(

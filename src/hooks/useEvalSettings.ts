@@ -20,7 +20,7 @@ export function useEvalSettings() {
 export function useUpdateEvalSettings() {
   const { http } = useEvalSvc();
   const qc = useQueryClient();
-  return useMutation<EvalSettingsDTO, Error, UpdateEvalSettingsDTO>({
+  return useMutation<EvalSettingsDTO, unknown, UpdateEvalSettingsDTO>({
     mutationFn: async (patch) => {
       const res = await http.patch<EvalSettingsDTO>('/settings', patch);
       return res.data;
