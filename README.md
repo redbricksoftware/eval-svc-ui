@@ -1,0 +1,158 @@
+# @kineticflux/eval-svc-ui
+
+React component library + [react-query](https://tanstack.com/query) hooks for the
+**kineticflux eval-svc admin UI** — the `PLATFORM_ADMIN`-only ops surface for
+authoring LLM mapping-accuracy test cases, triggering eval runs, dry-running
+against models, and viewing results/history.
+
+The eval service is never called from the browser directly; all traffic is
+**proxied through `svc` at `/admin/eval-svc/*`**. This library's hooks issue
+requests against a `baseURL` you point at that proxy.
+
+It is consumed by `web/` as `@kineticflux/eval-svc-ui` (installed via a GitHub
+URL, like the other kineticflux sibling packages).
+
+## Installation
+
+This package declares its UI runtime as **peer dependencies** — the host app
+must already provide them (they are not bundled, to avoid duplicate React /
+react-query / react-router instances). Install the package alongside its peers:
+
+```bash
+npm i @codemirror/lang-json @codemirror/lint @microsoft/fetch-event-source \
+      i18next react-i18next \
+      @radix-ui/react-avatar @radix-ui/react-dialog @radix-ui/react-dropdown-menu \
+      @radix-ui/react-label @radix-ui/react-separator @radix-ui/react-slot \
+      @radix-ui/react-tabs @radix-ui/react-toast \
+      @tanstack/react-query @uiw/react-codemirror \
+      axios react react-dom react-hook-form react-router zod
+```
+
+(`web/` already has all of these.) The exact accepted ranges are the
+`peerDependencies` block in [`package.json`](./package.json).
+
+## Mounting
+
+The host mounts `<EvalAdminConsole />` under a **router splat route** (e.g.
+`/admin/eval/*`) inside an `<EvalSvcProvider config={…}>`. The console renders
+its own internal `<Routes>` (test-case list, `new`, `:id` detail, `settings`),
+so it needs the splat (`/*`) to own everything below its mount base.
+
+```tsx
+import { Routes, Route } from 'react-router';
+import { EvalSvcProvider, EvalAdminConsole } from '@kineticflux/eval-svc-ui';
+
+function AdminEvalSection() {
+  return (
+    <EvalSvcProvider
+      config={{
+        baseURL: 'https://api.example.com/admin/eval-svc',
+        auth: { mode: 'cookie' },
+        onError: (err) => toast.error(String(err)),
+      }}
+    >
+      <Routes>
+        {/* splat — the console owns its own subroutes below this base */}
+        <Route path="/admin/eval/*" element={<EvalAdminConsole />} />
+      </Routes>
+    </EvalSvcProvider>
+  );
+}
+```
+
+Requirements:
+
+- A **react-router** context must be present above the console (it calls
+  `useNavigate` / `useParams` and renders nested `<Routes>`).
+- A **host-provided i18next instance** must be initialized (via
+  `initReactI18next`) before first render — `react-i18next` is a peer dep and
+  this library attaches its namespace to the host's singleton (see [i18n](#i18n)).
+- The provider establishes its own react-query `QueryClient` by default; pass
+  `queryClient` to `<EvalSvcProvider>` to share an existing one.
+
+You can also mount the individual page components instead of the whole console
+— `TestCasesListPage`, `TestCaseDetailPage`, `EditorTab`, `ResultsTab`,
+`HistoryTab`, `SettingsPage` — wiring up routes yourself. They have the same
+provider/router/i18n requirements.
+
+`EvalAdminConsole` accepts an optional `requirePermission?: boolean`; pass
+`false` to render `<NotAuthorized />` (when omitted, the host is assumed to have
+already gated access).
+
+## `EvalSvcConfig`
+
+The shape passed to `<EvalSvcProvider config={…}>` (from
+[`src/provider/config.ts`](./src/provider/config.ts)):
+
+| Field           | Type                                                                                   | Required | Notes |
+| --------------- | -------------------------------------------------------------------------------------- | :------: | ----- |
+| `baseURL`       | `string`                                                                               |    ✅    | Absolute `http(s)` URL of the eval-svc proxy (e.g. `…/admin/eval-svc`). A relative path is rejected at mount. |
+| `auth`          | `{ mode: 'cookie' }` \| `{ mode: 'header'; getHeaders }`                                |    ✅    | `cookie` sets `withCredentials` on the axios client (session-cookie auth). `header` calls `getHeaders()` fresh on every request — `getHeaders: () => Record<string,string> \| Promise<…>` (e.g. an `Authorization` bearer header). |
+| `onError`       | `(err: unknown) => void`                                                                |          | Called on 5xx / network failures (and render-time crashes inside the console) so the host can toast / report. 4xx domain errors do not fire it — handle them at the call site via `parseEvalSvcError`. |
+| `intlLocale`    | `string`                                                                                |          | BCP-47 tag (e.g. `'fr-FR'`) for absolute timestamp formatting. Defaults to the runtime locale. |
+| `dateFnsLocale` | `import('date-fns').Locale`                                                             |          | date-fns locale (e.g. `import { fr } from 'date-fns/locale'`) for relative-time strings. Independent of `intlLocale`. |
+
+The config is validated at provider mount (`validateEvalSvcConfig`) so a
+malformed config fails loudly up-front rather than lazily on the first request.
+
+## i18n
+
+Strings live under a single i18next namespace, exported as `EVAL_SVC_I18N_NS`
+(`'evalSvc'`). `<EvalSvcProvider>` **auto-registers the English `evalSvc` bundle
+on the host's shared i18next instance** when the provider module loads — so in
+the common case the host does nothing.
+
+Registration is idempotent and non-destructive (`addResourceBundle(…, deep=true,
+overwrite=false)`), so host overrides and additional locales are preserved.
+
+For eager registration (e.g. at i18next init time) or to add locales, the
+library exports:
+
+- `registerEvalSvcI18n(instance?)` — attach the English bundle to a given
+  i18next instance (defaults to the `i18next` singleton `react-i18next` reads).
+- `evalSvcEnResources` — the raw English resource object, to merge yourself.
+- `EVAL_SVC_I18N_NS` — the namespace constant (`'evalSvc'`).
+
+Only English ships with the package; the host supplies any additional locales
+for the `evalSvc` namespace.
+
+## Entry points
+
+| Specifier                        | Surface |
+| -------------------------------- | ------- |
+| `@kineticflux/eval-svc-ui`       | Full surface: `EvalSvcProvider`, `EvalAdminConsole`, page components, shared components (`JsonEditor`, `EvalSvcErrorBoundary`, `NotAuthorized`), validation helpers, i18n exports, `parseEvalSvcError`, **and** all the hooks. |
+| `@kineticflux/eval-svc-ui/hooks` | Slim hooks-only entry (react-query hooks + `cacheKeys`) for consumers composing their own UI, without pulling the component tree. |
+
+The field-level building blocks (`EvalTypePicker`, `ModelsPicker`,
+`ModelResultRow`, etc.) are intentionally **not** exported — mount a page (or a
+tab) and let it compose its own children.
+
+## Development
+
+`dist/` is **committed and shipped** — consumers pull the prebuilt JS via the
+GitHub-URL dependency, not source, so a stale `dist/` silently breaks every
+consumer (undefined exports / missing modules).
+
+After cloning, install the git hooks once:
+
+```bash
+npm run hooks:install
+```
+
+This wires `.githooks`:
+
+- **pre-commit** auto-bumps the patch version in `package.json` on every commit,
+  so each build maps to a distinct, traceable version (bypass once with
+  `git commit --no-verify`).
+- **pre-push** runs `npm run check:dist`, which does a clean rebuild and
+  **blocks the push if the committed `dist/` differs from a fresh build**. Run
+  `npm run build`, commit `dist/`, and push again.
+
+Other scripts:
+
+```bash
+npm run typecheck   # tsc --noEmit
+npm run lint        # eslint src test
+npm test            # vitest run
+npm run build       # vite build (emits dist/)
+```
