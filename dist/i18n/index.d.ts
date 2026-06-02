@@ -140,21 +140,17 @@ export declare const evalSvcEnResources: {
     };
     expectedJson: {
         label: string;
-        required: string;
         optional: string;
         agentHelper: string;
     };
     evalPrompt: {
         label: string;
-        required: string;
         optional: string;
-        hiddenHelper: string;
         placeholder: string;
         optionalPlaceholder: string;
     };
     expectedText: {
         label: string;
-        required: string;
         helper: string;
         placeholder: string;
     };
@@ -178,7 +174,6 @@ export declare const evalSvcEnResources: {
         retry: string;
         selectModelAria: string;
         addedTag: string;
-        emptyError: string;
         providerLabels: {
             ANTHROPIC: string;
             OPENAI: string;
@@ -203,7 +198,6 @@ export declare const evalSvcEnResources: {
         totalCost: string;
         triggeredBy: string;
         startedAt: string;
-        unknown: string;
         loading: string;
         waitingForCells: string;
         notYetTested: string;
@@ -228,7 +222,6 @@ export declare const evalSvcEnResources: {
         rerun: string;
         expand: string;
         collapse: string;
-        running: string;
         statusLabels: {
             PENDING: string;
             RUNNING: string;
@@ -322,7 +315,6 @@ export declare const evalSvcEnResources: {
         cancel: string;
         undo: string;
         keyHintEmpty: string;
-        keyHintStored: string;
         providerHint: string;
         providers: {
             anthropic: string;
