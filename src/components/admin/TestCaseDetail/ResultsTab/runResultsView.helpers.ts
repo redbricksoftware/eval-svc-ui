@@ -38,6 +38,22 @@ export function parseTestCaseSnapshot(raw: unknown): ParsedSnapshot {
   };
 }
 
+// Validate the `unknown` cell fields (diffSummary / judgeVerdict) at the cell
+// boundary rather than trusting an `as` cast — a malformed payload then safely
+// fails the parse and skips the panel instead of crashing on `.join()`. Kept in
+// this non-component module (not the view files) so the views export only
+// components (react-refresh/only-export-components).
+export const diffSummarySchema = z.object({
+  missingKeys: z.array(z.string()).default([]),
+  extraKeys: z.array(z.string()).default([]),
+  diffPaths: z.array(z.string()).default([]),
+});
+
+export const judgeVerdictSchema = z.object({
+  equivalent: z.boolean(),
+  reasoning: z.string().default(''),
+});
+
 interface ConfiguredModel {
   provider: EvalProviderENUM;
   modelId: string;
