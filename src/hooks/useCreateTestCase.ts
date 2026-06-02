@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { TestCaseDTO } from '@kineticflux/shared-dto/eval/test-case.dto';
-import type { CreateTestCaseDTO } from '@kineticflux/shared-dto/eval/test-case.dto';
+import type { TestCaseDTO, CreateTestCaseDTO } from '@kineticflux/shared-dto/eval/test-case.dto';
 import { useEvalSvc } from '../provider/evalSvcContext';
 import { cacheKeys } from './cacheKeys';
 
