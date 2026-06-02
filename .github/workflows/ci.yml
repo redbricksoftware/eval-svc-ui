@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HUSKY: '0'
+  npm_config_fetch_retries: '5'
+  npm_config_fetch_retry_mintimeout: '20000'
+  npm_config_fetch_retry_maxtimeout: '120000'
+  npm_config_fetch_timeout: '600000'
+
+# Fast, infra-free package — typecheck + build + the jest suite run on every push.
+# LINT is not gated yet (shared @kineticflux/eslint-config keeps no-unsafe-* at error;
+# burndown pending). `[skip ci]` in a commit message skips this gate.
+jobs:
+  check:
+    name: typecheck · build · test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '25'
+          cache: npm
+      - name: Authenticate git for private @kineticflux deps
+        run: |
+          for u in "https://github.com/" "git@github.com:" "ssh://git@github.com/"; do
+            git config --global --add url."https://x-access-token:${{ secrets.KINETICFLUX_DEPS_TOKEN }}@github.com/".insteadOf "$u"
+          done
+      - name: Install deps (retry — git-dep prepares are network-heavy, hit ECONNRESET)
+        run: |
+          for i in 1 2 3; do
+            npm ci && exit 0
+            echo "::warning::npm ci attempt $i failed; retrying in 20s"
+            sleep 20
+          done
+          echo "::error::npm ci failed after 3 attempts"; exit 1
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
