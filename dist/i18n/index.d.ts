@@ -142,7 +142,6 @@ export declare const evalSvcEnResources: {
         label: string;
         required: string;
         optional: string;
-        invalidJson: string;
         agentHelper: string;
     };
     evalPrompt: {
@@ -335,6 +334,10 @@ export declare const evalSvcEnResources: {
         expectedJsonRequired: string;
         evalPromptRequired: string;
         invalidJson: string;
+    };
+    notAuthorized: {
+        heading: string;
+        missingPermission: string;
     };
 };
 /**

@@ -130,7 +130,6 @@ declare const _default: {
     "label": "Expected JSON",
     "required": "(required)",
     "optional": "(not used for text eval modes)",
-    "invalidJson": "Invalid JSON — fix before saving",
     "agentHelper": "Expected JSON does not apply to Rubric or Text Close evals. Leave this empty."
   },
   "evalPrompt": {
@@ -322,7 +321,11 @@ declare const _default: {
     "evalPromptRequiredAgent": "Eval Prompt is required for Rubric mode",
     "expectedJsonRequired": "Expected JSON is required for this eval type",
     "evalPromptRequired": "Eval Prompt is required for this eval mode",
-    "invalidJson": "Invalid JSON"
+    "invalidJson": "Invalid JSON — fix before saving"
+  },
+  "notAuthorized": {
+    "heading": "You do not have access to this page.",
+    "missingPermission": "Missing permission: {{permission}}"
   }
 }
 ;

@@ -7,8 +7,8 @@ import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import CodeMirror from "@uiw/react-codemirror";
 import { json, jsonParseLinter } from "@codemirror/lang-json";
 import { linter } from "@codemirror/lint";
-import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
+import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { Controller, appendErrors, get, set, useForm, useWatch } from "react-hook-form";
 import * as Dialog from "@radix-ui/react-dialog";
 import { z } from "zod";
@@ -181,7 +181,6 @@ var evalSvc_en_default = {
 		"label": "Expected JSON",
 		"required": "(required)",
 		"optional": "(not used for text eval modes)",
-		"invalidJson": "Invalid JSON — fix before saving",
 		"agentHelper": "Expected JSON does not apply to Rubric or Text Close evals. Leave this empty."
 	},
 	evalPrompt: {
@@ -373,7 +372,11 @@ var evalSvc_en_default = {
 		"evalPromptRequiredAgent": "Eval Prompt is required for Rubric mode",
 		"expectedJsonRequired": "Expected JSON is required for this eval type",
 		"evalPromptRequired": "Eval Prompt is required for this eval mode",
-		"invalidJson": "Invalid JSON"
+		"invalidJson": "Invalid JSON — fix before saving"
+	},
+	notAuthorized: {
+		"heading": "You do not have access to this page.",
+		"missingPermission": "Missing permission: {{permission}}"
 	}
 };
 //#endregion
@@ -554,17 +557,13 @@ var EvalSvcErrorBoundary = class extends React.Component {
 * Rendered when the user lacks the required PLATFORM_ADMIN permission to view the eval admin console.
 */
 function NotAuthorized({ missingPermission, className }) {
+	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	return /* @__PURE__ */ jsxs("div", {
 		role: "alert",
-		className,
-		style: { padding: "1rem" },
-		children: [/* @__PURE__ */ jsx("p", { children: "You do not have access to this page." }), missingPermission && /* @__PURE__ */ jsxs("p", {
-			style: {
-				fontSize: "0.75rem",
-				color: "#6b7280",
-				marginTop: "0.25rem"
-			},
-			children: ["Missing permission: ", missingPermission]
+		className: ["p-4", className].filter(Boolean).join(" "),
+		children: [/* @__PURE__ */ jsx("p", { children: t("notAuthorized.heading") }), missingPermission && /* @__PURE__ */ jsx("p", {
+			className: "mt-1 text-xs text-gray-500",
+			children: t("notAuthorized.missingPermission", { permission: missingPermission })
 		})]
 	});
 }
@@ -1362,15 +1361,15 @@ var REQUIRES_JUDGE = new Set([
 	EvalTypeENUM.RUBRIC
 ]);
 var testCaseEditSchema = z.object({
-	name: z.string().min(1, "Name is required").max(200),
+	name: z.string().min(1, "validation.nameRequired").max(200),
 	description: z.string().max(2e3).nullable().default(null),
-	systemPrompt: z.string().min(1, "System prompt is required").max(2e4),
-	userPrompt: z.string().min(1, "User prompt is required").max(2e4),
+	systemPrompt: z.string().min(1, "validation.systemPromptRequired").max(2e4),
+	userPrompt: z.string().min(1, "validation.userPromptRequired").max(2e4),
 	inputData: z.string().max(5e4).default(""),
 	evalType: z.enum(EvalTypeENUM),
 	expectedJson: z.unknown().nullable().default(null),
 	evalPrompt: z.string().max(2e4).nullable().default(null),
-	models: z.array(modelSelection).min(1, "At least one model is required"),
+	models: z.array(modelSelection).min(1, "validation.modelsRequired"),
 	tags: z.array(z.string()).default([]),
 	enabled: z.boolean().default(true)
 }).superRefine((data, ctx) => {
@@ -1378,24 +1377,24 @@ var testCaseEditSchema = z.object({
 		if (data.expectedJson !== null && data.expectedJson !== void 0) ctx.addIssue({
 			code: "custom",
 			path: ["expectedJson"],
-			message: "Expected JSON must be empty for text eval modes"
+			message: "validation.expectedJsonRequiredAgent"
 		});
 		if (REQUIRES_JUDGE.has(data.evalType) && (!data.evalPrompt || !data.evalPrompt.trim())) ctx.addIssue({
 			code: "custom",
 			path: ["evalPrompt"],
-			message: "Eval Prompt is required for this eval mode"
+			message: "validation.evalPromptRequiredAgent"
 		});
 		return;
 	}
 	if (data.expectedJson === null || data.expectedJson === void 0) ctx.addIssue({
 		code: "custom",
 		path: ["expectedJson"],
-		message: "Expected JSON is required for this eval type"
+		message: "validation.expectedJsonRequired"
 	});
 	if (REQUIRES_JUDGE.has(data.evalType) && (!data.evalPrompt || !data.evalPrompt.trim())) ctx.addIssue({
 		code: "custom",
 		path: ["evalPrompt"],
-		message: "Eval Prompt is required for this eval mode"
+		message: "validation.evalPromptRequired"
 	});
 });
 /** Eval types that should show the EvalPrompt field (judge-required modes). */
@@ -1456,6 +1455,29 @@ function EvalTypePicker({ value, onChange, disabled = false }) {
 	});
 }
 //#endregion
+//#region src/components/shared/FieldError.tsx
+/** Inline field error. Renders nothing when message is empty, so call sites
+*  can stop casting `errors.x?.message as string` and stop hand-rolling the
+*  conditional + role="alert" markup. */
+function FieldError({ message, id }) {
+	if (!message) return null;
+	return /* @__PURE__ */ jsx("p", {
+		id,
+		className: "text-xs text-red-600",
+		role: "alert",
+		children: message
+	});
+}
+//#endregion
+//#region src/components/shared/translateFieldError.ts
+/** Translate an RHF error message (which may be an i18n key OR a raw server
+*  string) for display; returns undefined when there's no message. Lives in its
+*  own module (not FieldError.tsx) so the react-refresh component-file rule
+*  stays happy — that file may only export components. */
+function translateFieldError(t, message) {
+	return message ? t(message, { defaultValue: message }) : void 0;
+}
+//#endregion
 //#region src/components/admin/TestCaseDetail/EditorTab/ExpectedJsonField.tsx
 function ExpectedJsonField({ control, errors, evalType, disabled, setError, clearErrors }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
@@ -1484,37 +1506,65 @@ function ExpectedJsonField({ control, errors, evalType, disabled, setError, clea
 			}) : /* @__PURE__ */ jsx(Controller, {
 				name: "expectedJson",
 				control,
-				render: ({ field }) => {
-					return /* @__PURE__ */ jsx(JsonEditor, {
-						value: field.value === null || field.value === void 0 ? "" : typeof field.value === "string" ? field.value : JSON.stringify(field.value, null, 2),
-						onChange: (v) => {
-							if (!v.trim()) {
-								field.onChange(null);
-								clearErrors("expectedJson");
-								return;
-							}
-							try {
-								field.onChange(JSON.parse(v));
-								clearErrors("expectedJson");
-							} catch {
-								field.onChange(v);
-								setError("expectedJson", {
-									type: "invalidJson",
-									message: t("expectedJson.invalidJson")
-								});
-							}
-						},
-						height: "200px",
-						readOnly: disabled
-					});
-				}
+				render: ({ field }) => /* @__PURE__ */ jsx(ExpectedJsonEditor, {
+					value: field.value,
+					onChange: field.onChange,
+					disabled,
+					setError,
+					clearErrors
+				})
 			}),
-			errors.expectedJson && /* @__PURE__ */ jsx("p", {
-				className: "text-xs text-red-600",
-				role: "alert",
-				children: errors.expectedJson.message
-			})
+			/* @__PURE__ */ jsx(FieldError, { message: translateFieldError(t, errors.expectedJson?.message) })
 		]
+	});
+}
+/**
+* JSON editor that keeps the user's RAW typed text locally and projects
+* parsed-or-error into the form, instead of re-stringifying the parsed form
+* value on every render. The old inline version recomputed
+* `JSON.stringify(field.value, null, 2)` each render, so the moment the typed
+* JSON became valid it was replaced with a pretty-printed copy — disturbing the
+* cursor and whitespace mid-typing (L3). Here the editor text is re-synced only
+* when the form value changes from OUTSIDE (hydration / eval-type switch); after
+* the user types, `lastSync` is set to the same value pushed into the form, so
+* the external-sync branch stays false and the text is never re-formatted.
+*/
+function ExpectedJsonEditor({ value, onChange, disabled, setError, clearErrors }) {
+	const toEditorString = (v) => v === null || v === void 0 ? "" : typeof v === "string" ? v : JSON.stringify(v, null, 2);
+	const toSignature = (v) => v === null || v === void 0 ? "" : typeof v === "string" ? `s:${v}` : `j:${JSON.stringify(v)}`;
+	const [rawText, setRawText] = useState(() => toEditorString(value));
+	const [lastSyncSig, setLastSyncSig] = useState(() => toSignature(value));
+	const incomingSig = toSignature(value);
+	if (incomingSig !== lastSyncSig) {
+		setLastSyncSig(incomingSig);
+		setRawText(toEditorString(value));
+	}
+	return /* @__PURE__ */ jsx(JsonEditor, {
+		value: rawText,
+		onChange: (v) => {
+			setRawText(v);
+			if (!v.trim()) {
+				setLastSyncSig(toSignature(null));
+				onChange(null);
+				clearErrors("expectedJson");
+				return;
+			}
+			try {
+				const parsed = JSON.parse(v);
+				setLastSyncSig(toSignature(parsed));
+				onChange(parsed);
+				clearErrors("expectedJson");
+			} catch {
+				setLastSyncSig(toSignature(v));
+				onChange(v);
+				setError("expectedJson", {
+					type: "invalidJson",
+					message: "validation.invalidJson"
+				});
+			}
+		},
+		height: "200px",
+		readOnly: disabled
 	});
 }
 //#endregion
@@ -1554,11 +1604,9 @@ function EvalPromptField({ register, errors, evalType, disabled }) {
 				"aria-describedby": errors.evalPrompt ? "evalPrompt-error" : void 0,
 				...register("evalPrompt")
 			}),
-			errors.evalPrompt && /* @__PURE__ */ jsx("p", {
+			/* @__PURE__ */ jsx(FieldError, {
 				id: "evalPrompt-error",
-				className: "text-xs text-red-600",
-				role: "alert",
-				children: errors.evalPrompt.message
+				message: translateFieldError(t, errors.evalPrompt?.message)
 			})
 		]
 	});
@@ -1722,10 +1770,9 @@ function ModelsPicker({ value, onChange, error, disabled }) {
 }
 //#endregion
 //#region src/components/admin/TestCaseDetail/EditorTab/InputDataField.tsx
-function InputDataField({ register, value, onChange, disabled }) {
+function InputDataField({ value, onChange, disabled }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	const [mode, setMode] = useState("text");
-	const { ref, ...registerRest } = register("inputData");
 	return /* @__PURE__ */ jsxs("div", {
 		className: "space-y-1",
 		children: [/* @__PURE__ */ jsxs("div", {
@@ -1752,19 +1799,21 @@ function InputDataField({ register, value, onChange, disabled }) {
 					children: t("inputData.toggleJson")
 				})]
 			})]
-		}), mode === "json" ? /* @__PURE__ */ jsx(JsonEditor, {
-			value,
-			onChange,
-			height: "160px",
-			readOnly: disabled
+		}), mode === "json" ? /* @__PURE__ */ jsx("div", {
+			role: "group",
+			"aria-label": t("inputData.label"),
+			children: /* @__PURE__ */ jsx(JsonEditor, {
+				value,
+				onChange,
+				height: "160px",
+				readOnly: disabled
+			})
 		}) : /* @__PURE__ */ jsx("textarea", {
 			id: "inputData",
 			rows: 6,
 			disabled,
 			placeholder: t("inputData.placeholder"),
 			value,
-			ref,
-			...registerRest,
 			onChange: (e) => onChange(e.target.value),
 			className: [
 				"w-full rounded-md border border-gray-300 px-3 py-2 text-sm",
@@ -1827,7 +1876,6 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 	const createMutation = useCreateTestCase();
 	const updateMutation = useUpdateTestCase();
 	const cloneMutation = useCloneTestCase();
-	const saveAndRunMutation = useSaveAndRun();
 	const runMutation = useRerunRun();
 	const [tagsText, setTagsText] = React.useState("");
 	const [cloneDialogOpen, setCloneDialogOpen] = React.useState(false);
@@ -1880,15 +1928,22 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 		setSaveState("saving");
 		if (isEdit && effectiveId) {
 			try {
-				const result = await saveAndRunMutation.mutateAsync({
+				await updateMutation.mutateAsync({
 					id: effectiveId,
 					dto: toDto(data)
 				});
-				setSaveState("idle");
-				onSaveAndRun(result.runId, effectiveId);
 			} catch (err) {
 				setSaveState("idle");
 				applyApiError(err, t("editor.errors.saveAndRunFailed"));
+				return;
+			}
+			try {
+				const runResult = await runMutation.mutateAsync({ testCaseId: effectiveId });
+				setSaveState("idle");
+				onSaveAndRun(runResult.runId, effectiveId);
+			} catch {
+				setSaveState("idle");
+				setGlobalError(t("editor.errors.savedButRunFailed"));
 			}
 			return;
 		}
@@ -1928,7 +1983,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 		className: "flex items-center justify-center py-12 text-gray-400 text-sm",
 		children: t("editor.loading")
 	});
-	const isBusy = isSubmitting || createMutation.isPending || updateMutation.isPending || saveAndRunMutation.isPending;
+	const isBusy = isSubmitting || createMutation.isPending || updateMutation.isPending || runMutation.isPending;
 	const hasBlockingFieldError = Boolean(errors.expectedJson);
 	return /* @__PURE__ */ jsxs("form", {
 		"data-testid": "editor-tab",
@@ -1962,11 +2017,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 						className: ["w-full rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500", errors.name ? "border-red-500" : "border-gray-300"].join(" "),
 						...register("name")
 					}),
-					errors.name && /* @__PURE__ */ jsx("p", {
-						className: "text-xs text-red-600",
-						role: "alert",
-						children: errors.name.message
-					})
+					/* @__PURE__ */ jsx(FieldError, { message: translateFieldError(t, errors.name?.message) })
 				]
 			}),
 			/* @__PURE__ */ jsxs("div", {
@@ -2010,11 +2061,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 						className: ["w-full rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500", errors.systemPrompt ? "border-red-500" : "border-gray-300"].join(" "),
 						...register("systemPrompt")
 					}),
-					errors.systemPrompt && /* @__PURE__ */ jsx("p", {
-						className: "text-xs text-red-600",
-						role: "alert",
-						children: errors.systemPrompt.message
-					})
+					/* @__PURE__ */ jsx(FieldError, { message: translateFieldError(t, errors.systemPrompt?.message) })
 				]
 			}),
 			/* @__PURE__ */ jsxs("div", {
@@ -2043,11 +2090,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 						className: ["w-full rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500", errors.userPrompt ? "border-red-500" : "border-gray-300"].join(" "),
 						...register("userPrompt")
 					}),
-					errors.userPrompt && /* @__PURE__ */ jsx("p", {
-						className: "text-xs text-red-600",
-						role: "alert",
-						children: errors.userPrompt.message
-					})
+					/* @__PURE__ */ jsx(FieldError, { message: translateFieldError(t, errors.userPrompt?.message) })
 				]
 			}),
 			/* @__PURE__ */ jsxs("div", {
@@ -2074,7 +2117,6 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 				})]
 			}),
 			/* @__PURE__ */ jsx(InputDataField, {
-				register,
 				value: inputDataValue,
 				onChange: (v) => setValue("inputData", v, { shouldValidate: true }),
 				disabled: isBusy
@@ -2099,7 +2141,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 				render: ({ field, fieldState }) => /* @__PURE__ */ jsx(ModelsPicker, {
 					value: field.value,
 					onChange: field.onChange,
-					error: fieldState.error?.message,
+					error: translateFieldError(t, fieldState.error?.message),
 					disabled: isBusy
 				})
 			}),
