@@ -4,6 +4,7 @@ import type { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum'
 import { evalTypeRequiresJudge } from './test-case-zod-schema';
 import type { TestCaseEditForm } from './test-case-zod-schema';
 import { FieldError } from '../../../shared/FieldError';
+import { translateFieldError } from '../../../shared/translateFieldError';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 export interface EvalPromptFieldProps {
@@ -45,16 +46,7 @@ export function EvalPromptField({ register, errors, evalType, disabled }: EvalPr
         aria-describedby={errors.evalPrompt ? 'evalPrompt-error' : undefined}
         {...register('evalPrompt')}
       />
-      <FieldError
-        id="evalPrompt-error"
-        message={
-          errors.evalPrompt
-            ? t(errors.evalPrompt.message as string, {
-                defaultValue: errors.evalPrompt.message as string,
-              })
-            : undefined
-        }
-      />
+      <FieldError id="evalPrompt-error" message={translateFieldError(t, errors.evalPrompt?.message)} />
     </div>
   );
 }

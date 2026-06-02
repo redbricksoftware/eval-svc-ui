@@ -17,6 +17,7 @@ import { EvalPromptField } from './EvalPromptField';
 import { ModelsPicker } from './ModelsPicker';
 import { InputDataField } from './InputDataField';
 import { FieldError } from '../../../shared/FieldError';
+import { translateFieldError } from '../../../shared/translateFieldError';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 const DEFAULT_VALUES: Partial<TestCaseEditForm> = {
@@ -272,13 +273,7 @@ export function TestCaseEditor({
           ].join(' ')}
           {...register('name')}
         />
-        <FieldError
-          message={
-            errors.name
-              ? t(errors.name.message as string, { defaultValue: errors.name.message as string })
-              : undefined
-          }
-        />
+        <FieldError message={translateFieldError(t, errors.name?.message)} />
       </div>
 
       {/* Description */}
@@ -314,15 +309,7 @@ export function TestCaseEditor({
           ].join(' ')}
           {...register('systemPrompt')}
         />
-        <FieldError
-          message={
-            errors.systemPrompt
-              ? t(errors.systemPrompt.message as string, {
-                  defaultValue: errors.systemPrompt.message as string,
-                })
-              : undefined
-          }
-        />
+        <FieldError message={translateFieldError(t, errors.systemPrompt?.message)} />
       </div>
 
       {/* User Prompt */}
@@ -343,15 +330,7 @@ export function TestCaseEditor({
           ].join(' ')}
           {...register('userPrompt')}
         />
-        <FieldError
-          message={
-            errors.userPrompt
-              ? t(errors.userPrompt.message as string, {
-                  defaultValue: errors.userPrompt.message as string,
-                })
-              : undefined
-          }
-        />
+        <FieldError message={translateFieldError(t, errors.userPrompt?.message)} />
       </div>
 
       {/* Eval Type */}
@@ -405,11 +384,7 @@ export function TestCaseEditor({
           <ModelsPicker
             value={field.value}
             onChange={field.onChange}
-            error={
-              fieldState.error?.message
-                ? t(fieldState.error.message, { defaultValue: fieldState.error.message })
-                : undefined
-            }
+            error={translateFieldError(t, fieldState.error?.message)}
             disabled={isBusy}
           />
         )}
