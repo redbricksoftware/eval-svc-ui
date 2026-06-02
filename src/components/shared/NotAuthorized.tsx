@@ -1,5 +1,3 @@
-import React from 'react';
-
 export interface NotAuthorizedProps {
   missingPermission?: string;
   className?: string;

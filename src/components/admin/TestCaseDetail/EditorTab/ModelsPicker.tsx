@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
 import type { ModelSelectionDTO } from '@kineticflux/shared-dto/eval/model-selection.dto';
