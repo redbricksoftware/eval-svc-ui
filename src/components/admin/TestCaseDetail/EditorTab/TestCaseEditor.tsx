@@ -100,7 +100,6 @@ export function TestCaseEditor({
 
   const evalType = useWatch({ control, name: 'evalType' });
   const inputDataValue = watch('inputData');
-  const _models = watch('models'); // watched for ModelsPicker reactivity
 
   const createMutation = useCreateTestCase();
   const updateMutation = useUpdateTestCase();

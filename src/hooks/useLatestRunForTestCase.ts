@@ -4,17 +4,11 @@ import type { RunDTO } from '@kineticflux/shared-dto/eval/run.dto';
 import { useEvalSvc } from '../provider/evalSvcContext';
 import { cacheKeys } from './cacheKeys';
 
-// Each list row mounts its own copy of this query, so a 20-row page issues 20
-// parallel GETs. react-query dedupes by key (the stable latestRun(testCaseId)
-// key) so they don't re-fire per render, but window-focus / mount churn would
-// otherwise re-stampede all 20. A short staleTime + disabled focus refetch caps
-// that amplification while still picking up new runs via explicit invalidation
-// (useSaveAndRun / useRerunRun invalidate testCases.all).
-//
-// The ideal fix is a batch endpoint (`/test-cases/runs/latest?ids=...`) or
-// embedding lastRun in the list DTO; both require an eval-svc / shared-dto
-// change and are tracked as a follow-up. This hook stays the single source of
-// per-test-case latest-run state.
+// Single latest-run lookup for ONE test case (used by the detail page +
+// RunResultsView). The list page uses the batch useLatestRunsForTestCases
+// instead, so the old per-row N+1 this comment used to describe no longer
+// exists. Short staleTime + no focus-refetch caps refetch churn; explicit
+// invalidation (useSaveAndRun / useRerunRun) picks up new runs.
 const LATEST_RUN_STALE_MS = 15_000;
 
 export function useLatestRunForTestCase(testCaseId: string) {

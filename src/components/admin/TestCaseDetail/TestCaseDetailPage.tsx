@@ -1,25 +1,3 @@
-/**
- * TestCaseDetailPage — tab shell (Editor / Results / History).
- *
- * Subagent 3b's EditorTab, ResultsTab, HistoryTab implementations will replace
- * the placeholder imports below. The interface each tab receives is stable:
- *
- *   <EditorTab
- *     testCaseId={testCaseId}
- *     mode={mode}
- *     onSaveAndRun={(runId, tcId) => { setActiveTab('results'); setActiveRunId(runId); }}
- *   />
- *
- *   <ResultsTab
- *     runId={activeRunId ?? latestRunId}
- *     testCaseId={testCaseId ?? ''}
- *   />
- *
- *   <HistoryTab
- *     testCaseId={testCaseId ?? ''}
- *     onSelectRun={(runId) => { setActiveTab('results'); setActiveRunId(runId); }}
- *   />
- */
 import React, { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -28,7 +6,6 @@ import { useRunHistory } from '../../../hooks/useRunHistory';
 import { EvalRunStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-status.enum';
 import { EVAL_SVC_I18N_NS } from '../../../i18n';
 
-// Stub imports — Subagent 3b replaces these with real components from their directories
 import { EditorTab } from './EditorTab/index';
 import { ResultsTab } from './ResultsTab/index';
 import { HistoryTab } from './HistoryTab/index';
