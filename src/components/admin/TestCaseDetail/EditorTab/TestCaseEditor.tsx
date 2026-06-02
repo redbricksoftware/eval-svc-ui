@@ -17,6 +17,7 @@ import { ExpectedJsonField } from './ExpectedJsonField';
 import { EvalPromptField } from './EvalPromptField';
 import { ModelsPicker } from './ModelsPicker';
 import { InputDataField } from './InputDataField';
+import { FieldError } from '../../../shared/FieldError';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 const DEFAULT_VALUES: Partial<TestCaseEditForm> = {
@@ -259,9 +260,13 @@ export function TestCaseEditor({
           ].join(' ')}
           {...register('name')}
         />
-        {errors.name && (
-          <p className="text-xs text-red-600" role="alert">{errors.name.message as string}</p>
-        )}
+        <FieldError
+          message={
+            errors.name
+              ? t(errors.name.message as string, { defaultValue: errors.name.message as string })
+              : undefined
+          }
+        />
       </div>
 
       {/* Description */}
@@ -297,9 +302,15 @@ export function TestCaseEditor({
           ].join(' ')}
           {...register('systemPrompt')}
         />
-        {errors.systemPrompt && (
-          <p className="text-xs text-red-600" role="alert">{errors.systemPrompt.message as string}</p>
-        )}
+        <FieldError
+          message={
+            errors.systemPrompt
+              ? t(errors.systemPrompt.message as string, {
+                  defaultValue: errors.systemPrompt.message as string,
+                })
+              : undefined
+          }
+        />
       </div>
 
       {/* User Prompt */}
@@ -320,9 +331,15 @@ export function TestCaseEditor({
           ].join(' ')}
           {...register('userPrompt')}
         />
-        {errors.userPrompt && (
-          <p className="text-xs text-red-600" role="alert">{errors.userPrompt.message as string}</p>
-        )}
+        <FieldError
+          message={
+            errors.userPrompt
+              ? t(errors.userPrompt.message as string, {
+                  defaultValue: errors.userPrompt.message as string,
+                })
+              : undefined
+          }
+        />
       </div>
 
       {/* Eval Type */}
@@ -377,7 +394,11 @@ export function TestCaseEditor({
           <ModelsPicker
             value={field.value}
             onChange={field.onChange}
-            error={fieldState.error?.message}
+            error={
+              fieldState.error?.message
+                ? t(fieldState.error.message, { defaultValue: fieldState.error.message })
+                : undefined
+            }
             disabled={isBusy}
           />
         )}
