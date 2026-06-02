@@ -18,6 +18,26 @@ function has(bundle: unknown, dotted: string): boolean {
     bundle,
   ) !== undefined;
 }
+function leafKeys(bundle: unknown, prefix = ''): string[] {
+  if (!bundle || typeof bundle !== 'object') return [prefix];
+  return Object.entries(bundle as Record<string, unknown>).flatMap(([k, v]) =>
+    leafKeys(v, prefix ? `${prefix}.${k}` : k),
+  );
+}
+
+// Key families composed at runtime as t(`prefix.${enumValue}`) — never a literal
+// in src, so the reverse "no dead keys" check skips their leaves (the forward
+// EvalTypeENUM case + the enum exhaustiveness in the picker cover them instead).
+const DYNAMIC_KEY_PREFIXES = [
+  'modelResult.statusLabels.',
+  'modelResult.providerLabels.',
+  'modelsPicker.providerLabels.',
+  'evalTypePicker.labels.',
+  'evalTypePicker.descriptions.',
+  'results.runStatus.',
+  'results.providerLabels.',
+  'history.statusLabels.',
+];
 
 describe('i18n key coverage', () => {
   it('every static t("literal") key referenced in src exists in the en bundle', () => {
@@ -31,6 +51,16 @@ describe('i18n key coverage', () => {
       }
     }
     expect(missing).toEqual([]);
+  });
+
+  it('every key defined in the en bundle is referenced somewhere in src (no dead keys)', () => {
+    const srcText = walk(SRC)
+      .map((f) => readFileSync(f, 'utf8'))
+      .join('\n');
+    const dead = leafKeys(en).filter(
+      (key) => !DYNAMIC_KEY_PREFIXES.some((p) => key.startsWith(p)) && !srcText.includes(key),
+    );
+    expect(dead).toEqual([]);
   });
 
   it('every EvalTypeENUM member has a picker label + description', () => {
