@@ -202,14 +202,6 @@ export function ModelResultRow({ cell, expectedJson, evalType, onRerun }: ModelR
       {/* Expanded body */}
       {expanded && isTerminal && (
         <div className="border-t border-gray-200 px-4 py-4 space-y-4 bg-white">
-          {/* RUNNING / PENDING loading state */}
-          {(isRunning || isPending) && (
-            <div className="flex items-center gap-2 text-sm text-blue-600">
-              <span className="inline-block h-4 w-4 rounded-full border-2 border-blue-500 border-t-transparent animate-spin" aria-hidden="true" />
-              {t('modelResult.running')}
-            </div>
-          )}
-
           {/* ERRORED */}
           {cell.status === EvalRunCellStatusENUM.ERRORED && (
             <div className="rounded-md border border-yellow-200 bg-yellow-50 px-4 py-3">
