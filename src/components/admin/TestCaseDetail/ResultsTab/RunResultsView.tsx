@@ -9,6 +9,7 @@ import { useRerunRun } from '../../../../hooks/useRerunRun';
 import { useTestCase } from '../../../../hooks/useTestCase';
 import { useAddCellAndRun } from '../../../../hooks/useAddCellAndRun';
 import { useLatestRunForTestCase } from '../../../../hooks/useLatestRunForTestCase';
+import { useEvalSettings } from '../../../../hooks/useEvalSettings';
 import { parseEvalSvcError } from '../../../../errors/parseEvalSvcError';
 import { ModelResultRow } from './ModelResultRow';
 import { EvalRunStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-status.enum';
@@ -60,6 +61,9 @@ export interface RunResultsViewProps {
 export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsViewProps) {
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const { config } = useEvalSvc();
+  // The configured judge model produced every verdict on this run; surface it on
+  // each JudgeVerdictView caption instead of the generic "default judge" fallback.
+  const { data: settings } = useEvalSettings();
   const { data: run, isLoading: runLoading } = useRun(runId);
   const { data: cellsResp, isLoading: cellsLoading } = useRunCells(runId);
   // testCase.models is the source of truth for "which models should appear
@@ -127,7 +131,7 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
       { testCaseId },
       {
         onSuccess: (result) => onRerunAll?.(result.runId),
-        onError: (err) => setRerunError(errorToMessage(err, t)),
+        onError: (err) => setRerunError(errorToMessage(err, t, 'rerunAll')),
       },
     );
   };
@@ -227,6 +231,7 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
                 cell={row.cell}
                 expectedJson={expectedJson}
                 evalType={evalType}
+                judgeModel={settings?.judgeModelId}
                 onRerun={() =>
                   rerunCellMutation.mutate({ runId, cellId: row.cell.id })
                 }
@@ -269,7 +274,7 @@ function PlaceholderModelRow({ runId, provider, modelId, isLatest }: Placeholder
     : undefined;
   const isRunning = addCellMutation.isPending;
   const errorText = addCellMutation.isError
-    ? errorToMessage(addCellMutation.error, t)
+    ? errorToMessage(addCellMutation.error, t, 'addCell')
     : null;
 
   return (
@@ -310,16 +315,27 @@ function PlaceholderModelRow({ runId, provider, modelId, isLatest }: Placeholder
 }
 
 // Map an axios mutation error to a localized, user-actionable message.
-// The two common conflict/validation cases get friendly copy. For other 4xx
-// client errors we surface the server-supplied message (e.g. RUN_NOT_FOUND,
-// validation detail) so it isn't collapsed to the generic "Try again." 5xx /
-// network / unknown errors stay generic — a raw server stack message is not
-// useful to the operator. (parseEvalSvcError uses axios.isAxiosError for
-// cross-realm safety since axios is a peerDep.)
-function errorToMessage(error: unknown, t: TFunction): string {
+// The 400/409 friendly copy ("Save the model first" / "duplicate cell") only
+// makes sense for the add-cell path: those statuses there mean a model isn't in
+// the config yet or already has a cell. On the rerun-all path a 400/409 means
+// something else entirely (validation/conflict on the whole-run start), so the
+// `context` discriminator suppresses that mapping and falls through to the
+// server-supplied message. For other 4xx client errors we surface the
+// server-supplied message (e.g. RUN_NOT_FOUND, validation detail) so it isn't
+// collapsed to the generic "Try again." 5xx / network / unknown errors stay
+// generic — a raw server stack message is not useful to the operator.
+// (parseEvalSvcError uses axios.isAxiosError for cross-realm safety since axios
+// is a peerDep.)
+function errorToMessage(
+  error: unknown,
+  t: TFunction,
+  context: 'addCell' | 'rerunAll',
+): string {
   const parsed = parseEvalSvcError(error);
-  if (parsed.status === 400) return t('results.errorModelNotInConfig');
-  if (parsed.status === 409) return t('results.errorDuplicateCell');
+  if (context === 'addCell') {
+    if (parsed.status === 400) return t('results.errorModelNotInConfig');
+    if (parsed.status === 409) return t('results.errorDuplicateCell');
+  }
   if (parsed.status !== null && parsed.status >= 400 && parsed.status < 500) {
     return parsed.message || t('results.errorGeneric');
   }

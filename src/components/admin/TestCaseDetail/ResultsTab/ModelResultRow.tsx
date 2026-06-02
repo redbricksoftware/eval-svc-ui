@@ -98,10 +98,11 @@ export interface ModelResultRowProps {
   cell: RunCellDTO;
   expectedJson: unknown;
   evalType: EvalTypeENUM;
+  judgeModel?: string;
   onRerun: () => void;
 }
 
-export function ModelResultRow({ cell, expectedJson, evalType, onRerun }: ModelResultRowProps) {
+export function ModelResultRow({ cell, expectedJson, evalType, judgeModel, onRerun }: ModelResultRowProps) {
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const { config } = useEvalSvc();
   const [expanded, setExpanded] = useState(false);
@@ -223,6 +224,7 @@ export function ModelResultRow({ cell, expectedJson, evalType, onRerun }: ModelR
           evalType === EvalTypeENUM.TEXT_CLOSE ? (
             <JudgeVerdictView
               verdict={judgeVerdict}
+              judgeModel={judgeModel}
               errorCode={cell.errorCode}
             />
           ) : (
@@ -240,6 +242,7 @@ export function ModelResultRow({ cell, expectedJson, evalType, onRerun }: ModelR
               {hasJudge && (
                 <JudgeVerdictView
                   verdict={judgeVerdict}
+                  judgeModel={judgeModel}
                   errorCode={cell.errorCode}
                 />
               )}

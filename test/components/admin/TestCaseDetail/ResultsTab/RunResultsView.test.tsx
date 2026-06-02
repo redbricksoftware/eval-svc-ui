@@ -172,6 +172,83 @@ describe('RunResultsView', () => {
     });
   });
 
+  it('Re-run all 400: shows the server/generic message, NOT "model not in config" (L7)', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(`${baseUrl}/runs/${RUN_ID}`, () => HttpResponse.json(mockRun)),
+      http.get(`${baseUrl}/runs/${RUN_ID}/cells`, () => HttpResponse.json({ items: mockCells, nextCursor: null })),
+      http.get(`${baseUrl}/runs/${RUN_ID}/events`, () => new Response('', { status: 200 })),
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs/latest`, () => HttpResponse.json(mockRun)),
+      // A 400 on the whole-run start path does NOT mean "model not in config" —
+      // that mapping is add-cell-specific. The server message must surface instead.
+      http.post(`${baseUrl}/test-cases/${TEST_CASE_ID}/run`, () =>
+        HttpResponse.json({ message: 'Test case has no models configured.' }, { status: 400 }),
+      ),
+    );
+    render(
+      <RunResultsView runId={RUN_ID} testCaseId={TEST_CASE_ID} onRerunAll={vi.fn()} />,
+      { wrapper: makeWrapper() },
+    );
+
+    const button = await screen.findByRole('button', { name: /Re-run all/i });
+    await user.click(button);
+
+    const alert = await screen.findByRole('alert');
+    // The add-cell-specific copy must NOT leak onto the rerun-all path.
+    expect(alert.textContent).not.toMatch(/Save the model first/i);
+    // The server-supplied message is surfaced instead.
+    expect(alert.textContent).toMatch(/no models configured/i);
+  });
+
+  it('threads the configured judge model into each verdict caption (L8)', async () => {
+    const user = userEvent.setup();
+    const judgeCell = {
+      ...mockCells[0],
+      status: EvalRunCellStatusENUM.PASSED,
+      judgeVerdict: { equivalent: true, reasoning: 'Close enough to the reference.' },
+    };
+    server.use(
+      // Text-eval snapshot so JudgeVerdictView always renders for the cell.
+      http.get(`${baseUrl}/runs/${RUN_ID}`, () =>
+        HttpResponse.json({ ...mockRun, testCaseSnapshot: { evalType: 'TEXT_CLOSE', expectedJson: null } }),
+      ),
+      http.get(`${baseUrl}/runs/${RUN_ID}/cells`, () =>
+        HttpResponse.json({ items: [judgeCell], nextCursor: null }),
+      ),
+      http.get(`${baseUrl}/runs/${RUN_ID}/events`, () => new Response('', { status: 200 })),
+      // Settings provide a specific judge model that must appear in the caption.
+      http.get(`${baseUrl}/settings`, () =>
+        HttpResponse.json({
+          judgeModelProvider: 'OPENAI',
+          judgeModelId: 'gpt-4o-judge',
+          ollamaBaseUrl: null,
+          hasAnthropicKey: false,
+          hasOpenaiKey: true,
+          hasGeminiKey: false,
+          updatedAt: '2026-05-22T00:00:00Z',
+        }),
+      ),
+    );
+    render(
+      <RunResultsView runId={RUN_ID} testCaseId={TEST_CASE_ID} />,
+      { wrapper: makeWrapper() },
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('claude-3-5-sonnet')).toBeTruthy();
+    });
+    // Expand the cell to reveal the JudgeVerdictView caption.
+    const expandBtn = document.querySelector('[aria-expanded]') as HTMLElement;
+    await user.click(expandBtn);
+    await waitFor(() => {
+      // Caption renders "Judge: gpt-4o-judge" in a single node — match the model
+      // substring rather than a standalone text node.
+      expect(screen.getByText(/gpt-4o-judge/)).toBeTruthy();
+    });
+    // The "default" judge fallback must NOT be shown when a model is configured.
+    expect(screen.queryByText(/Judge:\s*default\b/)).toBeNull();
+  });
+
   it('updates row status via SSE cache patch (simulated via queryClient)', async () => {
     const qc = makeQueryClient();
 
