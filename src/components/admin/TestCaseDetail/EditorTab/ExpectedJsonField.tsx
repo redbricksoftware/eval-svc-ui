@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type {
   Control,
   FieldErrors,
@@ -54,44 +55,15 @@ export function ExpectedJsonField({
         <Controller
           name="expectedJson"
           control={control}
-          render={({ field }) => {
-            const stringValue =
-              field.value === null || field.value === undefined
-                ? ''
-                : typeof field.value === 'string'
-                  ? field.value
-                  : JSON.stringify(field.value, null, 2);
-
-            return (
-              <JsonEditor
-                value={stringValue}
-                onChange={(v) => {
-                  if (!v.trim()) {
-                    field.onChange(null);
-                    clearErrors('expectedJson');
-                    return;
-                  }
-                  try {
-                    field.onChange(JSON.parse(v));
-                    clearErrors('expectedJson');
-                  } catch {
-                    // Keep the raw string so the user can keep typing, but set
-                    // a REAL form error so save is gated. The zod schema types
-                    // expectedJson as z.unknown(), so an invalid-JSON string
-                    // would otherwise pass validation and be submitted raw
-                    // (prod-review HIGH: silently stored invalid JSON).
-                    field.onChange(v);
-                    setError('expectedJson', {
-                      type: 'invalidJson',
-                      message: 'validation.invalidJson',
-                    });
-                  }
-                }}
-                height="200px"
-                readOnly={disabled}
-              />
-            );
-          }}
+          render={({ field }) => (
+            <ExpectedJsonEditor
+              value={field.value}
+              onChange={field.onChange}
+              disabled={disabled}
+              setError={setError}
+              clearErrors={clearErrors}
+            />
+          )}
         />
       )}
 
@@ -105,5 +77,92 @@ export function ExpectedJsonField({
         }
       />
     </div>
+  );
+}
+
+/**
+ * JSON editor that keeps the user's RAW typed text locally and projects
+ * parsed-or-error into the form, instead of re-stringifying the parsed form
+ * value on every render. The old inline version recomputed
+ * `JSON.stringify(field.value, null, 2)` each render, so the moment the typed
+ * JSON became valid it was replaced with a pretty-printed copy — disturbing the
+ * cursor and whitespace mid-typing (L3). Here the editor text is re-synced only
+ * when the form value changes from OUTSIDE (hydration / eval-type switch); after
+ * the user types, `lastSync` is set to the same value pushed into the form, so
+ * the external-sync branch stays false and the text is never re-formatted.
+ */
+function ExpectedJsonEditor({
+  value,
+  onChange,
+  disabled,
+  setError,
+  clearErrors,
+}: {
+  value: unknown;
+  onChange: (v: unknown) => void;
+  disabled?: boolean;
+  setError: UseFormSetError<TestCaseEditForm>;
+  clearErrors: UseFormClearErrors<TestCaseEditForm>;
+}) {
+  const toEditorString = (v: unknown): string =>
+    v === null || v === undefined ? '' : typeof v === 'string' ? v : JSON.stringify(v, null, 2);
+  // A stable signature of a form value, independent of object identity. RHF
+  // structurally clones values on read-back, so a reference compare (`value !==
+  // ref`) would always fire and re-pretty-print mid-typing. Comparing canonical
+  // signatures instead means the external-sync branch only fires when the form
+  // value actually represents different DATA than what the user has typed.
+  const toSignature = (v: unknown): string =>
+    v === null || v === undefined
+      ? ''
+      : typeof v === 'string'
+        ? `s:${v}`
+        : `j:${JSON.stringify(v)}`;
+  const [rawText, setRawText] = useState(() => toEditorString(value));
+  // The signature of the form value we last reflected into `rawText`. Held in
+  // STATE (not a ref) so the adjust-during-render pattern below is compiler-safe
+  // — the React Compiler lint forbids reading/writing refs during render.
+  const [lastSyncSig, setLastSyncSig] = useState(() => toSignature(value));
+  // Re-sync the editor text only when the form value changes from OUTSIDE
+  // (hydration / eval-type switch). After the user types, lastSyncSig is set to
+  // the signature of the SAME value we push into the form, so this branch stays
+  // false and the editor text is never re-pretty-printed mid-typing. This is the
+  // documented React "adjust state during render" pattern (no effect needed).
+  const incomingSig = toSignature(value);
+  if (incomingSig !== lastSyncSig) {
+    setLastSyncSig(incomingSig);
+    setRawText(toEditorString(value));
+  }
+  return (
+    <JsonEditor
+      value={rawText}
+      onChange={(v) => {
+        setRawText(v);
+        if (!v.trim()) {
+          setLastSyncSig(toSignature(null));
+          onChange(null);
+          clearErrors('expectedJson');
+          return;
+        }
+        try {
+          const parsed: unknown = JSON.parse(v);
+          setLastSyncSig(toSignature(parsed));
+          onChange(parsed);
+          clearErrors('expectedJson');
+        } catch {
+          // Keep the raw string so the user can keep typing, but set a REAL form
+          // error so save is gated. The zod schema types expectedJson as
+          // z.unknown(), so an invalid-JSON string would otherwise pass
+          // validation and be submitted raw (prod-review HIGH).
+          setLastSyncSig(toSignature(v));
+          onChange(v);
+          setError('expectedJson', {
+            type: 'invalidJson',
+            message: 'validation.invalidJson',
+          });
+        }
+      }}
+      height="200px"
+      readOnly={disabled}
+    />
   );
 }
