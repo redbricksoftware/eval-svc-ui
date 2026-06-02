@@ -1325,7 +1325,7 @@ var EvalProviderENUM;
 //#endregion
 //#region src/components/admin/TestCaseDetail/EditorTab/test-case-zod-schema.ts
 var modelSelection = z.object({
-	provider: z.nativeEnum(EvalProviderENUM),
+	provider: z.enum(EvalProviderENUM),
 	modelId: z.string().min(1).max(200)
 });
 /** Eval types that use only programmatic comparison — no judge required. */
@@ -1346,7 +1346,7 @@ var testCaseEditSchema = z.object({
 	systemPrompt: z.string().min(1, "System prompt is required").max(2e4),
 	userPrompt: z.string().min(1, "User prompt is required").max(2e4),
 	inputData: z.string().max(5e4).default(""),
-	evalType: z.nativeEnum(EvalTypeENUM),
+	evalType: z.enum(EvalTypeENUM),
 	expectedJson: z.unknown().nullable().default(null),
 	evalPrompt: z.string().max(2e4).nullable().default(null),
 	models: z.array(modelSelection).min(1, "At least one model is required"),
@@ -1798,7 +1798,6 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 		name: "evalType"
 	});
 	const inputDataValue = watch("inputData");
-	watch("models");
 	const createMutation = useCreateTestCase();
 	const updateMutation = useUpdateTestCase();
 	const cloneMutation = useCloneTestCase();
@@ -2581,7 +2580,7 @@ function ModelResultRow({ cell, expectedJson, evalType, onRerun }) {
 //#region src/components/admin/TestCaseDetail/ResultsTab/runResultsView.helpers.ts
 var snapshotSchema = z.object({
 	expectedJson: z.unknown().nullish(),
-	evalType: z.nativeEnum(EvalTypeENUM).catch(EvalTypeENUM.JSON_EXACT)
+	evalType: z.enum(EvalTypeENUM).catch(EvalTypeENUM.JSON_EXACT)
 }).partial().loose();
 function parseTestCaseSnapshot(raw) {
 	const result = snapshotSchema.safeParse(raw);
@@ -4285,28 +4284,6 @@ function RunHistoryTable({ testCaseId, onSelectRun }) {
 }
 //#endregion
 //#region src/components/admin/TestCaseDetail/TestCaseDetailPage.tsx
-/**
-* TestCaseDetailPage — tab shell (Editor / Results / History).
-*
-* Subagent 3b's EditorTab, ResultsTab, HistoryTab implementations will replace
-* the placeholder imports below. The interface each tab receives is stable:
-*
-*   <EditorTab
-*     testCaseId={testCaseId}
-*     mode={mode}
-*     onSaveAndRun={(runId, tcId) => { setActiveTab('results'); setActiveRunId(runId); }}
-*   />
-*
-*   <ResultsTab
-*     runId={activeRunId ?? latestRunId}
-*     testCaseId={testCaseId ?? ''}
-*   />
-*
-*   <HistoryTab
-*     testCaseId={testCaseId ?? ''}
-*     onSelectRun={(runId) => { setActiveTab('results'); setActiveRunId(runId); }}
-*   />
-*/
 var TAB_IDS = [
 	"results",
 	"editor",
