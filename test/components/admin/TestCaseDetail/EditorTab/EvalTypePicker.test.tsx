@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { EvalTypePicker } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/EvalTypePicker';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 
@@ -88,5 +89,67 @@ describe('EvalTypePicker', () => {
     expect(rubricPill).toBeDisabled();
     fireEvent.click(rubricPill);
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  describe('keyboard navigation (roving tabindex)', () => {
+    it('makes only the selected radio the tab stop', () => {
+      render(<EvalTypePicker value={EvalTypeENUM.JSON_SCHEMA_ONLY} onChange={vi.fn()} />);
+      const radios = screen.getAllByRole('radio');
+      const tabbable = radios.filter((r) => r.getAttribute('tabindex') === '0');
+      expect(tabbable).toHaveLength(1);
+      expect(tabbable[0]).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('ArrowRight selects the next eval type', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      // JSON_EXACT is first; next is JSON_SCHEMA_ONLY.
+      render(<EvalTypePicker value={EvalTypeENUM.JSON_EXACT} onChange={onChange} />);
+      const selected = screen.getByRole('radio', { name: /JSON Exact/i });
+      selected.focus();
+      await user.keyboard('{ArrowRight}');
+      expect(onChange).toHaveBeenCalledWith(EvalTypeENUM.JSON_SCHEMA_ONLY);
+    });
+
+    it('ArrowLeft selects the previous eval type', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(<EvalTypePicker value={EvalTypeENUM.JSON_SCHEMA_ONLY} onChange={onChange} />);
+      screen.getByRole('radio', { name: /Schema Only/i }).focus();
+      await user.keyboard('{ArrowLeft}');
+      expect(onChange).toHaveBeenCalledWith(EvalTypeENUM.JSON_EXACT);
+    });
+
+    it('ArrowRight wraps from the last type back to the first', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      // TEXT_CLOSE is last; wrapping forward lands on JSON_EXACT (first).
+      render(<EvalTypePicker value={EvalTypeENUM.TEXT_CLOSE} onChange={onChange} />);
+      screen.getByRole('radio', { name: /Text Close/i }).focus();
+      await user.keyboard('{ArrowRight}');
+      expect(onChange).toHaveBeenCalledWith(EvalTypeENUM.JSON_EXACT);
+    });
+
+    it('Home selects the first and End selects the last type', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(<EvalTypePicker value={EvalTypeENUM.JSON_REQUIRED_EXACT} onChange={onChange} />);
+      const current = screen.getByRole('radio', { name: /Required Exact/i });
+      current.focus();
+      await user.keyboard('{Home}');
+      expect(onChange).toHaveBeenLastCalledWith(EvalTypeENUM.JSON_EXACT);
+      current.focus();
+      await user.keyboard('{End}');
+      expect(onChange).toHaveBeenLastCalledWith(EvalTypeENUM.TEXT_CLOSE);
+    });
+
+    it('does not navigate with arrow keys when disabled', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(<EvalTypePicker value={EvalTypeENUM.JSON_EXACT} onChange={onChange} disabled />);
+      screen.getByRole('radiogroup').focus();
+      await user.keyboard('{ArrowRight}');
+      expect(onChange).not.toHaveBeenCalled();
+    });
   });
 });
