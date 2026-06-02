@@ -10,6 +10,10 @@ import { formatCostUsd } from '../../../../format';
 import { useEvalSvc } from '../../../../provider/evalSvcContext';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
+// Module-level dedup so an unrecognized status warns once per distinct value
+// rather than on every re-render (StatusPill runs in the render body).
+const warnedUnknownStatuses = new Set<string>();
+
 function StatusPill({ status }: { status: string }) {
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const colorMap: Record<string, string> = {
@@ -21,11 +25,12 @@ function StatusPill({ status }: { status: string }) {
     [EvalRunCellStatusENUM.SKIPPED]: 'bg-gray-100 text-gray-400',
   };
   const isKnown = status in colorMap;
-  if (!isKnown) {
+  if (!isKnown && !warnedUnknownStatuses.has(status)) {
     // A run-cell status the UI doesn't recognize (e.g. a new enum value shipped
     // server-side before the UI bundle caught up). Render a neutral "Unknown"
-    // pill rather than leaking the raw enum key, and warn so the drift is
-    // observable in the console.
+    // pill rather than leaking the raw enum key, and warn ONCE per distinct
+    // value so the drift is observable without spamming on every re-render.
+    warnedUnknownStatuses.add(status);
     console.warn(`[eval-svc-ui] Unknown run-cell status: ${status}`);
   }
   const color = isKnown ? colorMap[status] : 'bg-gray-100 text-gray-500';
