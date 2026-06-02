@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { EvalSvcConfig } from './config';
 import { validateEvalSvcConfig } from './config';
@@ -33,17 +33,37 @@ export function EvalSvcProvider({ config, queryClient, children }: EvalSvcProvid
   // Fail loudly at mount on a malformed config instead of lazily on first request.
   validateEvalSvcConfig(config);
 
-  const value = useMemo<EvalSvcContextValue>(
-    () => ({ config, http: createHttpClient(config) }),
-    // Recreate the axios client only when baseURL/auth-mode change.
+  // Keep a ref to the latest config so the axios client (stable across config
+  // changes that keep baseURL/mode) reads live callbacks. Syncing in a
+  // useLayoutEffect — NOT during render — satisfies react-hooks/refs (no ref
+  // write in the component body); same pattern as useRunEventsSse's authRef.
+  const configRef = useRef(config);
+  useLayoutEffect(() => {
+    configRef.current = config;
+  });
+
+  const http = useMemo(
+    // The getter is invoked LAZILY by axios interceptors at request time, never
+    // during render, so reading configRef.current inside it is safe. The
+    // compiler-aware rule can't prove "called later", so disable it here.
+    // eslint-disable-next-line react-hooks/refs
+    () => createHttpClient(() => configRef.current),
+    // Rebuild the client only when baseURL/auth-mode change; callbacks
+    // (onError/getHeaders) are read live from the ref, so a swap at the same
+    // baseURL/mode takes effect without a rebuild.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [config.baseURL, config.auth.mode],
   );
 
+  // value.config stays current (consumers reading config.intlLocale etc. see
+  // updates) while http identity is stable across baseURL/mode-preserving changes.
+  const value = useMemo<EvalSvcContextValue>(() => ({ config, http }), [config, http]);
+
   // Each provider owns its own QueryClient by default so two independently
   // mounted providers do not share (and cross-contaminate) one cache. A
   // singleton module-level client leaked one consumer's data into another's.
-  const [ownQueryClient] = useState(createDefaultQueryClient);
+  // Lazy-init so a host-supplied queryClient doesn't also spin up a throwaway.
+  const [ownQueryClient] = useState(() => queryClient ?? createDefaultQueryClient());
   const qc = queryClient ?? ownQueryClient;
 
   return (
