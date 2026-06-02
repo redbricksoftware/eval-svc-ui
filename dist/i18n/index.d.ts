@@ -147,8 +147,10 @@ export declare const evalSvcEnResources: {
     evalPrompt: {
         label: string;
         required: string;
+        optional: string;
         hiddenHelper: string;
         placeholder: string;
+        optionalPlaceholder: string;
     };
     expectedText: {
         label: string;

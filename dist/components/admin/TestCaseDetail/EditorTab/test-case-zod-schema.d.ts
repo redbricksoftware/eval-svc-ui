@@ -19,8 +19,15 @@ export declare const testCaseEditSchema: z.ZodObject<{
     enabled: z.ZodDefault<z.ZodBoolean>;
 }, z.core.$strip>;
 export type TestCaseEditForm = z.infer<typeof testCaseEditSchema>;
-/** Eval types that should show the EvalPrompt field (judge-required modes). */
+/** Eval types where the EvalPrompt field is REQUIRED (judge-required modes). */
 export declare function evalTypeRequiresJudge(evalType: EvalTypeENUM): boolean;
+/**
+ * Eval types that SHOW the EvalPrompt field — the judge-required modes (where it
+ * is required) plus TEXT_CLOSE (where it is OPTIONAL extra criteria layered on top
+ * of the gold expectedText reference, H15). Distinct from evalTypeRequiresJudge,
+ * which gates the required marker + validation.
+ */
+export declare function evalTypeShowsEvalPrompt(evalType: EvalTypeENUM): boolean;
 /** Eval types that should show the ExpectedJson field (all JSON modes). */
 export declare function evalTypeRequiresExpectedJson(evalType: EvalTypeENUM): boolean;
 /** Text eval types (H15) whose output is judged as free-form text, not JSON. */
