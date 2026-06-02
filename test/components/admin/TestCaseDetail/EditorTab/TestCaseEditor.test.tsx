@@ -417,6 +417,39 @@ describe('TestCaseEditor', () => {
     expect(tagsInput.value).toBe('billing, ');
   });
 
+  // L14: edit-mode Save & Run used a single PATCH-then-run mutation, so a run
+  // failure showed "Save & Run failed" even when the PATCH succeeded. Edit mode
+  // must mirror create mode: a successful save followed by a failed run surfaces
+  // the partial-success "savedButRunFailed" copy.
+  it('reports savedButRunFailed when the edit-mode save succeeds but the run fails', async () => {
+    let patchCount = 0;
+    server.use(
+      http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+      http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existingTestCase)),
+      http.patch(`${baseUrl}/test-cases/tc-1`, () => {
+        patchCount += 1;
+        return HttpResponse.json({ ...existingTestCase, name: 'existing-edited' }, { status: 200 });
+      }),
+      http.post(`${baseUrl}/test-cases/tc-1/run`, () =>
+        HttpResponse.json({ message: 'run boom' }, { status: 500 }),
+      ),
+    );
+    render(
+      <TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={vi.fn()} />,
+      { wrapper: makeWrapper() },
+    );
+
+    const nameInput = await screen.findByDisplayValue('existing');
+    await userEvent.type(nameInput, '-edited');
+    fireEvent.click(screen.getByText('Save & Run'));
+
+    // The PATCH succeeded, so the partial-success copy must show, NOT the
+    // generic "Save & Run failed" copy.
+    await screen.findByText(/Test case saved, but the run failed to start/i);
+    expect(screen.queryByText(/Save & Run failed\. Please try again\./i)).toBeNull();
+    expect(patchCount).toBe(1);
+  });
+
   // quality: onSaveAndRunClick in CREATE mode did POST + PATCH (duplicate write).
   it('does not issue a redundant PATCH after creating in Save & Run (create mode)', async () => {
     let postCount = 0;
