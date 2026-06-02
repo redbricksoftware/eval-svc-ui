@@ -2,8 +2,15 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import dts from 'vite-plugin-dts';
 import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+
+const pkg = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
+) as { version: string };
+const pkgVersion: string = pkg.version;
 
 export default defineConfig({
+  define: { __EVAL_SVC_UI_VERSION__: JSON.stringify(pkgVersion) },
   plugins: [
     react(),
     dts({
