@@ -12,6 +12,7 @@ import { JsonEditor } from '../../../shared/JsonEditor';
 import type { TestCaseEditForm } from './test-case-zod-schema';
 import { evalTypeIsTextEval } from './test-case-zod-schema';
 import { FieldError } from '../../../shared/FieldError';
+import { translateFieldError } from '../../../shared/translateFieldError';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 export interface ExpectedJsonFieldProps {
@@ -67,15 +68,7 @@ export function ExpectedJsonField({
         />
       )}
 
-      <FieldError
-        message={
-          errors.expectedJson
-            ? t(errors.expectedJson.message as string, {
-                defaultValue: errors.expectedJson.message as string,
-              })
-            : undefined
-        }
-      />
+      <FieldError message={translateFieldError(t, errors.expectedJson?.message)} />
     </div>
   );
 }
