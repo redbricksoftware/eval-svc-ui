@@ -38,7 +38,6 @@ export default defineConfig({
         '@tanstack/react-query',
         'react-hook-form',
         'axios',
-        'recharts',
         'zod',
         'i18next',
         'react-i18next',
