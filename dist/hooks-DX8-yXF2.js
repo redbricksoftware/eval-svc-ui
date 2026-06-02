@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { EventStreamContentType, fetchEventSource } from "@microsoft/fetch-event-source";
@@ -250,10 +250,12 @@ function useLatestRunsForTestCases(testCaseIds) {
 		staleTime: LATEST_RUNS_STALE_MS,
 		refetchOnWindowFocus: false
 	});
-	const byTestCaseId = /* @__PURE__ */ new Map();
-	for (const run of query.data ?? []) byTestCaseId.set(run.testCaseId, run);
 	return {
-		byTestCaseId,
+		byTestCaseId: useMemo(() => {
+			const m = /* @__PURE__ */ new Map();
+			for (const run of query.data ?? []) m.set(run.testCaseId, run);
+			return m;
+		}, [query.data]),
 		isLoading: ids.length > 0 && query.isLoading
 	};
 }
@@ -495,4 +497,4 @@ function useUpdateEvalSettings() {
 //#endregion
 export { useEvalSvc as S, useCreateTestCase as _, useAddCellAndRun as a, cacheKeys as b, useLatestRunsForTestCases as c, useRunCells as d, useRun as f, useUpdateTestCase as g, useDeleteTestCase as h, useCatalogModels as i, useLatestRunForTestCase as l, useCloneTestCase as m, useUpdateEvalSettings as n, useRerunRun as o, useSaveAndRun as p, useRunEventsSse as r, useRerunCell as s, useEvalSettings as t, useRunHistory as u, useTestCase as v, EvalSvcContext as x, useTestCases as y };
 
-//# sourceMappingURL=hooks-ClpurgL8.js.map
+//# sourceMappingURL=hooks-DX8-yXF2.js.map
