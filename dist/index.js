@@ -1,4 +1,4 @@
-import { S as useEvalSvc, _ as useCreateTestCase, a as useAddCellAndRun, b as cacheKeys, c as useLatestRunsForTestCases, d as useRunCells, f as useRun, g as useUpdateTestCase, h as useDeleteTestCase, i as useCatalogModels, l as useLatestRunForTestCase, m as useCloneTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useSaveAndRun, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunHistory, v as useTestCase, x as EvalSvcContext, y as useTestCases } from "./hooks-DX8-yXF2.js";
+import { S as useEvalSvc, _ as useCreateTestCase, a as useAddCellAndRun, b as cacheKeys, c as useLatestRunsForTestCases, d as useRunCells, f as useRun, g as useUpdateTestCase, h as useDeleteTestCase, i as useCatalogModels, l as useLatestRunForTestCase, m as useCloneTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useSaveAndRun, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunHistory, v as useTestCase, x as EvalSvcContext, y as useTestCases } from "./hooks-Dea5TFyQ.js";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import axios from "axios";
@@ -2547,6 +2547,7 @@ function formatAbsoluteDate(dateStr, intlLocale) {
 }
 //#endregion
 //#region src/components/admin/TestCaseDetail/ResultsTab/ModelResultRow.tsx
+var warnedUnknownStatuses = /* @__PURE__ */ new Set();
 function StatusPill({ status }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	const colorMap = {
@@ -2558,7 +2559,10 @@ function StatusPill({ status }) {
 		[EvalRunCellStatusENUM.SKIPPED]: "bg-gray-100 text-gray-400"
 	};
 	const isKnown = status in colorMap;
-	if (!isKnown) console.warn(`[eval-svc-ui] Unknown run-cell status: ${status}`);
+	if (!isKnown && !warnedUnknownStatuses.has(status)) {
+		warnedUnknownStatuses.add(status);
+		console.warn(`[eval-svc-ui] Unknown run-cell status: ${status}`);
+	}
 	const color = isKnown ? colorMap[status] : "bg-gray-100 text-gray-500";
 	const label = isKnown ? t(`modelResult.statusLabels.${status}`, { defaultValue: status }) : t("modelResult.unknownStatus");
 	return /* @__PURE__ */ jsxs("span", {

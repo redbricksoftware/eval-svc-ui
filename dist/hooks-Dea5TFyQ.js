@@ -353,14 +353,10 @@ function useRunEventsSse(runId, enabled = true) {
 		authRef.current = config.auth;
 	});
 	useEffect(() => {
-		if (!runId || !enabled) {
-			console.debug(`[SSE] effect skip runId=${runId ?? "null"} enabled=${enabled}`);
-			return;
-		}
+		if (!runId || !enabled) return;
 		const ctrl = new AbortController();
 		abortRef.current = ctrl;
 		const url = `${config.baseURL}/runs/${runId}/events`;
-		console.debug(`[SSE] effect open runId=${runId} url=${url}`);
 		const connect = async () => {
 			const auth = authRef.current;
 			const extraHeaders = auth.mode === "header" ? await auth.getHeaders() : {};
@@ -369,17 +365,13 @@ function useRunEventsSse(runId, enabled = true) {
 				headers: extraHeaders,
 				signal: ctrl.signal,
 				onopen: async (response) => {
-					console.debug(`[SSE] onopen runId=${runId} status=${response.status} contentType=${response.headers.get("content-type") ?? "null"}`);
 					const contentType = response.headers.get("content-type");
 					if (response.status === 401 || response.status === 403) throw new SseFatalError(`SSE auth failed (${response.status})`);
 					if (!response.ok || !contentType?.includes(EventStreamContentType)) throw new SseFatalError(`SSE expected ${EventStreamContentType}, got status=${response.status} contentType=${contentType ?? "null"}`);
 					qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
 				},
 				onmessage(ev) {
-					if (!ev.data) {
-						console.debug(`[SSE] onmessage empty runId=${runId} event=${ev.event}`);
-						return;
-					}
+					if (!ev.data) return;
 					let event;
 					try {
 						event = JSON.parse(ev.data);
@@ -387,28 +379,22 @@ function useRunEventsSse(runId, enabled = true) {
 						console.warn(`[SSE] onmessage JSON parse fail runId=${runId} data=${ev.data}`, e);
 						return;
 					}
-					console.debug(`[SSE] onmessage runId=${runId} type=${event.type}`);
 					if (event.type === "cell.status") patchCellStatus(qc, runId, event.cellId, event.status);
 					else if (event.type === "cell.completed") {
 						patchCellStatus(qc, runId, event.cellId, event.status);
 						patchRunCounters(qc, runId, event);
 						qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
 					} else if (event.type === "run.completed") {
-						console.debug(`[SSE] run.completed processing runId=${runId} status=${event.status}`);
 						patchRunStatus(qc, runId, event.status);
 						qc.invalidateQueries({ queryKey: cacheKeys.runs.one(runId) });
 						qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
+						qc.invalidateQueries({ queryKey: cacheKeys.testCases.all });
 						ctrl.abort();
 					}
 				},
-				onclose() {
-					console.debug(`[SSE] onclose runId=${runId} aborted=${ctrl.signal.aborted}`);
-				},
+				onclose() {},
 				onerror(err) {
-					if (ctrl.signal.aborted) {
-						console.debug(`[SSE] onerror after abort runId=${runId}`);
-						return;
-					}
+					if (ctrl.signal.aborted) return;
 					if (err instanceof SseFatalError) {
 						console.warn(`[SSE] fatal, not retrying runId=${runId}`, err);
 						throw err;
@@ -416,15 +402,12 @@ function useRunEventsSse(runId, enabled = true) {
 					console.warn(`[SSE] transient error, retrying runId=${runId}`, err);
 					return SSE_RETRY_MS;
 				}
-			}).catch((err) => {
-				console.debug(`[SSE] fetchEventSource promise rejected runId=${runId}`, err);
-			});
+			}).catch(() => {});
 		};
 		connect().catch((err) => {
 			console.warn(`[SSE] connect() rejected runId=${runId}`, err);
 		});
 		return () => {
-			console.debug(`[SSE] effect cleanup abort runId=${runId}`);
 			ctrl.abort();
 		};
 	}, [
@@ -497,4 +480,4 @@ function useUpdateEvalSettings() {
 //#endregion
 export { useEvalSvc as S, useCreateTestCase as _, useAddCellAndRun as a, cacheKeys as b, useLatestRunsForTestCases as c, useRunCells as d, useRun as f, useUpdateTestCase as g, useDeleteTestCase as h, useCatalogModels as i, useLatestRunForTestCase as l, useCloneTestCase as m, useUpdateEvalSettings as n, useRerunRun as o, useSaveAndRun as p, useRunEventsSse as r, useRerunCell as s, useEvalSettings as t, useRunHistory as u, useTestCase as v, EvalSvcContext as x, useTestCases as y };
 
-//# sourceMappingURL=hooks-DX8-yXF2.js.map
+//# sourceMappingURL=hooks-Dea5TFyQ.js.map
