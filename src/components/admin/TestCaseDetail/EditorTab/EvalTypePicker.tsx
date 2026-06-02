@@ -8,7 +8,8 @@ const EVAL_TYPES: EvalTypeENUM[] = [
   EvalTypeENUM.JSON_REQUIRED_EXACT,
   EvalTypeENUM.JSON_REQUIRED_CLOSE,
   EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE,
-  EvalTypeENUM.AGENT,
+  EvalTypeENUM.RUBRIC,
+  EvalTypeENUM.TEXT_CLOSE,
 ];
 
 export interface EvalTypePickerProps {

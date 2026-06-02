@@ -164,7 +164,8 @@ var evalSvc_en_default = {
 			"JSON_REQUIRED_EXACT": "Required Exact",
 			"JSON_REQUIRED_CLOSE": "Required Close",
 			"JSON_EXACT_SHAPE_CLOSE": "Exact Shape Close",
-			"AGENT": "Agent"
+			"RUBRIC": "Rubric",
+			"TEXT_CLOSE": "Text Close"
 		},
 		"descriptions": {
 			"JSON_EXACT": "Deep-equal comparison, no extras or missing",
@@ -172,15 +173,16 @@ var evalSvc_en_default = {
 			"JSON_REQUIRED_EXACT": "Required keys with exact values, extras allowed",
 			"JSON_REQUIRED_CLOSE": "Required keys present + judge compares values",
 			"JSON_EXACT_SHAPE_CLOSE": "Shape matches + judge compares values",
-			"AGENT": "Judge evaluates output against eval prompt"
+			"RUBRIC": "Judge grades text output against the eval prompt's requirements",
+			"TEXT_CLOSE": "Judge compares text output to a gold reference"
 		}
 	},
 	expectedJson: {
 		"label": "Expected JSON",
 		"required": "(required)",
-		"optional": "(not used for Agent mode)",
+		"optional": "(not used for text eval modes)",
 		"invalidJson": "Invalid JSON — fix before saving",
-		"agentHelper": "Expected JSON is not used in Agent mode. Leave this empty."
+		"agentHelper": "Expected JSON does not apply to Rubric or Text Close evals. Leave this empty."
 	},
 	evalPrompt: {
 		"label": "Eval Prompt",
@@ -353,7 +355,7 @@ var evalSvc_en_default = {
 		"undo": "Undo",
 		"keyHintEmpty": "Not set. Enter a key here to enable this provider.",
 		"keyHintStored": "A key is stored. Enter a new value to replace it, or click Clear.",
-		"providerHint": "The judge LLM that scores JSON_REQUIRED_CLOSE / JSON_EXACT_SHAPE_CLOSE / AGENT cells. Switching providers takes effect immediately on the next run — no restart required.",
+		"providerHint": "The judge LLM that scores JSON_REQUIRED_CLOSE / JSON_EXACT_SHAPE_CLOSE / RUBRIC / TEXT_CLOSE cells. Switching providers takes effect immediately on the next run — no restart required.",
 		"providers": {
 			"anthropic": "Anthropic",
 			"openai": "OpenAI",
@@ -367,8 +369,8 @@ var evalSvc_en_default = {
 		"systemPromptRequired": "System prompt is required",
 		"userPromptRequired": "User prompt is required",
 		"modelsRequired": "At least one model is required",
-		"expectedJsonRequiredAgent": "Expected JSON must be empty for AGENT mode",
-		"evalPromptRequiredAgent": "Eval Prompt is required for AGENT mode",
+		"expectedJsonRequiredAgent": "Expected JSON must be empty for text eval modes",
+		"evalPromptRequiredAgent": "Eval Prompt is required for Rubric mode",
 		"expectedJsonRequired": "Expected JSON is required for this eval type",
 		"evalPromptRequired": "Eval Prompt is required for this eval mode",
 		"invalidJson": "Invalid JSON"
@@ -575,7 +577,8 @@ var EvalTypeENUM;
 	EvalTypeENUM["JSON_REQUIRED_EXACT"] = "JSON_REQUIRED_EXACT";
 	EvalTypeENUM["JSON_REQUIRED_CLOSE"] = "JSON_REQUIRED_CLOSE";
 	EvalTypeENUM["JSON_EXACT_SHAPE_CLOSE"] = "JSON_EXACT_SHAPE_CLOSE";
-	EvalTypeENUM["AGENT"] = "AGENT";
+	EvalTypeENUM["RUBRIC"] = "RUBRIC";
+	EvalTypeENUM["TEXT_CLOSE"] = "TEXT_CLOSE";
 })(EvalTypeENUM || (EvalTypeENUM = {}));
 //#endregion
 //#region src/components/admin/TestCases/ModelsChips.tsx
@@ -1345,11 +1348,18 @@ var PROGRAMMATIC_ONLY = new Set([
 	EvalTypeENUM.JSON_SCHEMA_ONLY,
 	EvalTypeENUM.JSON_REQUIRED_EXACT
 ]);
+/**
+* Text eval types (H15) — output is free-form text judged by an LLM, not JSON.
+* These never show the Expected JSON editor. RUBRIC grades against the eval
+* prompt's requirements; TEXT_CLOSE grades against a gold expectedText (the
+* dedicated gold-text editor is a follow-up).
+*/
+var TEXT_EVAL_TYPES = new Set([EvalTypeENUM.RUBRIC, EvalTypeENUM.TEXT_CLOSE]);
 /** Eval types that require a judge (evalPrompt is required). */
 var REQUIRES_JUDGE = new Set([
 	EvalTypeENUM.JSON_REQUIRED_CLOSE,
 	EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE,
-	EvalTypeENUM.AGENT
+	EvalTypeENUM.RUBRIC
 ]);
 var testCaseEditSchema = z.object({
 	name: z.string().min(1, "Name is required").max(200),
@@ -1364,16 +1374,16 @@ var testCaseEditSchema = z.object({
 	tags: z.array(z.string()).default([]),
 	enabled: z.boolean().default(true)
 }).superRefine((data, ctx) => {
-	if (data.evalType === EvalTypeENUM.AGENT) {
+	if (TEXT_EVAL_TYPES.has(data.evalType)) {
 		if (data.expectedJson !== null && data.expectedJson !== void 0) ctx.addIssue({
 			code: "custom",
 			path: ["expectedJson"],
-			message: "Expected JSON must be empty for AGENT mode"
+			message: "Expected JSON must be empty for text eval modes"
 		});
-		if (!data.evalPrompt || !data.evalPrompt.trim()) ctx.addIssue({
+		if (REQUIRES_JUDGE.has(data.evalType) && (!data.evalPrompt || !data.evalPrompt.trim())) ctx.addIssue({
 			code: "custom",
 			path: ["evalPrompt"],
-			message: "Eval Prompt is required for AGENT mode"
+			message: "Eval Prompt is required for this eval mode"
 		});
 		return;
 	}
@@ -1392,9 +1402,13 @@ var testCaseEditSchema = z.object({
 function evalTypeRequiresJudge(evalType) {
 	return REQUIRES_JUDGE.has(evalType);
 }
-/** Eval types that should show the ExpectedJson field (all non-AGENT modes). */
+/** Eval types that should show the ExpectedJson field (all JSON modes). */
 function evalTypeRequiresExpectedJson(evalType) {
-	return evalType !== EvalTypeENUM.AGENT;
+	return !TEXT_EVAL_TYPES.has(evalType);
+}
+/** Text eval types (H15) whose output is judged as free-form text, not JSON. */
+function evalTypeIsTextEval(evalType) {
+	return TEXT_EVAL_TYPES.has(evalType);
 }
 /** Eval types that use only programmatic comparison (no judge). */
 function evalTypeIsProgrammaticOnly(evalType) {
@@ -1408,7 +1422,8 @@ var EVAL_TYPES = [
 	EvalTypeENUM.JSON_REQUIRED_EXACT,
 	EvalTypeENUM.JSON_REQUIRED_CLOSE,
 	EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE,
-	EvalTypeENUM.AGENT
+	EvalTypeENUM.RUBRIC,
+	EvalTypeENUM.TEXT_CLOSE
 ];
 function EvalTypePicker({ value, onChange, disabled = false }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
@@ -1444,7 +1459,7 @@ function EvalTypePicker({ value, onChange, disabled = false }) {
 //#region src/components/admin/TestCaseDetail/EditorTab/ExpectedJsonField.tsx
 function ExpectedJsonField({ control, errors, evalType, disabled, setError, clearErrors }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
-	const isAgent = evalType === EvalTypeENUM.AGENT;
+	const isTextEval = evalTypeIsTextEval(evalType);
 	return /* @__PURE__ */ jsxs("div", {
 		className: "space-y-1",
 		children: [
@@ -1453,7 +1468,7 @@ function ExpectedJsonField({ control, errors, evalType, disabled, setError, clea
 				children: [
 					t("expectedJson.label"),
 					" ",
-					isAgent ? /* @__PURE__ */ jsx("span", {
+					isTextEval ? /* @__PURE__ */ jsx("span", {
 						className: "text-gray-400 font-normal text-xs",
 						children: t("expectedJson.optional")
 					}) : /* @__PURE__ */ jsx("span", {
@@ -1463,7 +1478,7 @@ function ExpectedJsonField({ control, errors, evalType, disabled, setError, clea
 					})
 				]
 			}),
-			isAgent ? /* @__PURE__ */ jsx("div", {
+			isTextEval ? /* @__PURE__ */ jsx("div", {
 				className: "rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-400 select-none",
 				children: t("expectedJson.agentHelper")
 			}) : /* @__PURE__ */ jsx(Controller, {
@@ -2572,7 +2587,7 @@ function ModelResultRow({ cell, expectedJson, evalType, onRerun }) {
 					})]
 				}),
 				cell.status === EvalRunCellStatusENUM.FAILED && !hasProgrammaticDiff && !hasJudge && /* @__PURE__ */ jsx(FailureDetailsView, { cell }),
-				evalType === EvalTypeENUM.AGENT ? /* @__PURE__ */ jsx(JudgeVerdictView, {
+				evalType === EvalTypeENUM.RUBRIC || evalType === EvalTypeENUM.TEXT_CLOSE ? /* @__PURE__ */ jsx(JudgeVerdictView, {
 					verdict: cell.judgeVerdict,
 					errorCode: cell.errorCode
 				}) : /* @__PURE__ */ jsxs(Fragment, { children: [hasProgrammaticDiff && /* @__PURE__ */ jsx(ProgrammaticDiffView, {

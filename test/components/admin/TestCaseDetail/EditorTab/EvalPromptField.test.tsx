@@ -6,16 +6,20 @@ import { EvalPromptField } from '../../../../../src/components/admin/TestCaseDet
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import type { TestCaseEditForm } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/test-case-zod-schema';
 
+// Modes where the eval prompt field is hidden: programmatic JSON modes (no
+// judge) AND TEXT_CLOSE (judge runs but evalPrompt is optional, so the required
+// eval-prompt field is not shown — its dedicated gold-text editor is a follow-up).
 const PROGRAMMATIC_MODES = [
   EvalTypeENUM.JSON_EXACT,
   EvalTypeENUM.JSON_SCHEMA_ONLY,
   EvalTypeENUM.JSON_REQUIRED_EXACT,
+  EvalTypeENUM.TEXT_CLOSE,
 ];
 
 const JUDGE_MODES = [
   EvalTypeENUM.JSON_REQUIRED_CLOSE,
   EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE,
-  EvalTypeENUM.AGENT,
+  EvalTypeENUM.RUBRIC,
 ];
 
 function Wrapper({ evalType }: { evalType: EvalTypeENUM }) {

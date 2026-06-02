@@ -224,8 +224,10 @@ export function ModelResultRow({ cell, expectedJson, evalType, onRerun }: ModelR
             <FailureDetailsView cell={cell} />
           )}
 
-          {/* AGENT mode: always use JudgeVerdictView (verdict may be null while pending) */}
-          {evalType === EvalTypeENUM.AGENT ? (
+          {/* Text eval modes (RUBRIC, TEXT_CLOSE): always use JudgeVerdictView
+              (verdict may be null while pending) — there is no programmatic diff. */}
+          {evalType === EvalTypeENUM.RUBRIC ||
+          evalType === EvalTypeENUM.TEXT_CLOSE ? (
             <JudgeVerdictView
               verdict={cell.judgeVerdict as JudgeVerdict | null}
               errorCode={cell.errorCode}

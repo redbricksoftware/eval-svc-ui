@@ -113,7 +113,8 @@
       "JSON_REQUIRED_EXACT": "Required Exact",
       "JSON_REQUIRED_CLOSE": "Required Close",
       "JSON_EXACT_SHAPE_CLOSE": "Exact Shape Close",
-      "AGENT": "Agent"
+      "RUBRIC": "Rubric",
+      "TEXT_CLOSE": "Text Close"
     },
     "descriptions": {
       "JSON_EXACT": "Deep-equal comparison, no extras or missing",
@@ -121,15 +122,16 @@
       "JSON_REQUIRED_EXACT": "Required keys with exact values, extras allowed",
       "JSON_REQUIRED_CLOSE": "Required keys present + judge compares values",
       "JSON_EXACT_SHAPE_CLOSE": "Shape matches + judge compares values",
-      "AGENT": "Judge evaluates output against eval prompt"
+      "RUBRIC": "Judge grades text output against the eval prompt's requirements",
+      "TEXT_CLOSE": "Judge compares text output to a gold reference"
     }
   },
   "expectedJson": {
     "label": "Expected JSON",
     "required": "(required)",
-    "optional": "(not used for Agent mode)",
+    "optional": "(not used for text eval modes)",
     "invalidJson": "Invalid JSON — fix before saving",
-    "agentHelper": "Expected JSON is not used in Agent mode. Leave this empty."
+    "agentHelper": "Expected JSON does not apply to Rubric or Text Close evals. Leave this empty."
   },
   "evalPrompt": {
     "label": "Eval Prompt",
@@ -302,7 +304,7 @@
     "undo": "Undo",
     "keyHintEmpty": "Not set. Enter a key here to enable this provider.",
     "keyHintStored": "A key is stored. Enter a new value to replace it, or click Clear.",
-    "providerHint": "The judge LLM that scores JSON_REQUIRED_CLOSE / JSON_EXACT_SHAPE_CLOSE / AGENT cells. Switching providers takes effect immediately on the next run — no restart required.",
+    "providerHint": "The judge LLM that scores JSON_REQUIRED_CLOSE / JSON_EXACT_SHAPE_CLOSE / RUBRIC / TEXT_CLOSE cells. Switching providers takes effect immediately on the next run — no restart required.",
     "providers": {
       "anthropic": "Anthropic",
       "openai": "OpenAI",
@@ -316,8 +318,8 @@
     "systemPromptRequired": "System prompt is required",
     "userPromptRequired": "User prompt is required",
     "modelsRequired": "At least one model is required",
-    "expectedJsonRequiredAgent": "Expected JSON must be empty for AGENT mode",
-    "evalPromptRequiredAgent": "Eval Prompt is required for AGENT mode",
+    "expectedJsonRequiredAgent": "Expected JSON must be empty for text eval modes",
+    "evalPromptRequiredAgent": "Eval Prompt is required for Rubric mode",
     "expectedJsonRequired": "Expected JSON is required for this eval type",
     "evalPromptRequired": "Eval Prompt is required for this eval mode",
     "invalidJson": "Invalid JSON"

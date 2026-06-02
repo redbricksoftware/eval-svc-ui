@@ -19,11 +19,11 @@ const baseValid = {
   enabled: true,
 };
 
-describe('testCaseEditSchema — AGENT invariants', () => {
-  it('AGENT rejects non-null expectedJson', () => {
+describe('testCaseEditSchema — RUBRIC invariants (was AGENT)', () => {
+  it('RUBRIC rejects non-null expectedJson', () => {
     const result = testCaseEditSchema.safeParse({
       ...baseValid,
-      evalType: EvalTypeENUM.AGENT,
+      evalType: EvalTypeENUM.RUBRIC,
       expectedJson: { key: 'value' },
       evalPrompt: 'Is the answer helpful?',
     });
@@ -34,20 +34,20 @@ describe('testCaseEditSchema — AGENT invariants', () => {
     }
   });
 
-  it('AGENT accepts null expectedJson', () => {
+  it('RUBRIC accepts null expectedJson', () => {
     const result = testCaseEditSchema.safeParse({
       ...baseValid,
-      evalType: EvalTypeENUM.AGENT,
+      evalType: EvalTypeENUM.RUBRIC,
       expectedJson: null,
       evalPrompt: 'Is the output helpful?',
     });
     expect(result.success).toBe(true);
   });
 
-  it('AGENT requires evalPrompt', () => {
+  it('RUBRIC requires evalPrompt', () => {
     const result = testCaseEditSchema.safeParse({
       ...baseValid,
-      evalType: EvalTypeENUM.AGENT,
+      evalType: EvalTypeENUM.RUBRIC,
       expectedJson: null,
       evalPrompt: null,
     });
@@ -58,14 +58,42 @@ describe('testCaseEditSchema — AGENT invariants', () => {
     }
   });
 
-  it('AGENT rejects empty string evalPrompt', () => {
+  it('RUBRIC rejects empty string evalPrompt', () => {
     const result = testCaseEditSchema.safeParse({
       ...baseValid,
-      evalType: EvalTypeENUM.AGENT,
+      evalType: EvalTypeENUM.RUBRIC,
       expectedJson: null,
       evalPrompt: '   ',
     });
     expect(result.success).toBe(false);
+  });
+});
+
+describe('testCaseEditSchema — TEXT_CLOSE invariants (new)', () => {
+  it('TEXT_CLOSE rejects non-null expectedJson', () => {
+    const result = testCaseEditSchema.safeParse({
+      ...baseValid,
+      evalType: EvalTypeENUM.TEXT_CLOSE,
+      expectedJson: { key: 'value' },
+      evalPrompt: null,
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const paths = result.error.issues.map((i) => i.path.join('.'));
+      expect(paths).toContain('expectedJson');
+    }
+  });
+
+  it('TEXT_CLOSE accepts null expectedJson and an optional (null) evalPrompt', () => {
+    // evalPrompt is optional for TEXT_CLOSE (the gold expectedText is the
+    // reference; its dedicated editor is a follow-up).
+    const result = testCaseEditSchema.safeParse({
+      ...baseValid,
+      evalType: EvalTypeENUM.TEXT_CLOSE,
+      expectedJson: null,
+      evalPrompt: null,
+    });
+    expect(result.success).toBe(true);
   });
 });
 
@@ -103,7 +131,7 @@ describe('testCaseEditSchema — programmatic-only modes', () => {
   });
 });
 
-describe('testCaseEditSchema — judge-required non-AGENT modes', () => {
+describe('testCaseEditSchema — judge-required JSON modes', () => {
   const judgeModes = [
     EvalTypeENUM.JSON_REQUIRED_CLOSE,
     EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE,
@@ -171,7 +199,11 @@ describe('evalTypeRequiresJudge', () => {
   it('returns true for judge modes', () => {
     expect(evalTypeRequiresJudge(EvalTypeENUM.JSON_REQUIRED_CLOSE)).toBe(true);
     expect(evalTypeRequiresJudge(EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE)).toBe(true);
-    expect(evalTypeRequiresJudge(EvalTypeENUM.AGENT)).toBe(true);
+    expect(evalTypeRequiresJudge(EvalTypeENUM.RUBRIC)).toBe(true);
+  });
+
+  it('returns false for TEXT_CLOSE (evalPrompt optional)', () => {
+    expect(evalTypeRequiresJudge(EvalTypeENUM.TEXT_CLOSE)).toBe(false);
   });
 
   it('returns false for programmatic modes', () => {
@@ -182,8 +214,9 @@ describe('evalTypeRequiresJudge', () => {
 });
 
 describe('evalTypeRequiresExpectedJson', () => {
-  it('returns false only for AGENT', () => {
-    expect(evalTypeRequiresExpectedJson(EvalTypeENUM.AGENT)).toBe(false);
+  it('returns false for the text eval types (RUBRIC, TEXT_CLOSE)', () => {
+    expect(evalTypeRequiresExpectedJson(EvalTypeENUM.RUBRIC)).toBe(false);
+    expect(evalTypeRequiresExpectedJson(EvalTypeENUM.TEXT_CLOSE)).toBe(false);
     expect(evalTypeRequiresExpectedJson(EvalTypeENUM.JSON_EXACT)).toBe(true);
     expect(evalTypeRequiresExpectedJson(EvalTypeENUM.JSON_REQUIRED_CLOSE)).toBe(true);
   });
@@ -196,8 +229,9 @@ describe('evalTypeIsProgrammaticOnly', () => {
     expect(evalTypeIsProgrammaticOnly(EvalTypeENUM.JSON_REQUIRED_EXACT)).toBe(true);
   });
 
-  it('returns false for judge and agent modes', () => {
-    expect(evalTypeIsProgrammaticOnly(EvalTypeENUM.AGENT)).toBe(false);
+  it('returns false for judge and text eval modes', () => {
+    expect(evalTypeIsProgrammaticOnly(EvalTypeENUM.RUBRIC)).toBe(false);
+    expect(evalTypeIsProgrammaticOnly(EvalTypeENUM.TEXT_CLOSE)).toBe(false);
     expect(evalTypeIsProgrammaticOnly(EvalTypeENUM.JSON_REQUIRED_CLOSE)).toBe(false);
   });
 });

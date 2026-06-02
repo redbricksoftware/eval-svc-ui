@@ -445,7 +445,7 @@ describe('TestCaseEditor', () => {
     fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: 'created-name' } });
     fireEvent.change(screen.getByLabelText(/system prompt/i), { target: { value: 'sys' } });
     fireEvent.change(screen.getByLabelText(/user prompt/i), { target: { value: 'usr' } });
-    // expectedJson required for JSON eval type — switch to AGENT to avoid it,
+    // expectedJson required for JSON eval type — a text eval (RUBRIC) avoids it,
     // but default is JSON_REQUIRED_CLOSE which needs expectedJson; set it.
     fireEvent.change(screen.getByLabelText(/user prompt/i), { target: { value: 'usr' } });
 
