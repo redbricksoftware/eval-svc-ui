@@ -7,7 +7,6 @@ import { useTestCase } from '../../../../hooks/useTestCase';
 import { useCreateTestCase } from '../../../../hooks/useCreateTestCase';
 import { useUpdateTestCase } from '../../../../hooks/useUpdateTestCase';
 import { useCloneTestCase } from '../../../../hooks/useCloneTestCase';
-import { useSaveAndRun } from '../../../../hooks/useSaveAndRun';
 import { useRerunRun } from '../../../../hooks/useRerunRun';
 import { parseEvalSvcError } from '../../../../errors/parseEvalSvcError';
 import { CloneDialog } from './CloneDialog';
@@ -105,7 +104,6 @@ export function TestCaseEditor({
   const createMutation = useCreateTestCase();
   const updateMutation = useUpdateTestCase();
   const cloneMutation = useCloneTestCase();
-  const saveAndRunMutation = useSaveAndRun();
   const runMutation = useRerunRun();
 
   // Tags input is uncontrolled-against-RHF: a local raw string preserves the
@@ -177,14 +175,24 @@ export function TestCaseEditor({
     setGlobalError(null);
     setSaveState('saving');
     if (isEdit && effectiveId) {
-      // Existing test case: a single PATCH-then-run round trip.
+      // Existing test case: PATCH then run as two steps so a run failure after a
+      // successful save surfaces partial-success messaging instead of the
+      // generic "Save & Run failed" (mirrors the create branch below — L14).
       try {
-        const result = await saveAndRunMutation.mutateAsync({ id: effectiveId, dto: toDto(data) });
-        setSaveState('idle');
-        onSaveAndRun(result.runId, effectiveId);
+        await updateMutation.mutateAsync({ id: effectiveId, dto: toDto(data) });
       } catch (err) {
         setSaveState('idle');
         applyApiError(err, t('editor.errors.saveAndRunFailed'));
+        return;
+      }
+      // Save succeeded. If the run fails now, the test case IS saved — say so.
+      try {
+        const runResult = await runMutation.mutateAsync({ testCaseId: effectiveId });
+        setSaveState('idle');
+        onSaveAndRun(runResult.runId, effectiveId);
+      } catch {
+        setSaveState('idle');
+        setGlobalError(t('editor.errors.savedButRunFailed'));
       }
       return;
     }
@@ -232,7 +240,11 @@ export function TestCaseEditor({
     );
   }
 
-  const isBusy = isSubmitting || createMutation.isPending || updateMutation.isPending || saveAndRunMutation.isPending;
+  const isBusy =
+    isSubmitting ||
+    createMutation.isPending ||
+    updateMutation.isPending ||
+    runMutation.isPending;
 
   // The zod schema types expectedJson as z.unknown(), so an invalid-JSON
   // string would pass the resolver and be submitted raw. ExpectedJsonField
