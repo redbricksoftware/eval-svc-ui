@@ -5,6 +5,8 @@ import { EvalRunCellStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-ce
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { ProgrammaticDiffView, type DiffSummary } from './ProgrammaticDiffView';
 import { JudgeVerdictView, type JudgeVerdict } from './JudgeVerdictView';
+import { formatCostUsd } from '../../../../format';
+import { useEvalSvc } from '../../../../provider/evalSvcContext';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 function StatusPill({ status }: { status: string }) {
@@ -47,10 +49,7 @@ function StatusPill({ status }: { status: string }) {
 
 function FailureDetailsView({ cell }: { cell: RunCellDTO }) {
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
-  const costDisplay =
-    cell.costUsd !== null && cell.costUsd !== undefined
-      ? `$${Number(cell.costUsd).toFixed(4)}`
-      : '—';
+  const { config } = useEvalSvc();
 
   return (
     <div className="space-y-3">
@@ -70,7 +69,7 @@ function FailureDetailsView({ cell }: { cell: RunCellDTO }) {
           <span className="font-medium text-gray-600">{t('modelResult.metrics')}</span>
           <span>{cell.latencyMs}ms</span>
           <span>{cell.tokensIn}/{cell.tokensOut} tokens</span>
-          <span>{costDisplay}</span>
+          <span>{formatCostUsd(cell.costUsd, config.intlLocale)}</span>
         </div>
       )}
 
@@ -104,6 +103,7 @@ export interface ModelResultRowProps {
 
 export function ModelResultRow({ cell, expectedJson, evalType, onRerun }: ModelResultRowProps) {
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
+  const { config } = useEvalSvc();
   const [expanded, setExpanded] = useState(false);
 
   const isRunning = cell.status === EvalRunCellStatusENUM.RUNNING;
@@ -113,10 +113,7 @@ export function ModelResultRow({ cell, expectedJson, evalType, onRerun }: ModelR
   const providerLabel = t(`modelResult.providerLabels.${cell.provider}`, {
     defaultValue: cell.provider,
   });
-  const costDisplay =
-    cell.costUsd !== null && cell.costUsd !== undefined
-      ? `$${Number(cell.costUsd).toFixed(4)}`
-      : '—';
+  const costDisplay = formatCostUsd(cell.costUsd, config.intlLocale);
 
   const diffSummary = cell.diffSummary as DiffSummary | null;
   const judgeVerdict = cell.judgeVerdict as JudgeVerdict | null;

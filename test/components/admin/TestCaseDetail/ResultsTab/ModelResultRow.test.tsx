@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { makeWrapper } from '../../../../test-utils';
 import { ModelResultRow } from '../../../../../src/components/admin/TestCaseDetail/ResultsTab/ModelResultRow';
 import { EvalRunCellStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-cell-status.enum';
 import { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
@@ -42,6 +43,7 @@ describe('ModelResultRow', () => {
         evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={vi.fn()}
       />,
+      { wrapper: makeWrapper() },
     );
     expect(screen.getByText('claude-3-5-sonnet')).toBeTruthy();
     expect(screen.getByText('Anthropic')).toBeTruthy();
@@ -55,6 +57,7 @@ describe('ModelResultRow', () => {
         evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={vi.fn()}
       />,
+      { wrapper: makeWrapper() },
     );
     expect(screen.getByText('Passed')).toBeTruthy();
   });
@@ -68,6 +71,7 @@ describe('ModelResultRow', () => {
         evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={vi.fn()}
       />,
+      { wrapper: makeWrapper() },
     );
     // Raw enum key is NOT leaked; a friendly Unknown label is shown.
     expect(screen.getByText('Unknown')).toBeTruthy();
@@ -86,6 +90,7 @@ describe('ModelResultRow', () => {
         evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={vi.fn()}
       />,
+      { wrapper: makeWrapper() },
     );
     expect(screen.getByText('Running')).toBeTruthy();
   });
@@ -98,6 +103,7 @@ describe('ModelResultRow', () => {
         evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={vi.fn()}
       />,
+      { wrapper: makeWrapper() },
     );
     expect(screen.getByText('Error')).toBeTruthy();
   });
@@ -115,6 +121,7 @@ describe('ModelResultRow', () => {
         evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={vi.fn()}
       />,
+      { wrapper: makeWrapper() },
     );
     // Click the expand toggle (aria-expanded button)
     const expandBtn = document.querySelector('[aria-expanded]') as HTMLElement;
@@ -135,6 +142,7 @@ describe('ModelResultRow', () => {
         evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={vi.fn()}
       />,
+      { wrapper: makeWrapper() },
     );
     const expandBtn = document.querySelector('[aria-expanded]') as HTMLElement;
     fireEvent.click(expandBtn);
@@ -153,6 +161,7 @@ describe('ModelResultRow', () => {
         evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={vi.fn()}
       />,
+      { wrapper: makeWrapper() },
     );
     const expandBtn = document.querySelector('[aria-expanded]') as HTMLElement;
     fireEvent.click(expandBtn);
@@ -168,6 +177,7 @@ describe('ModelResultRow', () => {
         evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={onRerun}
       />,
+      { wrapper: makeWrapper() },
     );
     // The rerun button has a specific aria-label including the model name
     const rerunBtn = screen.getByRole('button', { name: /↻ Re-run Anthropic\/claude-3-5-sonnet/i });
@@ -183,6 +193,7 @@ describe('ModelResultRow', () => {
         evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={vi.fn()}
       />,
+      { wrapper: makeWrapper() },
     );
     expect(screen.getByRole('button', { name: /↻ Re-run Anthropic\/claude-3-5-sonnet/i })).toBeDisabled();
   });
@@ -195,6 +206,7 @@ describe('ModelResultRow', () => {
         evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={vi.fn()}
       />,
+      { wrapper: makeWrapper() },
     );
     expect(screen.getByText('$0.0042')).toBeTruthy();
   });
@@ -207,6 +219,7 @@ describe('ModelResultRow', () => {
         evalType={EvalTypeENUM.JSON_EXACT}
         onRerun={vi.fn()}
       />,
+      { wrapper: makeWrapper() },
     );
     expect(screen.getByLabelText(/cost: —/i)).toBeTruthy();
   });
@@ -224,6 +237,7 @@ describe('ModelResultRow', () => {
         evalType={EvalTypeENUM.RUBRIC}
         onRerun={vi.fn()}
       />,
+      { wrapper: makeWrapper() },
     );
     const expandBtn = document.querySelector('[aria-expanded]') as HTMLElement;
     fireEvent.click(expandBtn);
@@ -243,6 +257,7 @@ describe('ModelResultRow', () => {
         evalType={EvalTypeENUM.TEXT_CLOSE}
         onRerun={vi.fn()}
       />,
+      { wrapper: makeWrapper() },
     );
     const expandBtn = document.querySelector('[aria-expanded]') as HTMLElement;
     fireEvent.click(expandBtn);
@@ -261,6 +276,7 @@ describe('ModelResultRow', () => {
         evalType={EvalTypeENUM.RUBRIC}
         onRerun={vi.fn()}
       />,
+      { wrapper: makeWrapper() },
     );
     const expandBtn = document.querySelector('[aria-expanded]') as HTMLElement;
     fireEvent.click(expandBtn);

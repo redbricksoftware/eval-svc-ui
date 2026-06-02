@@ -6,6 +6,7 @@ import type { RunDTO } from '@kineticflux/shared-dto/eval/run.dto';
 import { EvalRunStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-status.enum';
 import { formatDistanceToNow, type Locale } from 'date-fns';
 import { useEvalSvc } from '../../../../provider/evalSvcContext';
+import { formatCostUsd } from '../../../../format';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 // Tailwind classes for run-status pills — visual styling, not translatable copy.
@@ -33,10 +34,6 @@ function formatRelativeTime(
   } catch {
     return { relative: dateStr, absolute: dateStr };
   }
-}
-
-function formatCost(cost: number): string {
-  return `$${cost.toFixed(4)}`;
 }
 
 interface RunRowProps {
@@ -90,7 +87,7 @@ function RunRow({ run, onClick, dateFnsLocale, intlLocale, t }: RunRowProps) {
         {run.erroredCells > 0 ? run.erroredCells : <span className="text-gray-300">—</span>}
       </td>
       <td className="px-4 py-3 text-sm tabular-nums text-gray-700">
-        {formatCost(run.totalCostUsd)}
+        {formatCostUsd(run.totalCostUsd, intlLocale)}
       </td>
       <td className="px-4 py-3 text-sm text-gray-500">
         {run.triggeredByUserId ?? '—'}
