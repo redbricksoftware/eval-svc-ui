@@ -181,21 +181,17 @@ var evalSvc_en_default = {
 	},
 	expectedJson: {
 		"label": "Expected JSON",
-		"required": "(required)",
 		"optional": "(not used for text eval modes)",
 		"agentHelper": "Expected JSON does not apply to Rubric or Text Close evals. Leave this empty."
 	},
 	evalPrompt: {
 		"label": "Eval Prompt",
-		"required": "(required)",
 		"optional": "(optional)",
-		"hiddenHelper": "Not used for this eval mode — comparison is fully programmatic.",
 		"placeholder": "Describe how the judge should compare the expected and actual output. E.g. \"Consider minor date formatting differences as equivalent.\"",
 		"optionalPlaceholder": "Optional extra criteria for the judge, on top of the gold reference. E.g. \"The greeting must address the customer by name.\""
 	},
 	expectedText: {
 		"label": "Gold Reference",
-		"required": "(required)",
 		"helper": "Used only for Text Close evals. The judge compares the model's text output to this expected answer.",
 		"placeholder": "The expected answer the output is judged against — e.g. \"Smith, Jane\", or a sample welcome email."
 	},
@@ -219,7 +215,6 @@ var evalSvc_en_default = {
 		"retry": "Retry",
 		"selectModelAria": "Select model",
 		"addedTag": "✓ added",
-		"emptyError": "At least one model is required",
 		"providerLabels": {
 			"ANTHROPIC": "Anthropic",
 			"OPENAI": "OpenAI",
@@ -244,7 +239,6 @@ var evalSvc_en_default = {
 		"totalCost": "Total cost:",
 		"triggeredBy": "Triggered by:",
 		"startedAt": "Started:",
-		"unknown": "unknown",
 		"loading": "Loading results…",
 		"waitingForCells": "Waiting for cells…",
 		"notYetTested": "Not yet tested",
@@ -269,7 +263,6 @@ var evalSvc_en_default = {
 		"rerun": "↻ Re-run",
 		"expand": "Expand",
 		"collapse": "Collapse",
-		"running": "Running…",
 		"statusLabels": {
 			"PENDING": "Pending",
 			"RUNNING": "Running",
@@ -363,7 +356,6 @@ var evalSvc_en_default = {
 		"cancel": "Cancel",
 		"undo": "Undo",
 		"keyHintEmpty": "Not set. Enter a key here to enable this provider.",
-		"keyHintStored": "A key is stored. Enter a new value to replace it, or click Clear.",
 		"providerHint": "The judge LLM that scores JSON_REQUIRED_CLOSE / JSON_EXACT_SHAPE_CLOSE / RUBRIC / TEXT_CLOSE cells. Switching providers takes effect immediately on the next run — no restart required.",
 		"providers": {
 			"anthropic": "Anthropic",
@@ -5063,7 +5055,7 @@ function EvalAdminConsole(props) {
 }
 //#endregion
 //#region src/index.ts
-var evalSvcUiVersion = "0.1.43";
+var evalSvcUiVersion = "0.1.44";
 //#endregion
 export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useSaveAndRun, useTestCase, useTestCases, useUpdateEvalSettings, useUpdateTestCase };
 
