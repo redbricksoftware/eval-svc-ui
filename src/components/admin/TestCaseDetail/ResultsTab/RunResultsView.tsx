@@ -18,6 +18,8 @@ import {
   parseTestCaseSnapshot,
   buildMergedRows,
 } from './runResultsView.helpers';
+import { formatCostUsd, formatAbsoluteDate } from '../../../../format';
+import { useEvalSvc } from '../../../../provider/evalSvcContext';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 // Tailwind classes for run-status pills — visual styling, not translatable copy,
@@ -28,19 +30,6 @@ const STATUS_COLORS: Record<string, string> = {
   COMPLETED: 'bg-green-100 text-green-700',
   FAILED: 'bg-red-100 text-red-700',
 };
-
-function formatCost(cost: number): string {
-  return `$${cost.toFixed(4)}`;
-}
-
-function formatDate(dateStr: string | null): string {
-  if (!dateStr) return '—';
-  try {
-    return new Date(dateStr).toLocaleString();
-  } catch {
-    return dateStr;
-  }
-}
 
 function RunHeaderSkeleton() {
   return (
@@ -70,6 +59,7 @@ export interface RunResultsViewProps {
 
 export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsViewProps) {
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
+  const { config } = useEvalSvc();
   const { data: run, isLoading: runLoading } = useRun(runId);
   const { data: cellsResp, isLoading: cellsLoading } = useRunCells(runId);
   // testCase.models is the source of truth for "which models should appear
@@ -185,10 +175,10 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
             <div className="flex items-center gap-4 text-xs text-gray-400">
               <span>
                 {t('results.totalCost')}{' '}
-                <strong className="text-gray-600">{formatCost(run.totalCostUsd)}</strong>
+                <strong className="text-gray-600">{formatCostUsd(run.totalCostUsd, config.intlLocale)}</strong>
               </span>
               <span>
-                {t('results.startedAt')} {formatDate(run.startedAt)}
+                {t('results.startedAt')} {formatAbsoluteDate(run.startedAt, config.intlLocale)}
               </span>
               {run.triggeredByUserId && (
                 <span>
