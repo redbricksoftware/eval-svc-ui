@@ -17,7 +17,7 @@ import type { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';
 const snapshotSchema = z
   .object({
     expectedJson: z.unknown().nullish(),
-    evalType: z.nativeEnum(EvalTypeENUM).catch(EvalTypeENUM.JSON_EXACT),
+    evalType: z.enum(EvalTypeENUM).catch(EvalTypeENUM.JSON_EXACT),
   })
   .partial()
   .loose();

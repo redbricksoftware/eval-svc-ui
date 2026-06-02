@@ -3,7 +3,7 @@ import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
 
 const modelSelection = z.object({
-  provider: z.nativeEnum(EvalProviderENUM),
+  provider: z.enum(EvalProviderENUM),
   modelId: z.string().min(1).max(200),
 });
 
@@ -28,7 +28,7 @@ export const testCaseEditSchema = z
     systemPrompt: z.string().min(1, 'System prompt is required').max(20000),
     userPrompt: z.string().min(1, 'User prompt is required').max(20000),
     inputData: z.string().max(50000).default(''),
-    evalType: z.nativeEnum(EvalTypeENUM),
+    evalType: z.enum(EvalTypeENUM),
     expectedJson: z.unknown().nullable().default(null),
     evalPrompt: z.string().max(20000).nullable().default(null),
     models: z.array(modelSelection).min(1, 'At least one model is required'),
