@@ -8,6 +8,7 @@ import {
   useUpdateEvalSettings,
 } from '../../../hooks/useEvalSettings';
 import { EVAL_SVC_I18N_NS } from '../../../i18n';
+import { parseEvalSvcError } from '../../../errors/parseEvalSvcError';
 
 // Provider order + their i18n label keys. Labels are resolved through t() at
 // render so they translate; the order/value pairing stays code-side.
@@ -242,7 +243,7 @@ export function SettingsPage() {
           )}
           {mutation.isError && (
             <span className="text-sm text-red-600">
-              {(mutation.error as Error).message}
+              {parseEvalSvcError(mutation.error).message}
             </span>
           )}
         </div>
