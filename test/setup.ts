@@ -1,3 +1,7 @@
+// MUST be first: installs a process-warning filter before msw/node (below)
+// touches node-25's built-in localStorage, which emits the one-time
+// `--localstorage-file` warning. See the file for the full rationale.
+import './suppress-localstorage-warning';
 import '@testing-library/jest-dom/vitest';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { setupServer } from 'msw/node';
