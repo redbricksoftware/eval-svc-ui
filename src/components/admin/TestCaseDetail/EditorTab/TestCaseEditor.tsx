@@ -362,7 +362,6 @@ export function TestCaseEditor({
 
       {/* Input Data */}
       <InputDataField
-        register={register}
         value={inputDataValue}
         onChange={(v) => setValue('inputData', v, { shouldValidate: true })}
         disabled={isBusy}
