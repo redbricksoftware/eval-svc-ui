@@ -188,8 +188,10 @@ var evalSvc_en_default = {
 	evalPrompt: {
 		"label": "Eval Prompt",
 		"required": "(required)",
+		"optional": "(optional)",
 		"hiddenHelper": "Not used for this eval mode — comparison is fully programmatic.",
-		"placeholder": "Describe how the judge should compare the expected and actual output. E.g. \"Consider minor date formatting differences as equivalent.\""
+		"placeholder": "Describe how the judge should compare the expected and actual output. E.g. \"Consider minor date formatting differences as equivalent.\"",
+		"optionalPlaceholder": "Optional extra criteria for the judge, on top of the gold reference. E.g. \"The greeting must address the customer by name.\""
 	},
 	expectedText: {
 		"label": "Gold Reference",
@@ -1417,9 +1419,18 @@ var testCaseEditSchema = z.object({
 		message: "validation.evalPromptRequired"
 	});
 });
-/** Eval types that should show the EvalPrompt field (judge-required modes). */
+/** Eval types where the EvalPrompt field is REQUIRED (judge-required modes). */
 function evalTypeRequiresJudge(evalType) {
 	return REQUIRES_JUDGE.has(evalType);
+}
+/**
+* Eval types that SHOW the EvalPrompt field — the judge-required modes (where it
+* is required) plus TEXT_CLOSE (where it is OPTIONAL extra criteria layered on top
+* of the gold expectedText reference, H15). Distinct from evalTypeRequiresJudge,
+* which gates the required marker + validation.
+*/
+function evalTypeShowsEvalPrompt(evalType) {
+	return REQUIRES_JUDGE.has(evalType) || evalType === EvalTypeENUM.TEXT_CLOSE;
 }
 /** Eval types that should show the ExpectedJson field (all JSON modes). */
 function evalTypeRequiresExpectedJson(evalType) {
@@ -1675,7 +1686,9 @@ function ExpectedTextField({ register, errors, evalType, disabled }) {
 //#region src/components/admin/TestCaseDetail/EditorTab/EvalPromptField.tsx
 function EvalPromptField({ register, errors, evalType, disabled }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
-	if (!evalTypeRequiresJudge(evalType)) return null;
+	const isVisible = evalTypeShowsEvalPrompt(evalType);
+	const isRequired = evalTypeRequiresJudge(evalType);
+	if (!isVisible) return null;
 	return /* @__PURE__ */ jsxs("div", {
 		className: "space-y-1",
 		children: [
@@ -1685,10 +1698,13 @@ function EvalPromptField({ register, errors, evalType, disabled }) {
 				children: [
 					t("evalPrompt.label"),
 					" ",
-					/* @__PURE__ */ jsx("span", {
+					isRequired ? /* @__PURE__ */ jsx("span", {
 						className: "text-red-500",
 						"aria-hidden": "true",
 						children: "*"
+					}) : /* @__PURE__ */ jsx("span", {
+						className: "text-gray-400 font-normal text-xs",
+						children: t("evalPrompt.optional")
 					})
 				]
 			}),
@@ -1696,14 +1712,14 @@ function EvalPromptField({ register, errors, evalType, disabled }) {
 				id: "evalPrompt",
 				rows: 10,
 				disabled,
-				placeholder: t("evalPrompt.placeholder"),
+				placeholder: t(isRequired ? "evalPrompt.placeholder" : "evalPrompt.optionalPlaceholder"),
 				className: [
 					"w-full rounded-md border px-3 py-2 font-mono text-sm",
 					"focus:outline-none focus:ring-2 focus:ring-blue-500",
 					errors.evalPrompt ? "border-red-500" : "border-gray-300",
 					disabled && "bg-gray-50 opacity-60 cursor-not-allowed"
 				].filter(Boolean).join(" "),
-				"aria-required": "true",
+				"aria-required": isRequired,
 				"aria-invalid": Boolean(errors.evalPrompt),
 				"aria-describedby": errors.evalPrompt ? "evalPrompt-error" : void 0,
 				...register("evalPrompt")
@@ -5047,7 +5063,7 @@ function EvalAdminConsole(props) {
 }
 //#endregion
 //#region src/index.ts
-var evalSvcUiVersion = "0.1.41";
+var evalSvcUiVersion = "0.1.42";
 //#endregion
 export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useSaveAndRun, useTestCase, useTestCases, useUpdateEvalSettings, useUpdateTestCase };
 

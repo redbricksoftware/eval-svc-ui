@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { testCaseEditSchema, evalTypeRequiresJudge, evalTypeRequiresExpectedJson, evalTypeRequiresExpectedText, evalTypeIsProgrammaticOnly } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/test-case-zod-schema';
+import { testCaseEditSchema, evalTypeRequiresJudge, evalTypeShowsEvalPrompt, evalTypeRequiresExpectedJson, evalTypeRequiresExpectedText, evalTypeIsProgrammaticOnly } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/test-case-zod-schema';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
 
@@ -264,6 +264,27 @@ describe('evalTypeRequiresExpectedJson', () => {
     expect(evalTypeRequiresExpectedJson(EvalTypeENUM.TEXT_CLOSE)).toBe(false);
     expect(evalTypeRequiresExpectedJson(EvalTypeENUM.JSON_EXACT)).toBe(true);
     expect(evalTypeRequiresExpectedJson(EvalTypeENUM.JSON_REQUIRED_CLOSE)).toBe(true);
+  });
+});
+
+describe('evalTypeShowsEvalPrompt', () => {
+  it('returns true for judge modes AND TEXT_CLOSE (optional there)', () => {
+    expect(evalTypeShowsEvalPrompt(EvalTypeENUM.JSON_REQUIRED_CLOSE)).toBe(true);
+    expect(evalTypeShowsEvalPrompt(EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE)).toBe(true);
+    expect(evalTypeShowsEvalPrompt(EvalTypeENUM.RUBRIC)).toBe(true);
+    expect(evalTypeShowsEvalPrompt(EvalTypeENUM.TEXT_CLOSE)).toBe(true);
+  });
+
+  it('returns false for programmatic-only modes', () => {
+    expect(evalTypeShowsEvalPrompt(EvalTypeENUM.JSON_EXACT)).toBe(false);
+    expect(evalTypeShowsEvalPrompt(EvalTypeENUM.JSON_SCHEMA_ONLY)).toBe(false);
+    expect(evalTypeShowsEvalPrompt(EvalTypeENUM.JSON_REQUIRED_EXACT)).toBe(false);
+  });
+
+  it('is broader than evalTypeRequiresJudge only by TEXT_CLOSE', () => {
+    // TEXT_CLOSE shows the field but does NOT require it.
+    expect(evalTypeShowsEvalPrompt(EvalTypeENUM.TEXT_CLOSE)).toBe(true);
+    expect(evalTypeRequiresJudge(EvalTypeENUM.TEXT_CLOSE)).toBe(false);
   });
 });
 

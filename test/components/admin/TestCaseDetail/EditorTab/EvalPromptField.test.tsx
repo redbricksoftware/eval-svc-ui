@@ -6,14 +6,12 @@ import { EvalPromptField } from '../../../../../src/components/admin/TestCaseDet
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import type { TestCaseEditForm } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/test-case-zod-schema';
 
-// Modes where the eval prompt field is hidden: programmatic JSON modes (no
-// judge) AND TEXT_CLOSE (judge runs but evalPrompt is optional, so the required
-// eval-prompt field is not shown — its dedicated gold-text editor is a follow-up).
+// Modes where the eval prompt field is hidden: the programmatic JSON modes (no
+// judge). TEXT_CLOSE is no longer here — it shows the field as OPTIONAL (H15).
 const PROGRAMMATIC_MODES = [
   EvalTypeENUM.JSON_EXACT,
   EvalTypeENUM.JSON_SCHEMA_ONLY,
   EvalTypeENUM.JSON_REQUIRED_EXACT,
-  EvalTypeENUM.TEXT_CLOSE,
 ];
 
 const JUDGE_MODES = [
@@ -58,6 +56,19 @@ describe('EvalPromptField', () => {
       render(<Wrapper evalType={mode} />);
       const textarea = screen.getByRole('textbox');
       expect(textarea).toHaveAttribute('aria-required', 'true');
+    });
+  });
+
+  describe('TEXT_CLOSE (optional extra criteria)', () => {
+    it('shows the textarea', () => {
+      render(<Wrapper evalType={EvalTypeENUM.TEXT_CLOSE} />);
+      expect(screen.getByRole('textbox')).toBeTruthy();
+    });
+
+    it('does NOT mark the textarea aria-required (it is optional)', () => {
+      render(<Wrapper evalType={EvalTypeENUM.TEXT_CLOSE} />);
+      const textarea = screen.getByRole('textbox');
+      expect(textarea).not.toHaveAttribute('aria-required', 'true');
     });
   });
 });

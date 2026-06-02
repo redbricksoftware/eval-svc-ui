@@ -110,9 +110,19 @@ export const testCaseEditSchema = z
 
 export type TestCaseEditForm = z.infer<typeof testCaseEditSchema>;
 
-/** Eval types that should show the EvalPrompt field (judge-required modes). */
+/** Eval types where the EvalPrompt field is REQUIRED (judge-required modes). */
 export function evalTypeRequiresJudge(evalType: EvalTypeENUM): boolean {
   return REQUIRES_JUDGE.has(evalType);
+}
+
+/**
+ * Eval types that SHOW the EvalPrompt field — the judge-required modes (where it
+ * is required) plus TEXT_CLOSE (where it is OPTIONAL extra criteria layered on top
+ * of the gold expectedText reference, H15). Distinct from evalTypeRequiresJudge,
+ * which gates the required marker + validation.
+ */
+export function evalTypeShowsEvalPrompt(evalType: EvalTypeENUM): boolean {
+  return REQUIRES_JUDGE.has(evalType) || evalType === EvalTypeENUM.TEXT_CLOSE;
 }
 
 /** Eval types that should show the ExpectedJson field (all JSON modes). */

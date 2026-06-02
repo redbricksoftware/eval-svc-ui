@@ -135,8 +135,10 @@
   "evalPrompt": {
     "label": "Eval Prompt",
     "required": "(required)",
+    "optional": "(optional)",
     "hiddenHelper": "Not used for this eval mode — comparison is fully programmatic.",
-    "placeholder": "Describe how the judge should compare the expected and actual output. E.g. \"Consider minor date formatting differences as equivalent.\""
+    "placeholder": "Describe how the judge should compare the expected and actual output. E.g. \"Consider minor date formatting differences as equivalent.\"",
+    "optionalPlaceholder": "Optional extra criteria for the judge, on top of the gold reference. E.g. \"The greeting must address the customer by name.\""
   },
   "expectedText": {
     "label": "Gold Reference",
