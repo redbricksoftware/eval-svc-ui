@@ -4,7 +4,8 @@ export interface ModelResultRowProps {
     cell: RunCellDTO;
     expectedJson: unknown;
     evalType: EvalTypeENUM;
+    judgeModel?: string;
     onRerun: () => void;
 }
-export declare function ModelResultRow({ cell, expectedJson, evalType, onRerun }: ModelResultRowProps): import("react/jsx-runtime").JSX.Element;
+export declare function ModelResultRow({ cell, expectedJson, evalType, judgeModel, onRerun }: ModelResultRowProps): import("react/jsx-runtime").JSX.Element;
 //# sourceMappingURL=ModelResultRow.d.ts.map

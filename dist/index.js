@@ -2412,13 +2412,14 @@ function ProgrammaticDiffView({ expectedJson, capturedJson, diffSummary }) {
 }
 //#endregion
 //#region src/components/admin/TestCaseDetail/ResultsTab/JudgeVerdictView.tsx
+var JUDGE_UNAVAILABLE = "JUDGE_UNAVAILABLE";
 function JudgeVerdictView({ verdict, judgeModel, errorCode }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	if (verdict === null || verdict === void 0) return /* @__PURE__ */ jsx("div", {
 		className: "rounded-md border border-gray-200 bg-gray-50 px-4 py-3",
 		children: /* @__PURE__ */ jsx("p", {
 			className: "text-sm text-gray-400",
-			children: errorCode === "JUDGE_UNAVAILABLE" ? t("judgeVerdict.judgeUnavailable") : t("judgeVerdict.nullVerdict")
+			children: errorCode === JUDGE_UNAVAILABLE ? t("judgeVerdict.judgeUnavailable") : t("judgeVerdict.nullVerdict")
 		})
 	});
 	return /* @__PURE__ */ jsxs("div", {
@@ -2450,6 +2451,94 @@ function JudgeVerdictView({ verdict, judgeModel, errorCode }) {
 	});
 }
 //#endregion
+//#region src/components/admin/TestCaseDetail/ResultsTab/runResultsView.helpers.ts
+var snapshotSchema = z.object({
+	expectedJson: z.unknown().nullish(),
+	evalType: z.enum(EvalTypeENUM).catch(EvalTypeENUM.JSON_EXACT)
+}).partial().loose();
+function parseTestCaseSnapshot(raw) {
+	const result = snapshotSchema.safeParse(raw);
+	if (!result.success) return {
+		expectedJson: null,
+		evalType: EvalTypeENUM.JSON_EXACT
+	};
+	return {
+		expectedJson: result.data.expectedJson ?? null,
+		evalType: result.data.evalType ?? EvalTypeENUM.JSON_EXACT
+	};
+}
+var diffSummarySchema = z.object({
+	missingKeys: z.array(z.string()).default([]),
+	extraKeys: z.array(z.string()).default([]),
+	diffPaths: z.array(z.string()).default([])
+});
+var judgeVerdictSchema = z.object({
+	equivalent: z.boolean(),
+	reasoning: z.string().default("")
+});
+/**
+* Build the union of (a) every model currently configured on the test case
+* and (b) every cell produced by the displayed run. Order:
+*   1. configured models in their declared order (placeholder if no cell yet)
+*   2. cells from the run whose model isn't in the current config (orphans
+*      from a model that was removed after the run kicked off)
+*/
+function buildMergedRows(configuredModels, cells) {
+	const cellByKey = /* @__PURE__ */ new Map();
+	for (const c of cells) cellByKey.set(`${c.provider}::${c.modelId}`, c);
+	const consumed = /* @__PURE__ */ new Set();
+	const rows = [];
+	if (configuredModels) for (const m of configuredModels) {
+		const key = `${m.provider}::${m.modelId}`;
+		const cell = cellByKey.get(key);
+		if (cell) {
+			rows.push({
+				kind: "cell",
+				cell
+			});
+			consumed.add(key);
+		} else rows.push({
+			kind: "placeholder",
+			provider: m.provider,
+			modelId: m.modelId
+		});
+	}
+	for (const c of cells) {
+		const key = `${c.provider}::${c.modelId}`;
+		if (consumed.has(key)) continue;
+		rows.push({
+			kind: "cell",
+			cell: c
+		});
+	}
+	return rows;
+}
+//#endregion
+//#region src/format.ts
+function formatCostUsd(cost, intlLocale) {
+	if (cost === null || cost === void 0) return "—";
+	try {
+		return new Intl.NumberFormat(intlLocale, {
+			style: "currency",
+			currency: "USD",
+			minimumFractionDigits: 4,
+			maximumFractionDigits: 4
+		}).format(Number(cost));
+	} catch {
+		return `$${Number(cost).toFixed(4)}`;
+	}
+}
+function formatAbsoluteDate(dateStr, intlLocale) {
+	if (!dateStr) return "—";
+	const date = new Date(dateStr);
+	if (Number.isNaN(date.getTime())) return dateStr;
+	try {
+		return date.toLocaleString(intlLocale);
+	} catch {
+		return dateStr;
+	}
+}
+//#endregion
 //#region src/components/admin/TestCaseDetail/ResultsTab/ModelResultRow.tsx
 function StatusPill({ status }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
@@ -2476,7 +2565,7 @@ function StatusPill({ status }) {
 }
 function FailureDetailsView({ cell }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
-	const costDisplay = cell.costUsd !== null && cell.costUsd !== void 0 ? `$${Number(cell.costUsd).toFixed(4)}` : "—";
+	const { config } = useEvalSvc();
 	return /* @__PURE__ */ jsxs("div", {
 		className: "space-y-3",
 		children: [
@@ -2504,7 +2593,7 @@ function FailureDetailsView({ cell }) {
 						cell.tokensOut,
 						" tokens"
 					] }),
-					/* @__PURE__ */ jsx("span", { children: costDisplay })
+					/* @__PURE__ */ jsx("span", { children: formatCostUsd(cell.costUsd, config.intlLocale) })
 				]
 			}),
 			/* @__PURE__ */ jsxs("div", {
@@ -2525,16 +2614,19 @@ function FailureDetailsView({ cell }) {
 		]
 	});
 }
-function ModelResultRow({ cell, expectedJson, evalType, onRerun }) {
+function ModelResultRow({ cell, expectedJson, evalType, judgeModel, onRerun }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
+	const { config } = useEvalSvc();
 	const [expanded, setExpanded] = useState(false);
 	const isRunning = cell.status === EvalRunCellStatusENUM.RUNNING;
 	const isPending = cell.status === EvalRunCellStatusENUM.PENDING;
 	const isTerminal = !isRunning && !isPending;
 	const providerLabel = t(`modelResult.providerLabels.${cell.provider}`, { defaultValue: cell.provider });
-	const costDisplay = cell.costUsd !== null && cell.costUsd !== void 0 ? `$${Number(cell.costUsd).toFixed(4)}` : "—";
-	const diffSummary = cell.diffSummary;
-	const judgeVerdict = cell.judgeVerdict;
+	const costDisplay = formatCostUsd(cell.costUsd, config.intlLocale);
+	const diffParse = diffSummarySchema.safeParse(cell.diffSummary);
+	const diffSummary = diffParse.success ? diffParse.data : null;
+	const judgeParse = judgeVerdictSchema.safeParse(cell.judgeVerdict);
+	const judgeVerdict = judgeParse.success ? judgeParse.data : null;
 	const hasProgrammaticDiff = diffSummary !== null && diffSummary !== void 0 && isTerminal;
 	const hasJudge = judgeVerdict !== null && judgeVerdict !== void 0 && isTerminal;
 	return /* @__PURE__ */ jsxs("div", {
@@ -2611,13 +2703,6 @@ function ModelResultRow({ cell, expectedJson, evalType, onRerun }) {
 		}), expanded && isTerminal && /* @__PURE__ */ jsxs("div", {
 			className: "border-t border-gray-200 px-4 py-4 space-y-4 bg-white",
 			children: [
-				(isRunning || isPending) && /* @__PURE__ */ jsxs("div", {
-					className: "flex items-center gap-2 text-sm text-blue-600",
-					children: [/* @__PURE__ */ jsx("span", {
-						className: "inline-block h-4 w-4 rounded-full border-2 border-blue-500 border-t-transparent animate-spin",
-						"aria-hidden": "true"
-					}), t("modelResult.running")]
-				}),
 				cell.status === EvalRunCellStatusENUM.ERRORED && /* @__PURE__ */ jsxs("div", {
 					className: "rounded-md border border-yellow-200 bg-yellow-50 px-4 py-3",
 					children: [/* @__PURE__ */ jsx("p", {
@@ -2630,7 +2715,8 @@ function ModelResultRow({ cell, expectedJson, evalType, onRerun }) {
 				}),
 				cell.status === EvalRunCellStatusENUM.FAILED && !hasProgrammaticDiff && !hasJudge && /* @__PURE__ */ jsx(FailureDetailsView, { cell }),
 				evalType === EvalTypeENUM.RUBRIC || evalType === EvalTypeENUM.TEXT_CLOSE ? /* @__PURE__ */ jsx(JudgeVerdictView, {
-					verdict: cell.judgeVerdict,
+					verdict: judgeVerdict,
+					judgeModel,
 					errorCode: cell.errorCode
 				}) : /* @__PURE__ */ jsxs(Fragment, { children: [hasProgrammaticDiff && /* @__PURE__ */ jsx(ProgrammaticDiffView, {
 					expectedJson,
@@ -2638,65 +2724,12 @@ function ModelResultRow({ cell, expectedJson, evalType, onRerun }) {
 					diffSummary
 				}), hasJudge && /* @__PURE__ */ jsx(JudgeVerdictView, {
 					verdict: judgeVerdict,
+					judgeModel,
 					errorCode: cell.errorCode
 				})] })
 			]
 		})]
 	});
-}
-//#endregion
-//#region src/components/admin/TestCaseDetail/ResultsTab/runResultsView.helpers.ts
-var snapshotSchema = z.object({
-	expectedJson: z.unknown().nullish(),
-	evalType: z.enum(EvalTypeENUM).catch(EvalTypeENUM.JSON_EXACT)
-}).partial().loose();
-function parseTestCaseSnapshot(raw) {
-	const result = snapshotSchema.safeParse(raw);
-	if (!result.success) return {
-		expectedJson: null,
-		evalType: EvalTypeENUM.JSON_EXACT
-	};
-	return {
-		expectedJson: result.data.expectedJson ?? null,
-		evalType: result.data.evalType ?? EvalTypeENUM.JSON_EXACT
-	};
-}
-/**
-* Build the union of (a) every model currently configured on the test case
-* and (b) every cell produced by the displayed run. Order:
-*   1. configured models in their declared order (placeholder if no cell yet)
-*   2. cells from the run whose model isn't in the current config (orphans
-*      from a model that was removed after the run kicked off)
-*/
-function buildMergedRows(configuredModels, cells) {
-	const cellByKey = /* @__PURE__ */ new Map();
-	for (const c of cells) cellByKey.set(`${c.provider}::${c.modelId}`, c);
-	const consumed = /* @__PURE__ */ new Set();
-	const rows = [];
-	if (configuredModels) for (const m of configuredModels) {
-		const key = `${m.provider}::${m.modelId}`;
-		const cell = cellByKey.get(key);
-		if (cell) {
-			rows.push({
-				kind: "cell",
-				cell
-			});
-			consumed.add(key);
-		} else rows.push({
-			kind: "placeholder",
-			provider: m.provider,
-			modelId: m.modelId
-		});
-	}
-	for (const c of cells) {
-		const key = `${c.provider}::${c.modelId}`;
-		if (consumed.has(key)) continue;
-		rows.push({
-			kind: "cell",
-			cell: c
-		});
-	}
-	return rows;
 }
 //#endregion
 //#region src/components/admin/TestCaseDetail/ResultsTab/RunResultsView.tsx
@@ -2706,17 +2739,6 @@ var STATUS_COLORS$1 = {
 	COMPLETED: "bg-green-100 text-green-700",
 	FAILED: "bg-red-100 text-red-700"
 };
-function formatCost$1(cost) {
-	return `$${cost.toFixed(4)}`;
-}
-function formatDate(dateStr) {
-	if (!dateStr) return "—";
-	try {
-		return new Date(dateStr).toLocaleString();
-	} catch {
-		return dateStr;
-	}
-}
 function RunHeaderSkeleton() {
 	return /* @__PURE__ */ jsxs("div", {
 		className: "rounded-md border border-gray-200 bg-gray-50 px-4 py-4 animate-pulse",
@@ -2734,6 +2756,8 @@ function CellSkeleton() {
 }
 function RunResultsView({ runId, testCaseId, onRerunAll }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
+	const { config } = useEvalSvc();
+	const { data: settings } = useEvalSettings();
 	const { data: run, isLoading: runLoading } = useRun(runId);
 	const { data: cellsResp, isLoading: cellsLoading } = useRunCells(runId);
 	const { data: testCase } = useTestCase(testCaseId);
@@ -2751,7 +2775,7 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 		setRerunError(null);
 		rerunRunMutation.mutate({ testCaseId }, {
 			onSuccess: (result) => onRerunAll?.(result.runId),
-			onError: (err) => setRerunError(errorToMessage(err, t))
+			onError: (err) => setRerunError(errorToMessage(err, t, "rerunAll"))
 		});
 	};
 	if (runLoading) return /* @__PURE__ */ jsx("div", {
@@ -2813,13 +2837,13 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 								" ",
 								/* @__PURE__ */ jsx("strong", {
 									className: "text-gray-600",
-									children: formatCost$1(run.totalCostUsd)
+									children: formatCostUsd(run.totalCostUsd, config.intlLocale)
 								})
 							] }),
 							/* @__PURE__ */ jsxs("span", { children: [
 								t("results.startedAt"),
 								" ",
-								formatDate(run.startedAt)
+								formatAbsoluteDate(run.startedAt, config.intlLocale)
 							] }),
 							run.triggeredByUserId && /* @__PURE__ */ jsxs("span", { children: [
 								t("results.triggeredBy"),
@@ -2856,6 +2880,7 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 				cell: row.cell,
 				expectedJson,
 				evalType,
+				judgeModel: settings?.judgeModelId,
 				onRerun: () => rerunCellMutation.mutate({
 					runId,
 					cellId: row.cell.id
@@ -2879,7 +2904,7 @@ function PlaceholderModelRow({ runId, provider, modelId, isLatest }) {
 		modelId
 	}) : void 0;
 	const isRunning = addCellMutation.isPending;
-	const errorText = addCellMutation.isError ? errorToMessage(addCellMutation.error, t) : null;
+	const errorText = addCellMutation.isError ? errorToMessage(addCellMutation.error, t, "addCell") : null;
 	return /* @__PURE__ */ jsxs("div", {
 		className: "rounded-md border border-dashed border-gray-200 px-4 py-3 bg-gray-50",
 		"aria-label": `${providerLabel}/${modelId} ${t("results.notYetTested")}`,
@@ -2923,10 +2948,12 @@ function PlaceholderModelRow({ runId, provider, modelId, isLatest }) {
 		]
 	});
 }
-function errorToMessage(error, t) {
+function errorToMessage(error, t, context) {
 	const parsed = parseEvalSvcError(error);
-	if (parsed.status === 400) return t("results.errorModelNotInConfig");
-	if (parsed.status === 409) return t("results.errorDuplicateCell");
+	if (context === "addCell") {
+		if (parsed.status === 400) return t("results.errorModelNotInConfig");
+		if (parsed.status === 409) return t("results.errorDuplicateCell");
+	}
 	if (parsed.status !== null && parsed.status >= 400 && parsed.status < 500) return parsed.message || t("results.errorGeneric");
 	return t("results.errorGeneric");
 }
@@ -4209,9 +4236,6 @@ function formatRelativeTime(dateStr, opts) {
 		};
 	}
 }
-function formatCost(cost) {
-	return `$${cost.toFixed(4)}`;
-}
 function RunRow({ run, onClick, dateFnsLocale, intlLocale, t }) {
 	const { relative, absolute } = formatRelativeTime(run.startedAt, {
 		dateFnsLocale,
@@ -4267,7 +4291,7 @@ function RunRow({ run, onClick, dateFnsLocale, intlLocale, t }) {
 			}),
 			/* @__PURE__ */ jsx("td", {
 				className: "px-4 py-3 text-sm tabular-nums text-gray-700",
-				children: formatCost(run.totalCostUsd)
+				children: formatCostUsd(run.totalCostUsd, intlLocale)
 			}),
 			/* @__PURE__ */ jsx("td", {
 				className: "px-4 py-3 text-sm text-gray-500",
