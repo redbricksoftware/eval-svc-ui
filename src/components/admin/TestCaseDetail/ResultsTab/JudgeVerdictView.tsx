@@ -17,6 +17,12 @@ export const judgeVerdictSchema = z.object({
   reasoning: z.string().default(''),
 });
 
+// The cell errorCode the worker sets when the judge model itself could not be
+// reached (no API key, provider down, etc.). shared-dto has no named eval
+// error-code enum yet, so this names the magic string locally rather than
+// inlining it at the comparison.
+const JUDGE_UNAVAILABLE = 'JUDGE_UNAVAILABLE';
+
 export interface JudgeVerdictViewProps {
   verdict: JudgeVerdict | null;
   judgeModel?: string;
@@ -27,7 +33,7 @@ export function JudgeVerdictView({ verdict, judgeModel, errorCode }: JudgeVerdic
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
 
   if (verdict === null || verdict === undefined) {
-    const isUnavailable = errorCode === 'JUDGE_UNAVAILABLE';
+    const isUnavailable = errorCode === JUDGE_UNAVAILABLE;
     return (
       <div className="rounded-md border border-gray-200 bg-gray-50 px-4 py-3">
         <p className="text-sm text-gray-400">
