@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { evalTypeRequiresJudge } from './test-case-zod-schema';
 import type { TestCaseEditForm } from './test-case-zod-schema';
+import { FieldError } from '../../../shared/FieldError';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 export interface EvalPromptFieldProps {
@@ -44,11 +45,16 @@ export function EvalPromptField({ register, errors, evalType, disabled }: EvalPr
         aria-describedby={errors.evalPrompt ? 'evalPrompt-error' : undefined}
         {...register('evalPrompt')}
       />
-      {errors.evalPrompt && (
-        <p id="evalPrompt-error" className="text-xs text-red-600" role="alert">
-          {errors.evalPrompt.message as string}
-        </p>
-      )}
+      <FieldError
+        id="evalPrompt-error"
+        message={
+          errors.evalPrompt
+            ? t(errors.evalPrompt.message as string, {
+                defaultValue: errors.evalPrompt.message as string,
+              })
+            : undefined
+        }
+      />
     </div>
   );
 }

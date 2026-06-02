@@ -6,10 +6,11 @@ import type {
 } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
+import type { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { JsonEditor } from '../../../shared/JsonEditor';
 import type { TestCaseEditForm } from './test-case-zod-schema';
 import { evalTypeIsTextEval } from './test-case-zod-schema';
+import { FieldError } from '../../../shared/FieldError';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 export interface ExpectedJsonFieldProps {
@@ -82,7 +83,7 @@ export function ExpectedJsonField({
                     field.onChange(v);
                     setError('expectedJson', {
                       type: 'invalidJson',
-                      message: t('expectedJson.invalidJson'),
+                      message: 'validation.invalidJson',
                     });
                   }
                 }}
@@ -94,11 +95,15 @@ export function ExpectedJsonField({
         />
       )}
 
-      {errors.expectedJson && (
-        <p className="text-xs text-red-600" role="alert">
-          {errors.expectedJson.message as string}
-        </p>
-      )}
+      <FieldError
+        message={
+          errors.expectedJson
+            ? t(errors.expectedJson.message as string, {
+                defaultValue: errors.expectedJson.message as string,
+              })
+            : undefined
+        }
+      />
     </div>
   );
 }

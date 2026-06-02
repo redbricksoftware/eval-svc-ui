@@ -34,15 +34,15 @@ const REQUIRES_JUDGE = new Set<EvalTypeENUM>([
 
 export const testCaseEditSchema = z
   .object({
-    name: z.string().min(1, 'Name is required').max(200),
+    name: z.string().min(1, 'validation.nameRequired').max(200),
     description: z.string().max(2000).nullable().default(null),
-    systemPrompt: z.string().min(1, 'System prompt is required').max(20000),
-    userPrompt: z.string().min(1, 'User prompt is required').max(20000),
+    systemPrompt: z.string().min(1, 'validation.systemPromptRequired').max(20000),
+    userPrompt: z.string().min(1, 'validation.userPromptRequired').max(20000),
     inputData: z.string().max(50000).default(''),
     evalType: z.enum(EvalTypeENUM),
     expectedJson: z.unknown().nullable().default(null),
     evalPrompt: z.string().max(20000).nullable().default(null),
-    models: z.array(modelSelection).min(1, 'At least one model is required'),
+    models: z.array(modelSelection).min(1, 'validation.modelsRequired'),
     tags: z.array(z.string()).default([]),
     enabled: z.boolean().default(true),
   })
@@ -53,7 +53,7 @@ export const testCaseEditSchema = z
         ctx.addIssue({
           code: 'custom',
           path: ['expectedJson'],
-          message: 'Expected JSON must be empty for text eval modes',
+          message: 'validation.expectedJsonRequiredAgent',
         });
       }
       // RUBRIC requires an eval prompt (the requirements checklist). TEXT_CLOSE
@@ -66,7 +66,7 @@ export const testCaseEditSchema = z
         ctx.addIssue({
           code: 'custom',
           path: ['evalPrompt'],
-          message: 'Eval Prompt is required for this eval mode',
+          message: 'validation.evalPromptRequiredAgent',
         });
       }
       return;
@@ -77,7 +77,7 @@ export const testCaseEditSchema = z
       ctx.addIssue({
         code: 'custom',
         path: ['expectedJson'],
-        message: 'Expected JSON is required for this eval type',
+        message: 'validation.expectedJsonRequired',
       });
     }
 
@@ -86,7 +86,7 @@ export const testCaseEditSchema = z
       ctx.addIssue({
         code: 'custom',
         path: ['evalPrompt'],
-        message: 'Eval Prompt is required for this eval mode',
+        message: 'validation.evalPromptRequired',
       });
     }
   });
