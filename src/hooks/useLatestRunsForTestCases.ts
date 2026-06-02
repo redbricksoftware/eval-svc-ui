@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { RunDTO } from '@kineticflux/shared-dto/eval/run.dto';
 import { useEvalSvc } from '../provider/evalSvcContext';
@@ -38,10 +39,11 @@ export function useLatestRunsForTestCases(testCaseIds: string[]): LatestRunsResu
     refetchOnWindowFocus: false,
   });
 
-  const byTestCaseId = new Map<string, RunDTO>();
-  for (const run of query.data ?? []) {
-    byTestCaseId.set(run.testCaseId, run);
-  }
+  const byTestCaseId = useMemo(() => {
+    const m = new Map<string, RunDTO>();
+    for (const run of query.data ?? []) m.set(run.testCaseId, run);
+    return m;
+  }, [query.data]);
 
   return {
     byTestCaseId,

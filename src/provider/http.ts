@@ -2,10 +2,15 @@ import type { AxiosInstance } from 'axios';
 import axios from 'axios';
 import type { EvalSvcConfig } from './config';
 
-export function createHttpClient(config: EvalSvcConfig): AxiosInstance {
+export function createHttpClient(getConfig: () => EvalSvcConfig): AxiosInstance {
+  // baseURL + withCredentials are fixed at creation time: the provider rebuilds
+  // the client whenever baseURL/auth-mode change. Everything else (onError,
+  // getHeaders) is read LIVE from getConfig() at call time so a host swapping a
+  // callback at the same baseURL/mode takes effect without a client rebuild.
+  const initial = getConfig();
   const client = axios.create({
-    baseURL: config.baseURL,
-    withCredentials: config.auth.mode === 'cookie',
+    baseURL: initial.baseURL,
+    withCredentials: initial.auth.mode === 'cookie',
     timeout: 15_000,
   });
 
@@ -19,8 +24,9 @@ export function createHttpClient(config: EvalSvcConfig): AxiosInstance {
   // getHeaders is genuinely expensive, memoization belongs in THAT closure
   // (where invalidation-on-refresh is known), not in this interceptor.
   client.interceptors.request.use(async (req) => {
-    if (config.auth.mode === 'header') {
-      const headers = await config.auth.getHeaders();
+    const auth = getConfig().auth;
+    if (auth.mode === 'header') {
+      const headers = await auth.getHeaders();
       for (const [k, v] of Object.entries(headers)) {
         req.headers.set(k, v);
       }
@@ -37,7 +43,7 @@ export function createHttpClient(config: EvalSvcConfig): AxiosInstance {
       // 4xx domain errors handled by parseEvalSvcError at the call site.
       // 5xx / network calls onError so the host can toast.
       if (status === undefined || status >= 500) {
-        config.onError?.(err);
+        getConfig().onError?.(err);
       }
       return Promise.reject(err);
     },

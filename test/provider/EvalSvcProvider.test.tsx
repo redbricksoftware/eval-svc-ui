@@ -1,9 +1,13 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, renderHook } from '@testing-library/react';
+import { render, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { http as mswHttp, HttpResponse } from 'msw';
 import React from 'react';
+import { server } from '../setup';
 import { EvalSvcProvider } from '../../src/provider/EvalSvcProvider';
+import { createHttpClient } from '../../src/provider/http';
 import { useEvalSvc } from '../../src/provider/evalSvcContext';
+import type { EvalSvcContextValue } from '../../src/provider/evalSvcContext';
 import type { EvalSvcConfig } from '../../src/provider/config';
 
 function wrap(children: React.ReactNode) {
@@ -84,6 +88,135 @@ describe('EvalSvcProvider', () => {
       </EvalSvcProvider>,
     );
     expect(seen).toBe(injected);
+  });
+
+  // L10: the axios client reads live config via a getter. A host swapping
+  // onError at the SAME baseURL/mode must take effect WITHOUT rebuilding the
+  // client (http identity stays stable, but the fresh onError fires on a 5xx).
+  describe('live config freshness (L10)', () => {
+    const BASE = 'http://test.local/api';
+
+    it('invokes the swapped onError on a 5xx after the config swap (same baseURL/mode)', async () => {
+      server.use(
+        mswHttp.get(`${BASE}/boom`, () =>
+          HttpResponse.json({ message: 'kaboom' }, { status: 500 }),
+        ),
+      );
+
+      const spyA = vi.fn();
+      const spyB = vi.fn();
+
+      const cfgA: EvalSvcConfig = {
+        baseURL: BASE,
+        auth: { mode: 'cookie' },
+        onError: spyA,
+      };
+      const cfgB: EvalSvcConfig = {
+        baseURL: BASE,
+        auth: { mode: 'cookie' },
+        onError: spyB,
+      };
+
+      let value: EvalSvcContextValue | null = null;
+      function Probe() {
+        value = useEvalSvc();
+        return null;
+      }
+
+      const { rerender } = render(
+        <EvalSvcProvider config={cfgA}>
+          <Probe />
+        </EvalSvcProvider>,
+      );
+
+      const httpBefore = value!.http;
+
+      // First 500 → original onError (spyA) fires.
+      await expect(value!.http.get('/boom')).rejects.toBeDefined();
+      await waitFor(() => expect(spyA).toHaveBeenCalledTimes(1));
+
+      // Swap to a NEW config object with a NEW onError, same baseURL/mode.
+      rerender(
+        <EvalSvcProvider config={cfgB}>
+          <Probe />
+        </EvalSvcProvider>,
+      );
+
+      // The client was NOT rebuilt — identity is stable across the swap.
+      expect(value!.http).toBe(httpBefore);
+
+      spyA.mockClear();
+
+      // Second 500 → the SWAPPED onError (spyB) fires, and the old one does not.
+      await expect(value!.http.get('/boom')).rejects.toBeDefined();
+      await waitFor(() => expect(spyB).toHaveBeenCalledTimes(1));
+      expect(spyA).not.toHaveBeenCalled();
+    });
+
+    it('keeps http identity stable across a config change that keeps baseURL/mode', () => {
+      const cfgA: EvalSvcConfig = {
+        baseURL: BASE,
+        auth: { mode: 'cookie' },
+        onError: vi.fn(),
+      };
+      const cfgB: EvalSvcConfig = {
+        baseURL: BASE,
+        auth: { mode: 'cookie' },
+        onError: vi.fn(),
+      };
+
+      let value: EvalSvcContextValue | null = null;
+      function Probe() {
+        value = useEvalSvc();
+        return null;
+      }
+
+      const { rerender } = render(
+        <EvalSvcProvider config={cfgA}>
+          <Probe />
+        </EvalSvcProvider>,
+      );
+      const httpBefore = value!.http;
+
+      rerender(
+        <EvalSvcProvider config={cfgB}>
+          <Probe />
+        </EvalSvcProvider>,
+      );
+
+      // Client not rebuilt…
+      expect(value!.http).toBe(httpBefore);
+      // …but value.config is the fresh object (consumers see updated callbacks).
+      expect(value!.config).toBe(cfgB);
+    });
+
+    it('createHttpClient calls the latest cfg.onError via its getter', async () => {
+      server.use(
+        mswHttp.get(`${BASE}/boom`, () =>
+          HttpResponse.json({ message: 'kaboom' }, { status: 500 }),
+        ),
+      );
+
+      const spyA = vi.fn();
+      const spyB = vi.fn();
+      let cfg: EvalSvcConfig = {
+        baseURL: BASE,
+        auth: { mode: 'cookie' },
+        onError: spyA,
+      };
+
+      const client = createHttpClient(() => cfg);
+
+      await expect(client.get('/boom')).rejects.toBeDefined();
+      expect(spyA).toHaveBeenCalledTimes(1);
+      expect(spyB).not.toHaveBeenCalled();
+
+      // Swap the live config; the SAME client must now call spyB.
+      cfg = { ...cfg, onError: spyB };
+      await expect(client.get('/boom')).rejects.toBeDefined();
+      expect(spyB).toHaveBeenCalledTimes(1);
+      expect(spyA).toHaveBeenCalledTimes(1); // not called again
+    });
   });
 
   // critic: an invalid config (relative or non-http baseURL, or a header-auth
