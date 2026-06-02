@@ -20,8 +20,10 @@ export declare const testCaseEditSchema: z.ZodObject<{
 export type TestCaseEditForm = z.infer<typeof testCaseEditSchema>;
 /** Eval types that should show the EvalPrompt field (judge-required modes). */
 export declare function evalTypeRequiresJudge(evalType: EvalTypeENUM): boolean;
-/** Eval types that should show the ExpectedJson field (all non-AGENT modes). */
+/** Eval types that should show the ExpectedJson field (all JSON modes). */
 export declare function evalTypeRequiresExpectedJson(evalType: EvalTypeENUM): boolean;
+/** Text eval types (H15) whose output is judged as free-form text, not JSON. */
+export declare function evalTypeIsTextEval(evalType: EvalTypeENUM): boolean;
 /** Eval types that use only programmatic comparison (no judge). */
 export declare function evalTypeIsProgrammaticOnly(evalType: EvalTypeENUM): boolean;
 //# sourceMappingURL=test-case-zod-schema.d.ts.map

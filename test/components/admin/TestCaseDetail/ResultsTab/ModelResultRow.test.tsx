@@ -211,7 +211,7 @@ describe('ModelResultRow', () => {
     expect(screen.getByLabelText(/cost: —/i)).toBeTruthy();
   });
 
-  it('AGENT mode: renders JudgeVerdictView even when judgeVerdict is null', () => {
+  it('RUBRIC mode: renders JudgeVerdictView even when judgeVerdict is null', () => {
     const cell = makeCell({
       status: EvalRunCellStatusENUM.PASSED,
       judgeVerdict: null,
@@ -221,7 +221,7 @@ describe('ModelResultRow', () => {
       <ModelResultRow
         cell={cell}
         expectedJson={null}
-        evalType={EvalTypeENUM.AGENT}
+        evalType={EvalTypeENUM.RUBRIC}
         onRerun={vi.fn()}
       />,
     );
@@ -231,7 +231,25 @@ describe('ModelResultRow', () => {
     expect(screen.queryByText('some output')).toBeNull();
   });
 
-  it('AGENT mode: renders JudgeVerdictView reasoning when verdict is present', () => {
+  it('TEXT_CLOSE mode: renders JudgeVerdictView (text eval, no programmatic diff)', () => {
+    const cell = makeCell({
+      status: EvalRunCellStatusENUM.PASSED,
+      judgeVerdict: { equivalent: true, reasoning: 'Close enough to the reference.' },
+    });
+    render(
+      <ModelResultRow
+        cell={cell}
+        expectedJson={null}
+        evalType={EvalTypeENUM.TEXT_CLOSE}
+        onRerun={vi.fn()}
+      />,
+    );
+    const expandBtn = document.querySelector('[aria-expanded]') as HTMLElement;
+    fireEvent.click(expandBtn);
+    expect(screen.getByText('Close enough to the reference.')).toBeTruthy();
+  });
+
+  it('RUBRIC mode: renders JudgeVerdictView reasoning when verdict is present', () => {
     const cell = makeCell({
       status: EvalRunCellStatusENUM.PASSED,
       judgeVerdict: { equivalent: true, reasoning: 'Agent output looks correct.' },
@@ -240,7 +258,7 @@ describe('ModelResultRow', () => {
       <ModelResultRow
         cell={cell}
         expectedJson={null}
-        evalType={EvalTypeENUM.AGENT}
+        evalType={EvalTypeENUM.RUBRIC}
         onRerun={vi.fn()}
       />,
     );

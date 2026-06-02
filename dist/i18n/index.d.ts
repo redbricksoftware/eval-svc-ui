@@ -125,7 +125,8 @@ export declare const evalSvcEnResources: {
             JSON_REQUIRED_EXACT: string;
             JSON_REQUIRED_CLOSE: string;
             JSON_EXACT_SHAPE_CLOSE: string;
-            AGENT: string;
+            RUBRIC: string;
+            TEXT_CLOSE: string;
         };
         descriptions: {
             JSON_EXACT: string;
@@ -133,7 +134,8 @@ export declare const evalSvcEnResources: {
             JSON_REQUIRED_EXACT: string;
             JSON_REQUIRED_CLOSE: string;
             JSON_EXACT_SHAPE_CLOSE: string;
-            AGENT: string;
+            RUBRIC: string;
+            TEXT_CLOSE: string;
         };
     };
     expectedJson: {

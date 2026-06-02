@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { JsonEditor } from '../../../shared/JsonEditor';
 import type { TestCaseEditForm } from './test-case-zod-schema';
+import { evalTypeIsTextEval } from './test-case-zod-schema';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 export interface ExpectedJsonFieldProps {
@@ -29,20 +30,22 @@ export function ExpectedJsonField({
   clearErrors,
 }: ExpectedJsonFieldProps) {
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
-  const isAgent = evalType === EvalTypeENUM.AGENT;
+  // Text evals (RUBRIC, TEXT_CLOSE) judge free-form text, not JSON — hide the
+  // Expected JSON editor for them (H15).
+  const isTextEval = evalTypeIsTextEval(evalType);
 
   return (
     <div className="space-y-1">
       <label className="block text-sm font-medium text-gray-700">
         {t('expectedJson.label')}{' '}
-        {isAgent ? (
+        {isTextEval ? (
           <span className="text-gray-400 font-normal text-xs">{t('expectedJson.optional')}</span>
         ) : (
           <span className="text-red-500" aria-hidden="true">*</span>
         )}
       </label>
 
-      {isAgent ? (
+      {isTextEval ? (
         <div className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-400 select-none">
           {t('expectedJson.agentHelper')}
         </div>

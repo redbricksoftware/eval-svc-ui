@@ -45,24 +45,29 @@ function Wrapper({
 }
 
 describe('ExpectedJsonField', () => {
-  it('shows a JSON editor (not the disabled pane) for non-AGENT modes', () => {
+  it('shows a JSON editor (not the disabled pane) for JSON modes', () => {
     render(<Wrapper evalType={EvalTypeENUM.JSON_EXACT} />);
     const label = screen.getByText('Expected JSON');
     expect(label).toBeTruthy();
-    expect(screen.queryByText(/not used for agent mode/i)).toBeNull();
+    expect(screen.queryByText(/not used for text eval modes/i)).toBeNull();
   });
 
-  it('shows disabled helper pane for AGENT mode', () => {
-    render(<Wrapper evalType={EvalTypeENUM.AGENT} />);
-    expect(screen.getByText(/not used in agent mode/i)).toBeTruthy();
+  it('shows disabled helper pane for RUBRIC (text eval) mode', () => {
+    render(<Wrapper evalType={EvalTypeENUM.RUBRIC} />);
+    expect(screen.getByText(/does not apply to Rubric or Text Close/i)).toBeTruthy();
   });
 
-  it('shows "(not used for Agent mode)" label text for AGENT', () => {
-    render(<Wrapper evalType={EvalTypeENUM.AGENT} />);
-    expect(screen.getByText(/not used for agent mode/i)).toBeTruthy();
+  it('shows disabled helper pane for TEXT_CLOSE (text eval) mode', () => {
+    render(<Wrapper evalType={EvalTypeENUM.TEXT_CLOSE} />);
+    expect(screen.getByText(/does not apply to Rubric or Text Close/i)).toBeTruthy();
   });
 
-  it('shows required asterisk for non-AGENT modes', () => {
+  it('shows "(not used for text eval modes)" label text for a text eval', () => {
+    render(<Wrapper evalType={EvalTypeENUM.RUBRIC} />);
+    expect(screen.getByText(/not used for text eval modes/i)).toBeTruthy();
+  });
+
+  it('shows required asterisk for JSON modes', () => {
     render(<Wrapper evalType={EvalTypeENUM.JSON_REQUIRED_CLOSE} />);
     const asterisk = document.querySelector('[aria-hidden="true"]');
     expect(asterisk?.textContent).toBe('*');

@@ -9,13 +9,13 @@ describe('parseTestCaseSnapshot', () => {
   it('extracts expectedJson and evalType from a well-formed snapshot', () => {
     const out = parseTestCaseSnapshot({
       expectedJson: { a: 1 },
-      evalType: EvalTypeENUM.AGENT,
+      evalType: EvalTypeENUM.RUBRIC,
       // extra fields are preserved/ignored, not rejected
       name: 'Invoice',
       systemPrompt: 's',
     });
     expect(out.expectedJson).toEqual({ a: 1 });
-    expect(out.evalType).toBe(EvalTypeENUM.AGENT);
+    expect(out.evalType).toBe(EvalTypeENUM.RUBRIC);
   });
 
   it('falls back to safe defaults when the snapshot is null/undefined', () => {

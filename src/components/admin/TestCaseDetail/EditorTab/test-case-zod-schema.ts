@@ -14,11 +14,22 @@ const PROGRAMMATIC_ONLY = new Set<EvalTypeENUM>([
   EvalTypeENUM.JSON_REQUIRED_EXACT,
 ]);
 
+/**
+ * Text eval types (H15) — output is free-form text judged by an LLM, not JSON.
+ * These never show the Expected JSON editor. RUBRIC grades against the eval
+ * prompt's requirements; TEXT_CLOSE grades against a gold expectedText (the
+ * dedicated gold-text editor is a follow-up).
+ */
+const TEXT_EVAL_TYPES = new Set<EvalTypeENUM>([
+  EvalTypeENUM.RUBRIC,
+  EvalTypeENUM.TEXT_CLOSE,
+]);
+
 /** Eval types that require a judge (evalPrompt is required). */
 const REQUIRES_JUDGE = new Set<EvalTypeENUM>([
   EvalTypeENUM.JSON_REQUIRED_CLOSE,
   EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE,
-  EvalTypeENUM.AGENT,
+  EvalTypeENUM.RUBRIC,
 ]);
 
 export const testCaseEditSchema = z
@@ -36,27 +47,32 @@ export const testCaseEditSchema = z
     enabled: z.boolean().default(true),
   })
   .superRefine((data, ctx) => {
-    if (data.evalType === EvalTypeENUM.AGENT) {
-      // AGENT: expectedJson must be null/undefined
+    if (TEXT_EVAL_TYPES.has(data.evalType)) {
+      // Text evals (RUBRIC, TEXT_CLOSE): expectedJson must be null/undefined.
       if (data.expectedJson !== null && data.expectedJson !== undefined) {
         ctx.addIssue({
           code: 'custom',
           path: ['expectedJson'],
-          message: 'Expected JSON must be empty for AGENT mode',
+          message: 'Expected JSON must be empty for text eval modes',
         });
       }
-      // AGENT: evalPrompt required
-      if (!data.evalPrompt || !data.evalPrompt.trim()) {
+      // RUBRIC requires an eval prompt (the requirements checklist). TEXT_CLOSE
+      // leaves evalPrompt optional (the gold expectedText is the reference; its
+      // dedicated editor is a follow-up).
+      if (
+        REQUIRES_JUDGE.has(data.evalType) &&
+        (!data.evalPrompt || !data.evalPrompt.trim())
+      ) {
         ctx.addIssue({
           code: 'custom',
           path: ['evalPrompt'],
-          message: 'Eval Prompt is required for AGENT mode',
+          message: 'Eval Prompt is required for this eval mode',
         });
       }
       return;
     }
 
-    // Non-AGENT: expectedJson required
+    // JSON modes: expectedJson required
     if (data.expectedJson === null || data.expectedJson === undefined) {
       ctx.addIssue({
         code: 'custom',
@@ -65,7 +81,7 @@ export const testCaseEditSchema = z
       });
     }
 
-    // Judge-required non-AGENT modes: evalPrompt required
+    // Judge-required JSON modes: evalPrompt required
     if (REQUIRES_JUDGE.has(data.evalType) && (!data.evalPrompt || !data.evalPrompt.trim())) {
       ctx.addIssue({
         code: 'custom',
@@ -82,9 +98,14 @@ export function evalTypeRequiresJudge(evalType: EvalTypeENUM): boolean {
   return REQUIRES_JUDGE.has(evalType);
 }
 
-/** Eval types that should show the ExpectedJson field (all non-AGENT modes). */
+/** Eval types that should show the ExpectedJson field (all JSON modes). */
 export function evalTypeRequiresExpectedJson(evalType: EvalTypeENUM): boolean {
-  return evalType !== EvalTypeENUM.AGENT;
+  return !TEXT_EVAL_TYPES.has(evalType);
+}
+
+/** Text eval types (H15) whose output is judged as free-form text, not JSON. */
+export function evalTypeIsTextEval(evalType: EvalTypeENUM): boolean {
+  return TEXT_EVAL_TYPES.has(evalType);
 }
 
 /** Eval types that use only programmatic comparison (no judge). */

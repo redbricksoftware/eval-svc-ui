@@ -36,7 +36,7 @@ const items = [
     systemPrompt: 'sys2',
     userPrompt: 'usr2',
     inputData: 'data2',
-    evalType: 'AGENT' as const,
+    evalType: 'RUBRIC' as const,
     expectedJson: null,
     evalPrompt: 'Judge if the classification is correct.',
     models: [
@@ -71,7 +71,7 @@ describe('TestCasesTable', () => {
   it('renders eval type pill', () => {
     render(<TestCasesTable items={items} onRowClick={onRowClick} onRunClick={onRunClick} />);
     expect(screen.getByText('JSON_EXACT')).toBeInTheDocument();
-    expect(screen.getByText('AGENT')).toBeInTheDocument();
+    expect(screen.getByText('RUBRIC')).toBeInTheDocument();
   });
 
   it('renders tag badges', () => {
