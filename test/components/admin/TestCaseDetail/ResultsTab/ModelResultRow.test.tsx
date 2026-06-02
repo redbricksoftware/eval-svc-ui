@@ -168,6 +168,31 @@ describe('ModelResultRow', () => {
     expect(screen.getByText(/Missing keys/i)).toBeTruthy();
   });
 
+  it('does NOT render a diff panel when diffSummary is malformed (zod boundary)', () => {
+    // `missingKeys: 'x'` is a string, not an array — the cell-boundary zod parse
+    // must reject it and skip the diff panel rather than crash on `.join()`.
+    const cell = makeCell({
+      status: EvalRunCellStatusENUM.FAILED,
+      diffSummary: { missingKeys: 'x' } as unknown as RunCellDTO['diffSummary'],
+      errorCode: 'SOME_FAILURE',
+    });
+    render(
+      <ModelResultRow
+        cell={cell}
+        expectedJson={expectedJson}
+        evalType={EvalTypeENUM.JSON_EXACT}
+        onRerun={vi.fn()}
+      />,
+      { wrapper: makeWrapper() },
+    );
+    const expandBtn = document.querySelector('[aria-expanded]') as HTMLElement;
+    fireEvent.click(expandBtn);
+    // No diff panel — the "Missing keys" summary line must be absent. Instead the
+    // FAILED-with-no-diff fallback (FailureDetailsView) surfaces the error code.
+    expect(screen.queryByText(/Missing keys/i)).toBeNull();
+    expect(screen.getByText('SOME_FAILURE')).toBeTruthy();
+  });
+
   it('calls onRerun when rerun button is clicked', () => {
     const onRerun = vi.fn();
     render(

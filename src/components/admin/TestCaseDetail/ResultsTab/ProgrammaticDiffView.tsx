@@ -1,4 +1,5 @@
 import React from 'react';
+import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
@@ -7,6 +8,19 @@ export interface DiffSummary {
   extraKeys: string[];
   diffPaths: string[];
 }
+
+// Validate the `unknown` diffSummary field at the cell boundary rather than
+// trusting an `as` cast — the DTO types it `unknown`, so a malformed payload
+// (e.g. a string where an array is expected) should fail the parse and skip the
+// diff panel rather than crash on `.join()`. Co-located with the view that owns
+// the DiffSummary shape; the non-component export is fine here (Fast Refresh
+// only loses HMR granularity for this dev-tooling file).
+// eslint-disable-next-line react-refresh/only-export-components
+export const diffSummarySchema = z.object({
+  missingKeys: z.array(z.string()).default([]),
+  extraKeys: z.array(z.string()).default([]),
+  diffPaths: z.array(z.string()).default([]),
+});
 
 export interface ProgrammaticDiffViewProps {
   expectedJson: unknown;

@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import type { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';
 import { EvalRunCellStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-cell-status.enum';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
-import { ProgrammaticDiffView, type DiffSummary } from './ProgrammaticDiffView';
-import { JudgeVerdictView, type JudgeVerdict } from './JudgeVerdictView';
+import { ProgrammaticDiffView, diffSummarySchema } from './ProgrammaticDiffView';
+import { JudgeVerdictView, judgeVerdictSchema } from './JudgeVerdictView';
 import { formatCostUsd } from '../../../../format';
 import { useEvalSvc } from '../../../../provider/evalSvcContext';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
@@ -115,8 +115,12 @@ export function ModelResultRow({ cell, expectedJson, evalType, onRerun }: ModelR
   });
   const costDisplay = formatCostUsd(cell.costUsd, config.intlLocale);
 
-  const diffSummary = cell.diffSummary as DiffSummary | null;
-  const judgeVerdict = cell.judgeVerdict as JudgeVerdict | null;
+  // Validate the `unknown` cell fields at this boundary rather than trusting an
+  // `as` cast — a malformed payload safely yields `null` and skips the panel.
+  const diffParse = diffSummarySchema.safeParse(cell.diffSummary);
+  const diffSummary = diffParse.success ? diffParse.data : null;
+  const judgeParse = judgeVerdictSchema.safeParse(cell.judgeVerdict);
+  const judgeVerdict = judgeParse.success ? judgeParse.data : null;
 
   const hasProgrammaticDiff =
     diffSummary !== null && diffSummary !== undefined && isTerminal;
@@ -226,7 +230,7 @@ export function ModelResultRow({ cell, expectedJson, evalType, onRerun }: ModelR
           {evalType === EvalTypeENUM.RUBRIC ||
           evalType === EvalTypeENUM.TEXT_CLOSE ? (
             <JudgeVerdictView
-              verdict={cell.judgeVerdict as JudgeVerdict | null}
+              verdict={judgeVerdict}
               errorCode={cell.errorCode}
             />
           ) : (
