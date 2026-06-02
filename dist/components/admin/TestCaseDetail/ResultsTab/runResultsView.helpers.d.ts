@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
 import { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';
@@ -6,6 +7,15 @@ export interface ParsedSnapshot {
     evalType: EvalTypeENUM;
 }
 export declare function parseTestCaseSnapshot(raw: unknown): ParsedSnapshot;
+export declare const diffSummarySchema: z.ZodObject<{
+    missingKeys: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    extraKeys: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    diffPaths: z.ZodDefault<z.ZodArray<z.ZodString>>;
+}, z.core.$strip>;
+export declare const judgeVerdictSchema: z.ZodObject<{
+    equivalent: z.ZodBoolean;
+    reasoning: z.ZodDefault<z.ZodString>;
+}, z.core.$strip>;
 interface ConfiguredModel {
     provider: EvalProviderENUM;
     modelId: string;
