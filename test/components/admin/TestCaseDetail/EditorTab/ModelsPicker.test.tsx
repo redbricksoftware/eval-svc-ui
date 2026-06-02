@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../../../setup';
 import { makeWrapper } from '../../../../test-utils';
@@ -120,6 +121,29 @@ describe('ModelsPicker', () => {
       const claudeOption = screen.getByRole('option', { name: /Claude 3\.5 Sonnet/i });
       // Should be disabled (already added)
       expect(claudeOption).toBeDisabled();
+    });
+  });
+
+  it('closes the dropdown when Escape is pressed', async () => {
+    server.use(
+      http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+    );
+    const user = userEvent.setup();
+    render(
+      <ModelsPicker value={[]} onChange={vi.fn()} />,
+      { wrapper: makeWrapper() },
+    );
+    // user.click focuses the trigger button (which lives inside the dropdown
+    // container that owns the Escape handler), so the keystroke is delivered
+    // there. fireEvent.click would leave focus on <body> and the key wouldn't
+    // reach the handler.
+    await user.click(screen.getByText('+ Add model'));
+    await waitFor(() => {
+      expect(screen.getByRole('listbox')).toBeTruthy();
+    });
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox')).toBeNull();
     });
   });
 

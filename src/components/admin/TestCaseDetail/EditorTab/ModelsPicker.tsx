@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
@@ -25,6 +26,9 @@ export function ModelsPicker({ value, onChange, error, disabled }: ModelsPickerP
   const { data: catalog, isLoading, isError, refetch } = useCatalogModels();
   const [open, setOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  // Ref to the trigger button so Escape-to-close can return focus to it
+  // (mirrors the focus-restoration in TestCaseDetailPage's tablist).
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const providerLabelOf = (provider: string) =>
     t(`modelsPicker.providerLabels.${provider}`, { defaultValue: provider });
 
@@ -39,6 +43,18 @@ export function ModelsPicker({ value, onChange, error, disabled }: ModelsPickerP
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, [open]);
+
+  // Escape-to-close: while the dropdown is open, Escape (anywhere within the
+  // dropdown container — trigger button or listbox) closes it and moves focus
+  // back to the trigger button so keyboard users aren't stranded on a
+  // now-removed element. Arrow-key option navigation is out of scope here.
+  const handleDropdownKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (open && e.key === 'Escape') {
+      e.preventDefault();
+      setOpen(false);
+      triggerRef.current?.focus();
+    }
+  };
 
   const handleRemove = (provider: EvalProviderENUM, modelId: string) => {
     onChange(value.filter((m) => !(m.provider === provider && m.modelId === modelId)));
@@ -86,8 +102,9 @@ export function ModelsPicker({ value, onChange, error, disabled }: ModelsPickerP
 
       {/* Add model dropdown */}
       {!disabled && (
-        <div className="relative inline-block" ref={dropdownRef}>
+        <div className="relative inline-block" ref={dropdownRef} onKeyDown={handleDropdownKeyDown}>
           <button
+            ref={triggerRef}
             type="button"
             onClick={() => setOpen((o) => !o)}
             aria-haspopup="listbox"
