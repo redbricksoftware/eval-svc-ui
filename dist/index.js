@@ -1,5 +1,5 @@
-import { S as useEvalSvc, _ as useCreateTestCase, a as useAddCellAndRun, b as cacheKeys, c as useLatestRunsForTestCases, d as useRunCells, f as useRun, g as useUpdateTestCase, h as useDeleteTestCase, i as useCatalogModels, l as useLatestRunForTestCase, m as useCloneTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useSaveAndRun, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunHistory, v as useTestCase, x as EvalSvcContext, y as useTestCases } from "./hooks-ClpurgL8.js";
-import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { S as useEvalSvc, _ as useCreateTestCase, a as useAddCellAndRun, b as cacheKeys, c as useLatestRunsForTestCases, d as useRunCells, f as useRun, g as useUpdateTestCase, h as useDeleteTestCase, i as useCatalogModels, l as useLatestRunForTestCase, m as useCloneTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useSaveAndRun, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunHistory, v as useTestCase, x as EvalSvcContext, y as useTestCases } from "./hooks-DX8-yXF2.js";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import axios from "axios";
 import i18next from "i18next";
@@ -31,22 +31,24 @@ function validateEvalSvcConfig(config) {
 }
 //#endregion
 //#region src/provider/http.ts
-function createHttpClient(config) {
+function createHttpClient(getConfig) {
+	const initial = getConfig();
 	const client = axios.create({
-		baseURL: config.baseURL,
-		withCredentials: config.auth.mode === "cookie",
+		baseURL: initial.baseURL,
+		withCredentials: initial.auth.mode === "cookie",
 		timeout: 15e3
 	});
 	client.interceptors.request.use(async (req) => {
-		if (config.auth.mode === "header") {
-			const headers = await config.auth.getHeaders();
+		const auth = getConfig().auth;
+		if (auth.mode === "header") {
+			const headers = await auth.getHeaders();
 			for (const [k, v] of Object.entries(headers)) req.headers.set(k, v);
 		}
 		return req;
 	});
 	client.interceptors.response.use((res) => res, (err) => {
 		const status = err?.response?.status;
-		if (status === void 0 || status >= 500) config.onError?.(err);
+		if (status === void 0 || status >= 500) getConfig().onError?.(err);
 		return Promise.reject(err);
 	});
 	return client;
@@ -426,11 +428,16 @@ function createDefaultQueryClient() {
 }
 function EvalSvcProvider({ config, queryClient, children }) {
 	validateEvalSvcConfig(config);
+	const configRef = useRef(config);
+	useLayoutEffect(() => {
+		configRef.current = config;
+	});
+	const http = useMemo(() => createHttpClient(() => configRef.current), [config.baseURL, config.auth.mode]);
 	const value = useMemo(() => ({
 		config,
-		http: createHttpClient(config)
-	}), [config.baseURL, config.auth.mode]);
-	const [ownQueryClient] = useState(createDefaultQueryClient);
+		http
+	}), [config, http]);
+	const [ownQueryClient] = useState(() => queryClient ?? createDefaultQueryClient());
 	return /* @__PURE__ */ jsx(QueryClientProvider, {
 		client: queryClient ?? ownQueryClient,
 		children: /* @__PURE__ */ jsx(EvalSvcContext.Provider, {
@@ -4760,7 +4767,7 @@ function SettingsPage() {
 						}),
 						mutation.isError && /* @__PURE__ */ jsx("span", {
 							className: "text-sm text-red-600",
-							children: mutation.error.message
+							children: parseEvalSvcError(mutation.error).message
 						})
 					]
 				})
