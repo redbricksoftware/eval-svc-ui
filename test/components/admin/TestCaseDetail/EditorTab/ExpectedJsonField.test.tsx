@@ -109,4 +109,16 @@ describe('ExpectedJsonField', () => {
     fireEvent.change(editor, { target: { value: '' } });
     expect(screen.queryByText(/invalid json/i)).toBeNull();
   });
+
+  // L3: typing valid compact JSON must NOT be reformatted/pretty-printed on the
+  // next render (which disturbs the cursor/whitespace mid-typing). The editor
+  // keeps the raw text; parsed-or-error is projected into the form separately.
+  it('keeps the raw typed string for valid JSON (no reformat-on-valid)', () => {
+    render(<Wrapper evalType={EvalTypeENUM.JSON_REQUIRED_CLOSE} />);
+    const editor = screen.getByTestId('json-editor') as HTMLTextAreaElement;
+    fireEvent.change(editor, { target: { value: '{"a":1}' } });
+    // The displayed value stays exactly as typed — not pretty-printed to
+    // `{\n  "a": 1\n}`.
+    expect(editor.value).toBe('{"a":1}');
+  });
 });
