@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
@@ -5,6 +6,16 @@ export interface JudgeVerdict {
   equivalent: boolean;
   reasoning: string;
 }
+
+// Validate the `unknown` judgeVerdict field at the cell boundary rather than
+// trusting an `as` cast (the DTO types it `unknown`). Co-located with the view
+// that owns the JudgeVerdict shape; the non-component export is fine here (Fast
+// Refresh only loses HMR granularity for this dev-tooling file).
+// eslint-disable-next-line react-refresh/only-export-components
+export const judgeVerdictSchema = z.object({
+  equivalent: z.boolean(),
+  reasoning: z.string().default(''),
+});
 
 export interface JudgeVerdictViewProps {
   verdict: JudgeVerdict | null;
