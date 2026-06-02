@@ -6,9 +6,25 @@
 #   git commit --no-verify
 #
 # Activate after a fresh clone:  npm run hooks:install
+#
+# EXCEPTION — a dist-only commit is NOT bumped. The built bundle embeds
+# package.json's version (Vite `define` -> exported evalSvcUiVersion), so a
+# rebuilt-dist commit must inherit the version it was built from; bumping here
+# would leave the committed dist one version behind package.json and break
+# `check:dist`. Version increments happen on SOURCE commits; dist rebuilds ride
+# along at the same version.
 set -e
 PKG="package.json"
 [ -f "$PKG" ] || exit 0
+
+# Skip the bump when the staged changeset is ONLY dist/ files (see EXCEPTION above).
+# Computed via "are there any staged paths NOT under dist/?" to avoid the
+# `! cmd | cmd` precedence trap (which behaves differently across sh/zsh).
+staged_files=$(git diff --cached --name-only)
+non_dist_files=$(printf '%s\n' "$staged_files" | grep -v '^dist/' || true)
+if [ -n "$staged_files" ] && [ -z "$non_dist_files" ]; then
+  exit 0
+fi
 
 read_ver() { grep -m1 '"version"' | sed 's/.*"version": *"\([^"]*\)".*/\1/'; }
 staged_ver=$(git show ":$PKG" 2>/dev/null | read_ver || true)
