@@ -361,6 +361,17 @@ var evalSvc_en_default = {
 			"ollamaLocal": "Ollama (local)"
 		},
 		"dash": "—"
+	},
+	validation: {
+		"nameRequired": "Name is required",
+		"systemPromptRequired": "System prompt is required",
+		"userPromptRequired": "User prompt is required",
+		"modelsRequired": "At least one model is required",
+		"expectedJsonRequiredAgent": "Expected JSON must be empty for AGENT mode",
+		"evalPromptRequiredAgent": "Eval Prompt is required for AGENT mode",
+		"expectedJsonRequired": "Expected JSON is required for this eval type",
+		"evalPromptRequired": "Eval Prompt is required for this eval mode",
+		"invalidJson": "Invalid JSON"
 	}
 };
 //#endregion

@@ -323,6 +323,17 @@ export declare const evalSvcEnResources: {
         };
         dash: string;
     };
+    validation: {
+        nameRequired: string;
+        systemPromptRequired: string;
+        userPromptRequired: string;
+        modelsRequired: string;
+        expectedJsonRequiredAgent: string;
+        evalPromptRequiredAgent: string;
+        expectedJsonRequired: string;
+        evalPromptRequired: string;
+        invalidJson: string;
+    };
 };
 /**
  * Register the evalSvc namespace bundle on the host's i18next instance.
