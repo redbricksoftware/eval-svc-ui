@@ -1,4 +1,3 @@
-import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ModelSelectionDTO } from '@kineticflux/shared-dto/eval/model-selection.dto';
 import { EVAL_SVC_I18N_NS } from '../../../i18n';

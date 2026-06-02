@@ -1,4 +1,3 @@
-import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TestCaseDTO } from '@kineticflux/shared-dto/eval/test-case.dto';
 import { useLatestRunsForTestCases } from '../../../hooks/useLatestRunsForTestCases';
