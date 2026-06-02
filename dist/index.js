@@ -1433,14 +1433,36 @@ var EVAL_TYPES = [
 ];
 function EvalTypePicker({ value, onChange, disabled = false }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
+	const radioRefs = useRef({});
+	const selectedIdx = EVAL_TYPES.indexOf(value);
+	const tabStopIdx = selectedIdx === -1 ? 0 : selectedIdx;
+	function handleKeyDown(e) {
+		if (disabled) return;
+		const currentIdx = selectedIdx === -1 ? 0 : selectedIdx;
+		let nextIdx = null;
+		if (e.key === "ArrowRight" || e.key === "ArrowDown") nextIdx = currentIdx < EVAL_TYPES.length - 1 ? currentIdx + 1 : 0;
+		else if (e.key === "ArrowLeft" || e.key === "ArrowUp") nextIdx = currentIdx > 0 ? currentIdx - 1 : EVAL_TYPES.length - 1;
+		else if (e.key === "Home") nextIdx = 0;
+		else if (e.key === "End") nextIdx = EVAL_TYPES.length - 1;
+		if (nextIdx !== null) {
+			e.preventDefault();
+			const nextType = EVAL_TYPES[nextIdx];
+			onChange(nextType);
+			radioRefs.current[nextType]?.focus();
+		}
+	}
 	return /* @__PURE__ */ jsx("div", {
 		role: "radiogroup",
 		"aria-label": t("evalTypePicker.evalTypeLabel"),
 		className: "flex flex-wrap gap-2",
-		children: EVAL_TYPES.map((type) => {
+		onKeyDown: handleKeyDown,
+		children: EVAL_TYPES.map((type, idx) => {
 			const isSelected = value === type;
 			const label = t(`evalTypePicker.labels.${type}`);
 			return /* @__PURE__ */ jsx("button", {
+				ref: (el) => {
+					radioRefs.current[type] = el;
+				},
 				type: "button",
 				role: "radio",
 				"aria-checked": isSelected,
@@ -1448,6 +1470,7 @@ function EvalTypePicker({ value, onChange, disabled = false }) {
 					label,
 					description: t(`evalTypePicker.descriptions.${type}`)
 				}),
+				tabIndex: idx === tabStopIdx ? 0 : -1,
 				disabled,
 				onClick: () => onChange(type),
 				className: [
@@ -1628,6 +1651,7 @@ function ModelsPicker({ value, onChange, error, disabled }) {
 	const { data: catalog, isLoading, isError, refetch } = useCatalogModels();
 	const [open, setOpen] = useState(false);
 	const dropdownRef = useRef(null);
+	const triggerRef = useRef(null);
 	const providerLabelOf = (provider) => t(`modelsPicker.providerLabels.${provider}`, { defaultValue: provider });
 	useEffect(() => {
 		if (!open) return;
@@ -1637,6 +1661,13 @@ function ModelsPicker({ value, onChange, error, disabled }) {
 		document.addEventListener("mousedown", handler);
 		return () => document.removeEventListener("mousedown", handler);
 	}, [open]);
+	const handleDropdownKeyDown = (e) => {
+		if (open && e.key === "Escape") {
+			e.preventDefault();
+			setOpen(false);
+			triggerRef.current?.focus();
+		}
+	};
 	const handleRemove = (provider, modelId) => {
 		onChange(value.filter((m) => !(m.provider === provider && m.modelId === modelId)));
 	};
@@ -1689,7 +1720,9 @@ function ModelsPicker({ value, onChange, error, disabled }) {
 			!disabled && /* @__PURE__ */ jsxs("div", {
 				className: "relative inline-block",
 				ref: dropdownRef,
+				onKeyDown: handleDropdownKeyDown,
 				children: [/* @__PURE__ */ jsx("button", {
+					ref: triggerRef,
 					type: "button",
 					onClick: () => setOpen((o) => !o),
 					"aria-haspopup": "listbox",
@@ -4931,7 +4964,7 @@ function EvalAdminConsole(props) {
 }
 //#endregion
 //#region src/index.ts
-var evalSvcUiVersion = "0.1.36";
+var evalSvcUiVersion = "0.1.40";
 //#endregion
 export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useSaveAndRun, useTestCase, useTestCases, useUpdateEvalSettings, useUpdateTestCase };
 
