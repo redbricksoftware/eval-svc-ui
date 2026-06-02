@@ -1,4 +1,4 @@
-export declare const evalSvcUiVersion = "0.1.0";
+export declare const evalSvcUiVersion: string;
 export { EvalSvcProvider } from './provider/EvalSvcProvider';
 export type { EvalSvcProviderProps } from './provider/EvalSvcProvider';
 export { useEvalSvc } from './provider/evalSvcContext';
