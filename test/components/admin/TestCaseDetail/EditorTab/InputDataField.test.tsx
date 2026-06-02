@@ -1,16 +1,12 @@
 import React, { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { useForm } from 'react-hook-form';
 import { InputDataField } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/InputDataField';
-import type { TestCaseEditForm } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/test-case-zod-schema';
 
 function ControlledWrapper({ onChangeSpy }: { onChangeSpy?: (v: string) => void }) {
-  const { register } = useForm<TestCaseEditForm>();
   const [value, setValue] = useState('');
   return (
     <InputDataField
-      register={register}
       value={value}
       onChange={(v) => {
         setValue(v);

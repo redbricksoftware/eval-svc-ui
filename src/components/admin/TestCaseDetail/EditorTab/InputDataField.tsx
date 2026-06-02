@@ -1,24 +1,17 @@
 import { useState } from 'react';
-import type { UseFormRegister } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { JsonEditor } from '../../../shared/JsonEditor';
-import type { TestCaseEditForm } from './test-case-zod-schema';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 export interface InputDataFieldProps {
-  register: UseFormRegister<TestCaseEditForm>;
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
 }
 
-export function InputDataField({ register, value, onChange, disabled }: InputDataFieldProps) {
+export function InputDataField({ value, onChange, disabled }: InputDataFieldProps) {
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const [mode, setMode] = useState<'text' | 'json'>('text');
-
-  // Register the field with react-hook-form but override onChange/value
-  // since we manage this field outside useForm's direct control for the toggle
-  const { ref, ...registerRest } = register('inputData');
 
   return (
     <div className="space-y-1">
@@ -61,12 +54,18 @@ export function InputDataField({ register, value, onChange, disabled }: InputDat
       </div>
 
       {mode === 'json' ? (
-        <JsonEditor
-          value={value}
-          onChange={onChange}
-          height="160px"
-          readOnly={disabled}
-        />
+        // The text-mode <textarea> carries the htmlFor="inputData" label; in JSON
+        // mode that element isn't rendered, so the CodeMirror control would be
+        // unlabeled. JsonEditor doesn't forward arbitrary DOM props, so label the
+        // editor via a wrapping group instead (N9).
+        <div role="group" aria-label={t('inputData.label')}>
+          <JsonEditor
+            value={value}
+            onChange={onChange}
+            height="160px"
+            readOnly={disabled}
+          />
+        </div>
       ) : (
         <textarea
           id="inputData"
@@ -74,8 +73,6 @@ export function InputDataField({ register, value, onChange, disabled }: InputDat
           disabled={disabled}
           placeholder={t('inputData.placeholder')}
           value={value}
-          ref={ref}
-          {...registerRest}
           onChange={(e) => onChange(e.target.value)}
           className={[
             'w-full rounded-md border border-gray-300 px-3 py-2 text-sm',
