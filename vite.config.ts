@@ -6,8 +6,12 @@ import { readFileSync } from 'node:fs';
 
 const pkg = JSON.parse(
   readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
-) as { version: string };
+) as { version: string; peerDependencies?: Record<string, string> };
 const pkgVersion: string = pkg.version;
+// Externalize every declared peer dep (their individual @codemirror/* and
+// @radix-ui/* packages included), so the externals list can never drift from
+// peerDependencies. The regexes below additionally externalize SUBPATH imports.
+const peerExternals: string[] = Object.keys(pkg.peerDependencies ?? {});
 
 export default defineConfig({
   define: { __EVAL_SVC_UI_VERSION__: JSON.stringify(pkgVersion) },
@@ -30,19 +34,9 @@ export default defineConfig({
     },
     rollupOptions: {
       external: [
-        'react',
-        'react-dom',
+        ...peerExternals,
         'react-dom/client',
         'react/jsx-runtime',
-        'react-router',
-        '@tanstack/react-query',
-        'react-hook-form',
-        'axios',
-        'zod',
-        'i18next',
-        'react-i18next',
-        '@microsoft/fetch-event-source',
-        '@uiw/react-codemirror',
         /^@codemirror\/.+/,
         /^@radix-ui\/.+/,
       ],
