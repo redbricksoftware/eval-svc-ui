@@ -186,6 +186,10 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
             void qc.invalidateQueries({
               queryKey: cacheKeys.runs.cells(runId),
             });
+            // Terminal: the list-page LastResultBadge derives from the test case's
+            // latest run, so refresh the parent list too — patching only the run's own
+            // queries leaves the badge stale (SSE terminal event → invalidate parent).
+            void qc.invalidateQueries({ queryKey: cacheKeys.testCases.all });
             ctrl.abort();
           }
         },

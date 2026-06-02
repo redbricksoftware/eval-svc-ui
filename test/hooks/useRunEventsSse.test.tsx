@@ -201,6 +201,33 @@ describe('useRunEventsSse', () => {
     expect(invalidatedKeys).toContainEqual(cacheKeys.runs.cells('run1'));
   });
 
+  // M2: the list-page LastResultBadge derives from the test case's latest run.
+  // On a terminal run.completed the hook must also invalidate the parent
+  // test-cases list so the badge refreshes — patching only the run's own
+  // queries leaves it stale (SSE terminal event → invalidate parent).
+  it('invalidates the parent test-cases list on run.completed so the LastResultBadge refreshes', async () => {
+    const invalidateSpy = vi.spyOn(qc, 'invalidateQueries');
+
+    renderHook(() => useRunEventsSse('run1'), {
+      wrapper: makeWrapper({ queryClient: qc }),
+    });
+
+    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(1));
+    const onmessage = getOnMessage();
+
+    act(() => {
+      onmessage?.({
+        data: JSON.stringify({ type: 'run.completed', status: 'COMPLETED' }),
+      });
+    });
+
+    const invalidatedKeys = invalidateSpy.mock.calls.map((c) => c[0]?.queryKey);
+    expect(invalidatedKeys).toContainEqual(cacheKeys.testCases.all);
+    // …in ADDITION to the run's own queries.
+    expect(invalidatedKeys).toContainEqual(cacheKeys.runs.one('run1'));
+    expect(invalidatedKeys).toContainEqual(cacheKeys.runs.cells('run1'));
+  });
+
   // Regression: 2026-05-23 add-cell smoke. After addCellAndRun the cell-worker
   // publishes cell.status to the run's rxjs Subject ~ms after the HTTP
   // response, while the browser is still negotiating fetchEventSource. Publishes
