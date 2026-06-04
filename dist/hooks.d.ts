@@ -8,8 +8,6 @@ export type { UpdateTestCaseMutationArgs } from './hooks/useUpdateTestCase';
 export { useDeleteTestCase } from './hooks/useDeleteTestCase';
 export { useCloneTestCase } from './hooks/useCloneTestCase';
 export type { CloneTestCaseArgs } from './hooks/useCloneTestCase';
-export { useSaveAndRun } from './hooks/useSaveAndRun';
-export type { SaveAndRunArgs, SaveAndRunResult } from './hooks/useSaveAndRun';
 export { useRun } from './hooks/useRun';
 export { useRunCells } from './hooks/useRunCells';
 export type { RunCellsArgs, RunCellsResponse } from './hooks/useRunCells';
