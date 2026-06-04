@@ -18,7 +18,7 @@ export default [
             {
               regex: '^@kineticflux/shared-dto$',
               message:
-                'Import from @kineticflux/shared-dto/dist/eval/<file> or /dist/shared/enums directly; never the root barrel.',
+                'Import from @kineticflux/shared-dto/eval/<file> or @kineticflux/shared-dto/enums/<name>.enum directly; never the root barrel.',
             },
           ],
         },

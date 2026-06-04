@@ -170,7 +170,7 @@ export function SettingsPage() {
                 type="text"
                 value={judgeModelId}
                 onChange={(e) => setJudgeModelId(e.target.value)}
-                placeholder="claude-sonnet-4-6"
+                placeholder={t('settings.judgeModelPlaceholder')}
                 aria-invalid={!judgeModelValid}
                 className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
               />
