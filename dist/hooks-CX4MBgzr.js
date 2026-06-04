@@ -128,6 +128,14 @@ function useUpdateTestCase() {
 }
 //#endregion
 //#region src/hooks/useDeleteTestCase.ts
+/**
+* Permanently deletes a test case.
+*
+* @warning No confirm-delete UI is provided by this library.
+* Callers MUST present a confirmation dialog before invoking this mutation.
+* Calling `mutate` without a prior confirmation step will immediately and
+* irrecoverably delete the test case.
+*/
 function useDeleteTestCase() {
 	const { http } = useEvalSvc();
 	const qc = useQueryClient();
@@ -150,23 +158,6 @@ function useCloneTestCase() {
 			return (await http.post(`/test-cases/${id}/clone`, { name })).data;
 		},
 		onSuccess: () => {
-			qc.invalidateQueries({ queryKey: cacheKeys.testCases.all });
-		}
-	});
-}
-//#endregion
-//#region src/hooks/useSaveAndRun.ts
-function useSaveAndRun() {
-	const { http } = useEvalSvc();
-	const qc = useQueryClient();
-	return useMutation({
-		mutationFn: async ({ id, dto }) => {
-			await http.patch(`/test-cases/${id}`, dto);
-			return (await http.post(`/test-cases/${id}/run`)).data;
-		},
-		onSuccess: (_data, { id }) => {
-			qc.invalidateQueries({ queryKey: cacheKeys.testCases.one(id) });
-			qc.invalidateQueries({ queryKey: cacheKeys.testCases.latestRun(id) });
 			qc.invalidateQueries({ queryKey: cacheKeys.testCases.all });
 		}
 	});
@@ -287,6 +278,13 @@ function useRerunRun() {
 			qc.invalidateQueries({ queryKey: cacheKeys.testCases.latestRun(testCaseId) });
 			qc.invalidateQueries({ queryKey: cacheKeys.testCases.history(testCaseId) });
 			qc.invalidateQueries({ queryKey: cacheKeys.testCases.all });
+			qc.invalidateQueries({ queryKey: [
+				"evalSvc",
+				"testCases",
+				"runs",
+				"latest",
+				"batch"
+			] });
 		}
 	});
 }
@@ -478,6 +476,6 @@ function useUpdateEvalSettings() {
 	});
 }
 //#endregion
-export { useEvalSvc as S, useCreateTestCase as _, useAddCellAndRun as a, cacheKeys as b, useLatestRunsForTestCases as c, useRunCells as d, useRun as f, useUpdateTestCase as g, useDeleteTestCase as h, useCatalogModels as i, useLatestRunForTestCase as l, useCloneTestCase as m, useUpdateEvalSettings as n, useRerunRun as o, useSaveAndRun as p, useRunEventsSse as r, useRerunCell as s, useEvalSettings as t, useRunHistory as u, useTestCase as v, EvalSvcContext as x, useTestCases as y };
+export { useTestCase as _, useAddCellAndRun as a, EvalSvcContext as b, useLatestRunsForTestCases as c, useRunCells as d, useRun as f, useCreateTestCase as g, useUpdateTestCase as h, useCatalogModels as i, useLatestRunForTestCase as l, useDeleteTestCase as m, useUpdateEvalSettings as n, useRerunRun as o, useCloneTestCase as p, useRunEventsSse as r, useRerunCell as s, useEvalSettings as t, useRunHistory as u, useTestCases as v, useEvalSvc as x, cacheKeys as y };
 
-//# sourceMappingURL=hooks-Dea5TFyQ.js.map
+//# sourceMappingURL=hooks-CX4MBgzr.js.map

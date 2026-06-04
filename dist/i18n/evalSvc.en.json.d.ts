@@ -282,6 +282,7 @@ declare const _default: {
     "judgeProviderLabel": "Provider",
     "judgeModelLabel": "Model ID",
     "judgeModelRequired": "A judge model ID is required.",
+    "judgeModelPlaceholder": "claude-sonnet-4-6",
     "ollamaUrlLabel": "Base URL",
     "anthropicKeyLabel": "Anthropic API key",
     "openaiKeyLabel": "OpenAI API key",
@@ -327,6 +328,13 @@ declare const _default: {
   "notAuthorized": {
     "heading": "You do not have access to this page.",
     "missingPermission": "Missing permission: {{permission}}"
+  },
+  "runHeader": {
+    "triggeredBySystem": "System"
+  },
+  "errorBoundary": {
+    "heading": "Eval admin failed to render — refresh to try again.",
+    "reset": "Reset"
   }
 }
 ;

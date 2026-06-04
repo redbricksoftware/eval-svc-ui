@@ -1,4 +1,4 @@
-import { S as useEvalSvc, _ as useCreateTestCase, a as useAddCellAndRun, b as cacheKeys, c as useLatestRunsForTestCases, d as useRunCells, f as useRun, g as useUpdateTestCase, h as useDeleteTestCase, i as useCatalogModels, l as useLatestRunForTestCase, m as useCloneTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useSaveAndRun, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunHistory, v as useTestCase, x as EvalSvcContext, y as useTestCases } from "./hooks-Dea5TFyQ.js";
+import { _ as useTestCase, a as useAddCellAndRun, b as EvalSvcContext, c as useLatestRunsForTestCases, d as useRunCells, f as useRun, g as useCreateTestCase, h as useUpdateTestCase, i as useCatalogModels, l as useLatestRunForTestCase, m as useDeleteTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useCloneTestCase, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunHistory, v as useTestCases, x as useEvalSvc, y as cacheKeys } from "./hooks-CX4MBgzr.js";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import axios from "axios";
@@ -20,6 +20,7 @@ import { z } from "zod";
 */
 function validateEvalSvcConfig(config) {
 	if (!config || typeof config !== "object") throw new Error("EvalSvcConfig is required");
+	if (!config.baseURL.startsWith("http://") && !config.baseURL.startsWith("https://")) throw new Error(`EvalSvcConfig.baseURL must be an absolute http(s) URL, got: ${String(config.baseURL)}`);
 	let parsed;
 	try {
 		parsed = new URL(config.baseURL);
@@ -335,6 +336,7 @@ var evalSvc_en_default = {
 		"judgeProviderLabel": "Provider",
 		"judgeModelLabel": "Model ID",
 		"judgeModelRequired": "A judge model ID is required.",
+		"judgeModelPlaceholder": "claude-sonnet-4-6",
 		"ollamaUrlLabel": "Base URL",
 		"anthropicKeyLabel": "Anthropic API key",
 		"openaiKeyLabel": "OpenAI API key",
@@ -380,6 +382,11 @@ var evalSvc_en_default = {
 	notAuthorized: {
 		"heading": "You do not have access to this page.",
 		"missingPermission": "Missing permission: {{permission}}"
+	},
+	runHeader: { "triggeredBySystem": "System" },
+	errorBoundary: {
+		"heading": "Eval admin failed to render — refresh to try again.",
+		"reset": "Reset"
 	}
 };
 //#endregion
@@ -535,7 +542,8 @@ var EvalSvcErrorBoundary = class extends React.Component {
 		if (this.state.error) {
 			if (this.props.fallback) return this.props.fallback(this.state.error, this.reset);
 			const strings = {
-				...DEFAULT_STRINGS,
+				heading: i18next.t(`${EVAL_SVC_I18N_NS}:errorBoundary.heading`, { defaultValue: DEFAULT_STRINGS.heading }),
+				reset: i18next.t(`${EVAL_SVC_I18N_NS}:errorBoundary.reset`, { defaultValue: DEFAULT_STRINGS.reset }),
 				...this.props.strings
 			};
 			return /* @__PURE__ */ jsxs("div", {
@@ -587,6 +595,21 @@ var EvalTypeENUM;
 	EvalTypeENUM["RUBRIC"] = "RUBRIC";
 	EvalTypeENUM["TEXT_CLOSE"] = "TEXT_CLOSE";
 })(EvalTypeENUM || (EvalTypeENUM = {}));
+//#endregion
+//#region src/hooks/useDebounce.ts
+/**
+* Returns a debounced version of `value` that only updates after `delay` ms
+* have elapsed without `value` changing. Useful for deferring filter queries
+* until the user pauses typing.
+*/
+function useDebounce(value, delay) {
+	const [debounced, setDebounced] = useState(value);
+	useEffect(() => {
+		const t = setTimeout(() => setDebounced(value), delay);
+		return () => clearTimeout(t);
+	}, [value, delay]);
+	return debounced;
+}
 //#endregion
 //#region src/components/admin/TestCases/ModelsChips.tsx
 function ModelsChips({ models, maxVisible = 2 }) {
@@ -785,14 +808,6 @@ function TestCasesTable({ items, onRowClick, onRunClick }) {
 //#endregion
 //#region src/components/admin/TestCases/TestCasesListPage.tsx
 var EVAL_TYPE_OPTIONS = Object.values(EvalTypeENUM);
-function useDebounce(value, delay) {
-	const [debounced, setDebounced] = useState(value);
-	useEffect(() => {
-		const t = setTimeout(() => setDebounced(value), delay);
-		return () => clearTimeout(t);
-	}, [value, delay]);
-	return debounced;
-}
 function paginationReducer(state, action) {
 	switch (action.type) {
 		case "FILTER_CHANGED":
@@ -908,7 +923,7 @@ function TestCasesListPage({ onCreateNew }) {
 							children: t("list.filters.evalTypeAll")
 						}), EVAL_TYPE_OPTIONS.map((type) => /* @__PURE__ */ jsx("option", {
 							value: type,
-							children: type
+							children: t(`evalTypePicker.labels.${type}`, { defaultValue: type })
 						}, type))]
 					}),
 					/* @__PURE__ */ jsx("input", {
@@ -2542,15 +2557,35 @@ function ProgrammaticDiffView({ expectedJson, capturedJson, diffSummary }) {
 	});
 }
 //#endregion
+//#region node_modules/@kineticflux/shared-dto/dist/eval/evalErrorCode.enum.js
+/**
+* Structured error codes the eval-svc cell worker stamps onto a run cell when an
+* evaluation could not be completed for a reason OTHER than a normal pass/fail
+* verdict. Consumers (eval-svc backend, eval-svc-ui) branch on these instead of
+* sniffing free-text reasoning strings.
+*
+* SYNC: producers live in `eval-svc/src/evaluator/evaluator.service.ts` and
+* `eval-svc/src/judge/judge.service.ts`; the UI consumer is
+* `eval-svc-ui/.../ResultsTab/JudgeVerdictView.tsx`.
+*/
+var EvalErrorCodeENUM;
+(function(EvalErrorCodeENUM) {
+	/**
+	* The judge model itself could not be reached or returned an unusable result
+	* (no API key, provider 5xx/down, malformed record_verdict tool args). This is
+	* NOT a verdict — the cell has no equivalent/not-equivalent answer.
+	*/
+	EvalErrorCodeENUM["JUDGE_UNAVAILABLE"] = "JUDGE_UNAVAILABLE";
+})(EvalErrorCodeENUM || (EvalErrorCodeENUM = {}));
+//#endregion
 //#region src/components/admin/TestCaseDetail/ResultsTab/JudgeVerdictView.tsx
-var JUDGE_UNAVAILABLE = "JUDGE_UNAVAILABLE";
 function JudgeVerdictView({ verdict, judgeModel, errorCode }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	if (verdict === null || verdict === void 0) return /* @__PURE__ */ jsx("div", {
 		className: "rounded-md border border-gray-200 bg-gray-50 px-4 py-3",
 		children: /* @__PURE__ */ jsx("p", {
 			className: "text-sm text-gray-400",
-			children: errorCode === JUDGE_UNAVAILABLE ? t("judgeVerdict.judgeUnavailable") : t("judgeVerdict.nullVerdict")
+			children: errorCode === EvalErrorCodeENUM.JUDGE_UNAVAILABLE ? t("judgeVerdict.judgeUnavailable") : t("judgeVerdict.nullVerdict")
 		})
 	});
 	return /* @__PURE__ */ jsxs("div", {
@@ -2980,10 +3015,13 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 								" ",
 								formatAbsoluteDate(run.startedAt, config.intlLocale)
 							] }),
-							run.triggeredByUserId && /* @__PURE__ */ jsxs("span", { children: [
+							/* @__PURE__ */ jsxs("span", { children: [
 								t("results.triggeredBy"),
 								" ",
-								run.triggeredByUserId
+								run.triggeredByUserId ? /* @__PURE__ */ jsxs("abbr", {
+									title: run.triggeredByUserId,
+									children: [run.triggeredByUserId.slice(0, 8), "…"]
+								}) : t("runHeader.triggeredBySystem")
 							] })
 						]
 					})]
@@ -4430,7 +4468,10 @@ function RunRow({ run, onClick, dateFnsLocale, intlLocale, t }) {
 			}),
 			/* @__PURE__ */ jsx("td", {
 				className: "px-4 py-3 text-sm text-gray-500",
-				children: run.triggeredByUserId ?? "—"
+				children: run.triggeredByUserId ? /* @__PURE__ */ jsxs("abbr", {
+					title: run.triggeredByUserId,
+					children: [run.triggeredByUserId.slice(0, 8), "…"]
+				}) : t("runHeader.triggeredBySystem")
 			})
 		]
 	});
@@ -4534,7 +4575,7 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 	const latestRunId = latestRun?.id ?? null;
 	const runsQueryResolved = !latestRunLoading;
 	const isLiveRun = latestRun?.status === EvalRunStatusENUM.RUNNING || latestRun?.status === EvalRunStatusENUM.PENDING;
-	const { data: historyData } = useRunHistory(testCaseId ?? "");
+	const { data: historyData } = useRunHistory(resolvedMode === "edit" ? testCaseId ?? "" : "");
 	const hasAnyRuns = (historyData?.pages.flatMap((p) => p.items).length ?? 0) > 0;
 	function setActiveTab(tab) {
 		setUserPickedTab(true);
@@ -4817,7 +4858,7 @@ function SettingsPage() {
 										type: "text",
 										value: judgeModelId,
 										onChange: (e) => setJudgeModelId(e.target.value),
-										placeholder: "claude-sonnet-4-6",
+										placeholder: t("settings.judgeModelPlaceholder"),
 										"aria-invalid": !judgeModelValid,
 										className: "block w-full rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
 									}),
@@ -5055,8 +5096,8 @@ function EvalAdminConsole(props) {
 }
 //#endregion
 //#region src/index.ts
-var evalSvcUiVersion = "0.1.44";
+var evalSvcUiVersion = "0.1.50";
 //#endregion
-export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useSaveAndRun, useTestCase, useTestCases, useUpdateEvalSettings, useUpdateTestCase };
+export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useTestCase, useTestCases, useUpdateEvalSettings, useUpdateTestCase };
 
 //# sourceMappingURL=index.js.map

@@ -294,6 +294,7 @@ export declare const evalSvcEnResources: {
         judgeProviderLabel: string;
         judgeModelLabel: string;
         judgeModelRequired: string;
+        judgeModelPlaceholder: string;
         ollamaUrlLabel: string;
         anthropicKeyLabel: string;
         openaiKeyLabel: string;
@@ -339,6 +340,13 @@ export declare const evalSvcEnResources: {
     notAuthorized: {
         heading: string;
         missingPermission: string;
+    };
+    runHeader: {
+        triggeredBySystem: string;
+    };
+    errorBoundary: {
+        heading: string;
+        reset: string;
     };
 };
 /**
