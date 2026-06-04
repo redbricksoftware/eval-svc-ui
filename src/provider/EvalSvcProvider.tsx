@@ -51,6 +51,15 @@ export function EvalSvcProvider({ config, queryClient, children }: EvalSvcProvid
     // Rebuild the client only when baseURL/auth-mode change; callbacks
     // (onError/getHeaders) are read live from the ref, so a swap at the same
     // baseURL/mode takes effect without a rebuild.
+    //
+    // INTENTIONAL disable, not a stale-closure hide: createHttpClient() SNAPSHOTS
+    // initial.baseURL + initial.auth.mode at creation time (http.ts:12-13) to
+    // bake them into the axios instance, so the memo MUST re-run when either
+    // changes or a host swapping baseURL/mode would keep a client pointed at the
+    // stale URL. The compiler-aware rule reports these deps as "unnecessary"
+    // because the memo body only reads configRef.current (a ref), so it can't
+    // see that createHttpClient consumes baseURL/mode eagerly — dropping them to
+    // satisfy the rule would reintroduce that bug. Keep them; suppress the rule.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [config.baseURL, config.auth.mode],
   );
