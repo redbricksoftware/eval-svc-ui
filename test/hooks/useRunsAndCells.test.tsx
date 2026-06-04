@@ -12,7 +12,6 @@ import { useLatestRunForTestCase } from '../../src/hooks/useLatestRunForTestCase
 import { useRerunCell } from '../../src/hooks/useRerunCell';
 import { useRerunRun } from '../../src/hooks/useRerunRun';
 import { useCatalogModels } from '../../src/hooks/useCatalogModels';
-import { useSaveAndRun } from '../../src/hooks/useSaveAndRun';
 
 const RUN = {
   id: 'run1',
@@ -105,30 +104,6 @@ describe('useCloneTestCase', () => {
   });
 });
 
-describe('useSaveAndRun', () => {
-  it('calls PATCH then POST /run and returns runId', async () => {
-    let patchCalled = false;
-    let runCalled = false;
-
-    server.use(
-      http.patch('http://test.local/api/test-cases/tc1', () => {
-        patchCalled = true;
-        return HttpResponse.json(TEST_CASE);
-      }),
-      http.post('http://test.local/api/test-cases/tc1/run', () => {
-        runCalled = true;
-        return HttpResponse.json({ runId: 'run1' }, { status: 202 });
-      }),
-    );
-
-    const { result } = renderHook(() => useSaveAndRun(), { wrapper: makeWrapper() });
-    result.current.mutate({ id: 'tc1', dto: { name: 'Updated' } });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(patchCalled).toBe(true);
-    expect(runCalled).toBe(true);
-    expect(result.current.data?.runId).toBe('run1');
-  });
-});
 
 describe('useRun', () => {
   it('fetches run by id', async () => {

@@ -22,9 +22,16 @@ export function useRerunRun() {
     onSuccess: (_data, { testCaseId }) => {
       qc.invalidateQueries({ queryKey: cacheKeys.testCases.latestRun(testCaseId) });
       qc.invalidateQueries({ queryKey: cacheKeys.testCases.history(testCaseId) });
-      // Mirror useSaveAndRun: refresh the test-cases list so its LastResultBadge
-      // reflects the new run instead of stale per-row data.
+      // Refresh the test-cases list so its LastResultBadge reflects the new run
+      // instead of stale per-row data.
       qc.invalidateQueries({ queryKey: cacheKeys.testCases.all });
+      // Explicit invalidation for the latestRunsBatch key used by the list page.
+      // testCases.all IS a prefix of the batch key so TanStack Query's default
+      // exact:false cascade would normally cover it, but we add this explicit
+      // call so the guarantee does not silently depend on the key hierarchy.
+      qc.invalidateQueries({
+        queryKey: ['evalSvc', 'testCases', 'runs', 'latest', 'batch'],
+      });
     },
   });
 }

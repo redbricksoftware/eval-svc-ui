@@ -26,6 +26,9 @@ export { NotAuthorized } from './components/shared/NotAuthorized';
 // curated list lives in ./hooks (the slim hooks-only entry); index re-exports
 // it so `@kineticflux/eval-svc-ui` and `@kineticflux/eval-svc-ui/hooks` never
 // drift and neither leaks internal symbols via `export *`.
+// Note: `useSaveAndRun` was removed in this version — it was dead code with no
+// internal callers and no partial-error handling. Use `useUpdateTestCase` +
+// `useRerunRun` separately (the pattern used by `TestCaseEditor`).
 export * from './hooks';
 
 // Phase 3 — admin console + pages
