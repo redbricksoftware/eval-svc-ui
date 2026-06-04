@@ -54,8 +54,12 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
     latestRun?.status === EvalRunStatusENUM.RUNNING ||
     latestRun?.status === EvalRunStatusENUM.PENDING;
 
-  // B1: determine whether history tab has any runs (used to disable in edit mode)
-  const { data: historyData } = useRunHistory(testCaseId ?? '');
+  // B1: determine whether history tab has any runs (used to disable in edit mode).
+  // Only subscribe the observer in edit mode — in create mode there is no testCaseId
+  // and the tab is already unconditionally disabled, so the query is never needed.
+  const { data: historyData } = useRunHistory(
+    resolvedMode === 'edit' ? (testCaseId ?? '') : '',
+  );
   const hasAnyRuns = (historyData?.pages.flatMap((p) => p.items).length ?? 0) > 0;
 
   function setActiveTab(tab: ActiveTab) {

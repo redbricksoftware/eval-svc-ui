@@ -71,6 +71,11 @@ export function TestCaseEditor({
     clearErrors,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<TestCaseEditForm, unknown, TestCaseEditForm>({
+    // TODO(zod-v4-rhf-compat): remove cast when @hookform/resolvers ships zod v4
+    // type alignment. The `as any` suppresses the resolver output-shape mismatch
+    // between zod v4's inferred type and RHF v7's generic parameter; it does not
+    // affect runtime behaviour. Track https://github.com/react-hook-form/resolvers/issues
+    // for a zod v4 compatible release.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     resolver: zodResolver(testCaseEditSchema) as any,
     defaultValues: DEFAULT_VALUES as TestCaseEditForm,
