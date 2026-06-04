@@ -133,7 +133,7 @@ describe('RunHistoryTable', () => {
     });
   });
 
-  it('renders triggeredBy user', async () => {
+  it('renders triggeredBy user truncated with tooltip', async () => {
     server.use(
       http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs`, () =>
         HttpResponse.json({ items: [mockRuns[0]], nextCursor: null }),
@@ -144,11 +144,15 @@ describe('RunHistoryTable', () => {
       { wrapper: makeWrapper() },
     );
     await waitFor(() => {
-      expect(screen.getByText('user-1')).toBeTruthy();
+      // UUID is truncated to 8 chars + ellipsis in an <abbr> with full value as title
+      const abbr = screen.getByTitle('user-1');
+      expect(abbr.tagName.toLowerCase()).toBe('abbr');
+      // "user-1" is 6 chars, within the 8-char truncation window
+      expect(abbr.textContent).toContain('user-1');
     });
   });
 
-  it('renders — for null triggeredBy', async () => {
+  it('renders System for null triggeredBy', async () => {
     server.use(
       http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs`, () =>
         HttpResponse.json({ items: [mockRuns[1]], nextCursor: null }),
@@ -159,8 +163,8 @@ describe('RunHistoryTable', () => {
       { wrapper: makeWrapper() },
     );
     await waitFor(() => {
-      const cells = screen.getAllByText('—');
-      expect(cells.length).toBeGreaterThan(0);
+      // Null triggeredByUserId renders the i18n fallback "System"
+      expect(screen.getByText('System')).toBeTruthy();
     });
   });
 

@@ -5,19 +5,11 @@ import type { TestCaseDTO } from '@kineticflux/shared-dto/eval/test-case.dto';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import type { TestCasesListArgs } from '../../../hooks/useTestCases';
 import { useTestCases } from '../../../hooks/useTestCases';
+import { useDebounce } from '../../../hooks/useDebounce';
 import { EVAL_SVC_I18N_NS } from '../../../i18n';
 import { TestCasesTable } from './TestCasesTable';
 
 const EVAL_TYPE_OPTIONS = Object.values(EvalTypeENUM);
-
-function useDebounce<T>(value: T, delay: number): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(t);
-  }, [value, delay]);
-  return debounced;
-}
 
 // ─── Pagination reducer ───────────────────────────────────────────────────────
 // Using useReducer keeps all state transitions in one place and avoids
@@ -173,7 +165,7 @@ export function TestCasesListPage({ onCreateNew }: TestCasesListPageProps) {
           <option value="">{t('list.filters.evalTypeAll')}</option>
           {EVAL_TYPE_OPTIONS.map((type) => (
             <option key={type} value={type}>
-              {type}
+              {t(`evalTypePicker.labels.${type}`, { defaultValue: type })}
             </option>
           ))}
         </select>
