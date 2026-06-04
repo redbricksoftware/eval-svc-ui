@@ -90,7 +90,13 @@ function RunRow({ run, onClick, dateFnsLocale, intlLocale, t }: RunRowProps) {
         {formatCostUsd(run.totalCostUsd, intlLocale)}
       </td>
       <td className="px-4 py-3 text-sm text-gray-500">
-        {run.triggeredByUserId ?? '—'}
+        {run.triggeredByUserId ? (
+          <abbr title={run.triggeredByUserId}>
+            {run.triggeredByUserId.slice(0, 8)}&hellip;
+          </abbr>
+        ) : (
+          t('runHeader.triggeredBySystem')
+        )}
       </td>
     </tr>
   );

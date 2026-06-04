@@ -184,11 +184,16 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
               <span>
                 {t('results.startedAt')} {formatAbsoluteDate(run.startedAt, config.intlLocale)}
               </span>
-              {run.triggeredByUserId && (
-                <span>
-                  {t('results.triggeredBy')} {run.triggeredByUserId}
-                </span>
-              )}
+              <span>
+                {t('results.triggeredBy')}{' '}
+                {run.triggeredByUserId ? (
+                  <abbr title={run.triggeredByUserId}>
+                    {run.triggeredByUserId.slice(0, 8)}&hellip;
+                  </abbr>
+                ) : (
+                  t('runHeader.triggeredBySystem')
+                )}
+              </span>
             </div>
           </div>
 
