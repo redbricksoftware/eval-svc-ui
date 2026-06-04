@@ -1,4 +1,6 @@
 import React from 'react';
+import i18next from 'i18next';
+import { EVAL_SVC_I18N_NS } from '../../i18n';
 
 interface State {
   error: Error | null;
@@ -56,7 +58,18 @@ export class EvalSvcErrorBoundary extends React.Component<EvalSvcErrorBoundaryPr
   render() {
     if (this.state.error) {
       if (this.props.fallback) return this.props.fallback(this.state.error, this.reset);
-      const strings = { ...DEFAULT_STRINGS, ...this.props.strings };
+      // Attempt i18n lookups with English DEFAULT_STRINGS as fallbacks so the
+      // boundary works before i18n is initialised AND renders translated copy
+      // once it is available. The `strings` prop override still wins.
+      const i18nStrings: EvalSvcErrorBoundaryStrings = {
+        heading: i18next.t(`${EVAL_SVC_I18N_NS}:errorBoundary.heading`, {
+          defaultValue: DEFAULT_STRINGS.heading,
+        }),
+        reset: i18next.t(`${EVAL_SVC_I18N_NS}:errorBoundary.reset`, {
+          defaultValue: DEFAULT_STRINGS.reset,
+        }),
+      };
+      const strings = { ...i18nStrings, ...this.props.strings };
       return (
         <div role="alert" className="p-4 text-red-700">
           <p>{strings.heading}</p>

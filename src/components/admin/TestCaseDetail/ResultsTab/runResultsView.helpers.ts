@@ -14,6 +14,8 @@ import type { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';
 // (expectedJson=null, evalType=JSON_EXACT) rather than rendering against
 // arbitrary shapes. `.passthrough()`/loose so extra snapshot fields are kept
 // without failing validation; unknown evalType values fall back via .catch().
+// zod v4 API — peer dep requires ^4.0.0; v3 consumers will fail at module load
+// because `.loose()` does not exist in zod v3 (use `.passthrough()` there).
 const snapshotSchema = z
   .object({
     expectedJson: z.unknown().nullish(),
