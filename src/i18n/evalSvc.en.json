@@ -327,5 +327,8 @@
   "notAuthorized": {
     "heading": "You do not have access to this page.",
     "missingPermission": "Missing permission: {{permission}}"
+  },
+  "runHeader": {
+    "triggeredBySystem": "System"
   }
 }
