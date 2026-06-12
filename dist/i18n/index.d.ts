@@ -165,7 +165,6 @@ export declare const evalSvcEnResources: {
         label: string;
         required: string;
         addModel: string;
-        removeModel: string;
         removeModelAria: string;
         noModels: string;
         unconfigured: string;

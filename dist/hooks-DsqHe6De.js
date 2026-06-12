@@ -355,15 +355,25 @@ function useRunEventsSse(runId, enabled = true) {
 		const ctrl = new AbortController();
 		abortRef.current = ctrl;
 		const url = `${config.baseURL}/runs/${runId}/events`;
+		let tokenRefreshReconnects = 0;
+		const MAX_TOKEN_REFRESH_RECONNECTS = 2;
 		const connect = async () => {
 			const auth = authRef.current;
-			const extraHeaders = auth.mode === "header" ? await auth.getHeaders() : {};
+			const isHeader = auth.mode === "header";
+			const extraHeaders = isHeader ? await auth.getHeaders() : {};
 			fetchEventSource(url, {
-				credentials: auth.mode === "header" ? "same-origin" : "include",
+				credentials: isHeader ? "same-origin" : "include",
 				headers: extraHeaders,
 				signal: ctrl.signal,
 				onopen: async (response) => {
 					const contentType = response.headers.get("content-type");
+					if (response.status === 401 && isHeader && !ctrl.signal.aborted && tokenRefreshReconnects < MAX_TOKEN_REFRESH_RECONNECTS) {
+						tokenRefreshReconnects += 1;
+						Promise.resolve().then(() => {
+							if (!ctrl.signal.aborted) connect();
+						});
+						throw new SseFatalError(`SSE 401 — re-resolving header-mode token (attempt ${tokenRefreshReconnects})`);
+					}
 					if (response.status === 401 || response.status === 403) throw new SseFatalError(`SSE auth failed (${response.status})`);
 					if (!response.ok || !contentType?.includes(EventStreamContentType)) throw new SseFatalError(`SSE expected ${EventStreamContentType}, got status=${response.status} contentType=${contentType ?? "null"}`);
 					qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
@@ -377,7 +387,8 @@ function useRunEventsSse(runId, enabled = true) {
 						console.warn(`[SSE] onmessage JSON parse fail runId=${runId} data=${ev.data}`, e);
 						return;
 					}
-					if (event.type === "cell.status") patchCellStatus(qc, runId, event.cellId, event.status);
+					if (event.type === "run.snapshot") patchRunSnapshot(qc, runId, event);
+					else if (event.type === "cell.status") patchCellStatus(qc, runId, event.cellId, event.status);
 					else if (event.type === "cell.completed") {
 						patchCellStatus(qc, runId, event.cellId, event.status);
 						patchRunCounters(qc, runId, event);
@@ -452,6 +463,21 @@ function patchRunStatus(qc, runId, status) {
 		};
 	});
 }
+function patchRunSnapshot(qc, runId, snapshot) {
+	qc.setQueryData(cacheKeys.runs.one(runId), (prev) => {
+		if (!prev) return prev;
+		return {
+			...prev,
+			status: snapshot.status,
+			totalCells: snapshot.totalCells,
+			completedCells: snapshot.completedCells,
+			passedCells: snapshot.passedCells,
+			failedCells: snapshot.failedCells,
+			erroredCells: snapshot.erroredCells,
+			totalCostUsd: snapshot.totalCostUsd
+		};
+	});
+}
 //#endregion
 //#region src/hooks/useEvalSettings.ts
 function useEvalSettings() {
@@ -478,4 +504,4 @@ function useUpdateEvalSettings() {
 //#endregion
 export { useTestCase as _, useAddCellAndRun as a, EvalSvcContext as b, useLatestRunsForTestCases as c, useRunCells as d, useRun as f, useCreateTestCase as g, useUpdateTestCase as h, useCatalogModels as i, useLatestRunForTestCase as l, useDeleteTestCase as m, useUpdateEvalSettings as n, useRerunRun as o, useCloneTestCase as p, useRunEventsSse as r, useRerunCell as s, useEvalSettings as t, useRunHistory as u, useTestCases as v, useEvalSvc as x, cacheKeys as y };
 
-//# sourceMappingURL=hooks-CX4MBgzr.js.map
+//# sourceMappingURL=hooks-DsqHe6De.js.map

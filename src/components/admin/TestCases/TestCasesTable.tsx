@@ -64,7 +64,7 @@ export function TestCasesTable({ items, onRowClick, onRunClick }: TestCasesTable
               </td>
               <td className="px-4 py-3">
                 <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-200">
-                  {item.evalType}
+                  {t(`evalTypePicker.labels.${item.evalType}`, { defaultValue: item.evalType })}
                 </span>
               </td>
               <td className="px-4 py-3">

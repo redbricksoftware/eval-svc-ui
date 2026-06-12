@@ -22,8 +22,14 @@ function formatRelativeTime(
   opts?: { dateFnsLocale?: Locale; intlLocale?: string },
 ): { relative: string; absolute: string } {
   if (!dateStr) return { relative: '—', absolute: '—' };
+  const date = new Date(dateStr);
+  // `new Date('garbage')` yields an Invalid Date rather than throwing.
+  // formatDistanceToNow throws a RangeError on it (caught below), but
+  // toLocaleString would silently render the literal 'Invalid Date' — guard
+  // up-front and return the em-dash placeholder, matching formatAbsoluteDate
+  // in src/format.ts (finding 01-F2).
+  if (Number.isNaN(date.getTime())) return { relative: '—', absolute: '—' };
   try {
-    const date = new Date(dateStr);
     return {
       relative: formatDistanceToNow(date, {
         addSuffix: true,

@@ -91,7 +91,7 @@ describe('TestCaseEditor', () => {
     expect(screen.getByLabelText(/system prompt/i)).toHaveValue('You are an assistant.');
   });
 
-  it('surfaces field-level error from 400 response', async () => {
+  it('surfaces a field-level error from a 422 response onto the named field', async () => {
     server.use(
       http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
       http.post(`${baseUrl}/test-cases`, () =>
@@ -106,9 +106,27 @@ describe('TestCaseEditor', () => {
       />,
       { wrapper: makeWrapper() },
     );
-    // Even with form validation bypassed, a 422 with field should highlight the field
-    // We test this by confirming the form renders without crashes
-    expect(screen.getByLabelText(/^name/i)).toBeTruthy();
+
+    // Drive the form to a VALID state (RUBRIC: name + prompts + evalPrompt + a model,
+    // no expectedJson) so the POST actually fires and the 422→setError mapping runs.
+    // The prior test asserted nothing about the field error (03-F2).
+    fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: 'dup-name' } });
+    fireEvent.change(screen.getByLabelText(/system prompt/i), { target: { value: 'sys' } });
+    fireEvent.change(screen.getByLabelText(/user prompt/i), { target: { value: 'usr' } });
+    fireEvent.click(screen.getByRole('radio', { name: /^Rubric:/i }));
+    fireEvent.change(screen.getByRole('textbox', { name: /eval prompt/i }), {
+      target: { value: 'Grade strictly.' },
+    });
+    fireEvent.click(screen.getByText('+ Add model'));
+    await waitFor(() => {
+      fireEvent.click(screen.getByRole('option', { name: /Claude 3\.5 Sonnet/i }));
+    });
+
+    fireEvent.click(screen.getByText('Save'));
+
+    // The server's field-level message is mapped onto the name field via RHF setError.
+    await screen.findByText('Name already taken');
+    expect(screen.getByLabelText(/^name/i)).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('shows loading state when testCaseId is provided in edit mode', async () => {
@@ -478,19 +496,27 @@ describe('TestCaseEditor', () => {
     fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: 'created-name' } });
     fireEvent.change(screen.getByLabelText(/system prompt/i), { target: { value: 'sys' } });
     fireEvent.change(screen.getByLabelText(/user prompt/i), { target: { value: 'usr' } });
-    // expectedJson required for JSON eval type — a text eval (RUBRIC) avoids it,
-    // but default is JSON_REQUIRED_CLOSE which needs expectedJson; set it.
-    fireEvent.change(screen.getByLabelText(/user prompt/i), { target: { value: 'usr' } });
 
-    // Pick a model so the form validates.
-    // (ModelsPicker selection happens via the catalog; simplest: rely on the
-    // create endpoint and assert no second PATCH regardless of run outcome.)
+    // Switch to RUBRIC (a text eval) so the form needs an evalPrompt + a model but
+    // NO expectedJson — this lets the POST genuinely fire instead of being blocked
+    // by client-side zod validation (the prior test never selected a model and so
+    // the POST silently never ran, making patchCount===0 vacuously true — 03-F3).
+    fireEvent.click(screen.getByRole('radio', { name: /^Rubric:/i }));
+    fireEvent.change(screen.getByRole('textbox', { name: /eval prompt/i }), {
+      target: { value: 'Grade strictly.' },
+    });
+
+    // Pick a model via the catalog so models.min(1) passes.
+    fireEvent.click(screen.getByText('+ Add model'));
+    await waitFor(() => {
+      fireEvent.click(screen.getByRole('option', { name: /Claude 3\.5 Sonnet/i }));
+    });
+
     fireEvent.click(screen.getByText('Save & Run'));
 
-    await waitFor(() => expect(postCount).toBeGreaterThanOrEqual(1), { timeout: 3000 }).catch(
-      () => {},
-    );
-    // The key invariant: never a redundant PATCH to the just-created resource.
+    // The POST must genuinely fire exactly once…
+    await waitFor(() => expect(postCount).toBe(1), { timeout: 3000 });
+    // …and there must be NO redundant PATCH to the just-created resource.
     expect(patchCount).toBe(0);
   });
 });

@@ -33,18 +33,35 @@ describe('EvalSvcErrorBoundary', () => {
     spy.mockRestore();
   });
 
-  it('reset button clears the error', () => {
+  it('reset button clears the error and re-renders children', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { getByRole } = render(
+    // The child's throwing is driven by an external mutable flag the test controls.
+    // We flip it to false right before clicking Reset, so the boundary's reset()
+    // (which clears its error state and re-renders children) yields the happy path —
+    // proving Reset truly cleared the error, not merely that the button existed
+    // (03-F4). A previous version of this test only asserted the button was defined.
+    const ctl = { shouldThrow: true };
+    function ControlledChild() {
+      if (ctl.shouldThrow) throw new Error('boom');
+      return <div>recovered</div>;
+    }
+
+    const { getByRole, getByText, queryByText } = render(
       <EvalSvcErrorBoundary>
-        <ThrowingComponent shouldThrow={true} />
+        <ControlledChild />
       </EvalSvcErrorBoundary>,
     );
-    const resetBtn = getByRole('button', { name: /reset/i });
-    fireEvent.click(resetBtn);
-    // After reset, error is cleared — ThrowingComponent will throw again but
-    // the boundary re-catches it. The important thing is Reset was callable.
-    expect(resetBtn).toBeDefined();
+
+    // Fallback is shown while the boundary holds the error.
+    expect(getByText(/Eval admin failed to render/)).toBeInTheDocument();
+
+    // Make the child renderable, then reset.
+    ctl.shouldThrow = false;
+    fireEvent.click(getByRole('button', { name: /reset/i }));
+
+    // After reset the children re-render and the child no longer throws.
+    expect(getByText('recovered')).toBeInTheDocument();
+    expect(queryByText(/Eval admin failed to render/)).not.toBeInTheDocument();
     spy.mockRestore();
   });
 

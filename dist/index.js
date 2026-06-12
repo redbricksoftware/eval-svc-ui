@@ -1,4 +1,4 @@
-import { _ as useTestCase, a as useAddCellAndRun, b as EvalSvcContext, c as useLatestRunsForTestCases, d as useRunCells, f as useRun, g as useCreateTestCase, h as useUpdateTestCase, i as useCatalogModels, l as useLatestRunForTestCase, m as useDeleteTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useCloneTestCase, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunHistory, v as useTestCases, x as useEvalSvc, y as cacheKeys } from "./hooks-CX4MBgzr.js";
+import { _ as useTestCase, a as useAddCellAndRun, b as EvalSvcContext, c as useLatestRunsForTestCases, d as useRunCells, f as useRun, g as useCreateTestCase, h as useUpdateTestCase, i as useCatalogModels, l as useLatestRunForTestCase, m as useDeleteTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useCloneTestCase, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunHistory, v as useTestCases, x as useEvalSvc, y as cacheKeys } from "./hooks-DsqHe6De.js";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import axios from "axios";
@@ -20,6 +20,7 @@ import { z } from "zod";
 */
 function validateEvalSvcConfig(config) {
 	if (!config || typeof config !== "object") throw new Error("EvalSvcConfig is required");
+	if (typeof config.baseURL !== "string") throw new Error(`EvalSvcConfig.baseURL must be an absolute http(s) URL, got: ${String(config.baseURL)}`);
 	if (!config.baseURL.startsWith("http://") && !config.baseURL.startsWith("https://")) throw new Error(`EvalSvcConfig.baseURL must be an absolute http(s) URL, got: ${String(config.baseURL)}`);
 	let parsed;
 	try {
@@ -207,7 +208,6 @@ var evalSvc_en_default = {
 		"label": "Models",
 		"required": "*",
 		"addModel": "+ Add model",
-		"removeModel": "Remove",
 		"removeModelAria": "Remove {{provider}}/{{modelId}}",
 		"noModels": "No models available",
 		"unconfigured": "API key not configured",
@@ -749,7 +749,7 @@ function TestCasesTable({ items, onRowClick, onRunClick }) {
 							className: "px-4 py-3",
 							children: /* @__PURE__ */ jsx("span", {
 								className: "inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-200",
-								children: item.evalType
+								children: t(`evalTypePicker.labels.${item.evalType}`, { defaultValue: item.evalType })
 							})
 						}),
 						/* @__PURE__ */ jsx("td", {
@@ -4393,8 +4393,12 @@ function formatRelativeTime(dateStr, opts) {
 		relative: "—",
 		absolute: "—"
 	};
+	const date = new Date(dateStr);
+	if (Number.isNaN(date.getTime())) return {
+		relative: "—",
+		absolute: "—"
+	};
 	try {
-		const date = new Date(dateStr);
 		return {
 			relative: formatDistanceToNow(date, {
 				addSuffix: true,

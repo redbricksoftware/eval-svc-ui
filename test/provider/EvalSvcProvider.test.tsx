@@ -238,6 +238,25 @@ describe('EvalSvcProvider', () => {
       spy.mockRestore();
     });
 
+    it('throws the descriptive baseURL error (not a raw TypeError) when baseURL is missing', () => {
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      // The most common integrator mistake: omitting baseURL entirely. Must throw
+      // the descriptive "must be an absolute http(s) URL" error, not a raw
+      // "Cannot read properties of undefined (reading 'startsWith')" (finding 03-F1).
+      expect(() =>
+        renderWith({ auth: { mode: 'cookie' } } as unknown as EvalSvcConfig),
+      ).toThrow(/baseURL must be an absolute http\(s\) URL/i);
+      spy.mockRestore();
+    });
+
+    it('throws the descriptive baseURL error when baseURL is a non-string', () => {
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect(() =>
+        renderWith({ baseURL: 123 as unknown as string, auth: { mode: 'cookie' } }),
+      ).toThrow(/baseURL must be an absolute http\(s\) URL/i);
+      spy.mockRestore();
+    });
+
     it('throws on a non-http(s) baseURL', () => {
       const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
       expect(() =>

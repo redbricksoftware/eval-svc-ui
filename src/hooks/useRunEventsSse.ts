@@ -46,7 +46,29 @@ interface RunCompletedEvent {
   status: RunDTO['status'];
 }
 
-type SseEvent = CellStatusEvent | CellCompletedEvent | RunCompletedEvent;
+/**
+ * First frame on (re)subscribe to an IN-PROGRESS run. eval-svc emits it from
+ * buildSnapshot so the client can prime the run-header counters immediately
+ * rather than waiting for the next cell.completed delta. (A terminal run is sent
+ * as run.completed instead.)
+ */
+interface RunSnapshotEvent {
+  type: 'run.snapshot';
+  runId: string;
+  status: RunDTO['status'];
+  totalCells: number;
+  completedCells: number;
+  passedCells: number;
+  failedCells: number;
+  erroredCells: number;
+  totalCostUsd: number;
+}
+
+type SseEvent =
+  | CellStatusEvent
+  | CellCompletedEvent
+  | RunCompletedEvent
+  | RunSnapshotEvent;
 
 /**
  * Opens an SSE stream for a run and patches the TanStack Query cache in real time.
@@ -88,14 +110,23 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
 
     const url = `${config.baseURL}/runs/${runId}/events`;
 
+    // Bound the header-mode token-refresh reconnects so a host whose getHeaders
+    // keeps returning an expired/invalid token can't spin forever (finding 02-F4).
+    let tokenRefreshReconnects = 0;
+    const MAX_TOKEN_REFRESH_RECONNECTS = 2;
+
     // Kick off the SSE connection. For header mode we resolve the auth headers
-    // first so the initial request is authenticated.
+    // first so the initial (and every reconnect) request is authenticated with a
+    // FRESHLY resolved token — fetchEventSource's own internal retry loop reuses
+    // the headers captured at the start of each fetchEventSource() call, so for a
+    // long-lived run whose access token expires mid-stream we must re-resolve and
+    // re-open ourselves rather than let the library replay a stale token (02-F4).
     const connect = async () => {
       const auth = authRef.current;
-      const extraHeaders: Record<string, string> = auth.mode === 'header'
+      const isHeader = auth.mode === 'header';
+      const extraHeaders: Record<string, string> = isHeader
         ? await auth.getHeaders()
         : {};
-      const isHeader = auth.mode === 'header';
 
       fetchEventSource(url, {
         credentials: isHeader ? 'same-origin' : 'include',
@@ -103,6 +134,27 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
         signal: ctrl.signal,
         onopen: async (response) => {
           const contentType = response.headers.get('content-type');
+          // Auth/permission failures from the library's internal reconnect replay
+          // a stale token. In header mode, try re-resolving the token and
+          // re-opening a fresh connection before giving up — the host may have
+          // refreshed it (02-F4). A 403 (genuine permission denial) is not a
+          // token-staleness case, so only retry on 401.
+          if (
+            response.status === 401 &&
+            isHeader &&
+            !ctrl.signal.aborted &&
+            tokenRefreshReconnects < MAX_TOKEN_REFRESH_RECONNECTS
+          ) {
+            tokenRefreshReconnects += 1;
+            // Throw fatal to stop THIS fetchEventSource loop (which holds the
+            // stale headers), then re-open with freshly resolved headers.
+            void Promise.resolve().then(() => {
+              if (!ctrl.signal.aborted) {
+                void connect();
+              }
+            });
+            throw new SseFatalError(`SSE 401 — re-resolving header-mode token (attempt ${tokenRefreshReconnects})`);
+          }
           // Auth/permission failures are not recoverable — stop retrying.
           if (response.status === 401 || response.status === 403) {
             throw new SseFatalError(`SSE auth failed (${response.status})`);
@@ -142,7 +194,13 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
             return;
           }
 
-          if (event.type === 'cell.status') {
+          if (event.type === 'run.snapshot') {
+            // Prime the run-header counters immediately on (re)subscribe so the
+            // window between connect and the next cell.completed delta doesn't
+            // show stale counts (finding 02-F2). Only seed an already-cached run
+            // row — if useRun hasn't populated it yet, its own fetch is canonical.
+            patchRunSnapshot(qc, runId, event);
+          } else if (event.type === 'cell.status') {
             patchCellStatus(qc, runId, event.cellId, event.status);
           } else if (event.type === 'cell.completed') {
             // Flip the status pill immediately for snappy UI,
@@ -268,5 +326,27 @@ function patchRunStatus(
   qc.setQueryData<RunDTO>(cacheKeys.runs.one(runId), (prev) => {
     if (!prev) return prev;
     return { ...prev, status };
+  });
+}
+
+function patchRunSnapshot(
+  qc: ReturnType<typeof useQueryClient>,
+  runId: string,
+  snapshot: RunSnapshotEvent,
+) {
+  // Seed the absolute counter values from the server snapshot (not deltas), so a
+  // mid-run (re)subscribe shows correct counts before the next delta arrives.
+  qc.setQueryData<RunDTO>(cacheKeys.runs.one(runId), (prev) => {
+    if (!prev) return prev;
+    return {
+      ...prev,
+      status: snapshot.status,
+      totalCells: snapshot.totalCells,
+      completedCells: snapshot.completedCells,
+      passedCells: snapshot.passedCells,
+      failedCells: snapshot.failedCells,
+      erroredCells: snapshot.erroredCells,
+      totalCostUsd: snapshot.totalCostUsd,
+    };
   });
 }

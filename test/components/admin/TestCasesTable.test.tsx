@@ -68,10 +68,15 @@ describe('TestCasesTable', () => {
     expect(screen.getByText('Email Classification')).toBeInTheDocument();
   });
 
-  it('renders eval type pill', () => {
+  it('renders the translated eval-type label (not the raw enum) to match the filter dropdown', () => {
+    // The cell must render the same friendly label the list-page filter uses,
+    // not the raw enum token (finding 02-F5).
     render(<TestCasesTable items={items} onRowClick={onRowClick} onRunClick={onRunClick} />);
-    expect(screen.getByText('JSON_EXACT')).toBeInTheDocument();
-    expect(screen.getByText('RUBRIC')).toBeInTheDocument();
+    expect(screen.getByText('JSON Exact')).toBeInTheDocument();
+    expect(screen.getByText('Rubric')).toBeInTheDocument();
+    // The raw enum tokens must NOT leak into the UI.
+    expect(screen.queryByText('JSON_EXACT')).toBeNull();
+    expect(screen.queryByText('RUBRIC')).toBeNull();
   });
 
   it('renders tag badges', () => {
