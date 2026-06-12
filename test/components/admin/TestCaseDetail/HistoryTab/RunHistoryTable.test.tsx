@@ -188,6 +188,29 @@ describe('RunHistoryTable', () => {
     });
   });
 
+  it('renders an em-dash (not "Invalid Date") for a malformed startedAt', async () => {
+    // new Date('not-a-date') is an Invalid Date — toLocaleString would render the
+    // literal 'Invalid Date' without the up-front NaN guard (finding 01-F2).
+    const badRun = { ...mockRuns[0], id: 'run-bad', startedAt: 'not-a-date' };
+    server.use(
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs`, () =>
+        HttpResponse.json({ items: [badRun], nextCursor: null }),
+      ),
+    );
+    render(
+      <RunHistoryTable testCaseId={TEST_CASE_ID} onSelectRun={vi.fn()} />,
+      { wrapper: makeWrapper() },
+    );
+    await waitFor(() => {
+      // The status pill proves the row rendered.
+      expect(screen.getByText('Completed')).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/Invalid Date/)).toBeNull();
+    // The <time> cell shows the em-dash placeholder instead.
+    const timeCell = document.querySelector('time');
+    expect(timeCell?.textContent).toBe('—');
+  });
+
   it('shows Load more button when nextCursor is present and fetches next page on click', async () => {
     // First page returns a cursor; second page returns null cursor
     const secondRun = {

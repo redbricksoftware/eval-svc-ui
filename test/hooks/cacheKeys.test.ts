@@ -37,4 +37,19 @@ describe('cacheKeys', () => {
   it('catalog.models is namespaced and stable', () => {
     expect(cacheKeys.catalog.models).toEqual(['evalSvc', 'catalog', 'models']);
   });
+
+  it('testCases.latestRunsBatch stays nested under the testCases prefix', () => {
+    // The batch key MUST live under ['evalSvc','testCases',...] so invalidating
+    // testCases.all also refreshes the batched latest-runs (LastResultBadge) after
+    // a save/run. A refactor that moved it out from under that prefix would
+    // silently break list-page badge invalidation (finding 04-F3).
+    const key = cacheKeys.testCases.latestRunsBatch(['a', 'b']);
+    expect(key).toEqual(['evalSvc', 'testCases', 'runs', 'latest', 'batch', ['a', 'b']]);
+    // Sharing the testCases.all prefix is the invariant that makes invalidation work.
+    expect(key.slice(0, 2)).toEqual(cacheKeys.testCases.all);
+  });
+
+  it('settings.one is namespaced and stable', () => {
+    expect(cacheKeys.settings.one).toEqual(['evalSvc', 'settings']);
+  });
 });

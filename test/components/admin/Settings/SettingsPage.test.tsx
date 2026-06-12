@@ -114,11 +114,13 @@ describe('SettingsPage', () => {
     expect(screen.queryByText(/Request failed with status code 400/i)).toBeNull();
   });
 
-  it('does not PATCH an empty judge model id', async () => {
+  it('does not PATCH at all when the judge model id is empty', async () => {
+    let patchCount = 0;
     let patched: Record<string, unknown> | null = null;
     server.use(
       http.get(`${baseUrl}/settings`, () => HttpResponse.json(settings)),
       http.patch(`${baseUrl}/settings`, async ({ request }) => {
+        patchCount += 1;
         patched = (await request.json()) as Record<string, unknown>;
         return HttpResponse.json({ ...settings, ...patched });
       }),
@@ -130,10 +132,10 @@ describe('SettingsPage', () => {
     // Attempt to submit the form directly (button is disabled, but guard the path).
     fireEvent.submit(modelInput.closest('form')!);
 
-    // Give any async mutation a tick; assert no PATCH with empty judgeModelId.
+    // Affirmatively assert NO PATCH fired — the prior conditional `if (patched)`
+    // passed vacuously when the guard correctly suppressed the request (03-F5).
     await new Promise((r) => setTimeout(r, 50));
-    if (patched) {
-      expect(patched.judgeModelId).not.toBe('');
-    }
+    expect(patchCount).toBe(0);
+    expect(patched).toBeNull();
   });
 });

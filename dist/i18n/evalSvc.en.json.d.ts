@@ -153,7 +153,6 @@ declare const _default: {
     "label": "Models",
     "required": "*",
     "addModel": "+ Add model",
-    "removeModel": "Remove",
     "removeModelAria": "Remove {{provider}}/{{modelId}}",
     "noModels": "No models available",
     "unconfigured": "API key not configured",

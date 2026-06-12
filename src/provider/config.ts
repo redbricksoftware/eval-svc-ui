@@ -34,7 +34,17 @@ export function validateEvalSvcConfig(config: EvalSvcConfig): void {
   // baseURL must be an absolute http(s) URL — a relative path silently breaks
   // server-side rendering and cross-origin auth assumptions.
   //
-  // String check first: in jsdom/Node, `new URL('/api', 'http://localhost')` would
+  // Type check first: the most common mistake is omitting baseURL entirely (or
+  // passing a non-string), which would otherwise throw a raw
+  // `TypeError: Cannot read properties of undefined (reading 'startsWith')` and
+  // defeat the fail-loud contract (finding 03-F1).
+  if (typeof config.baseURL !== 'string') {
+    throw new Error(
+      `EvalSvcConfig.baseURL must be an absolute http(s) URL, got: ${String(config.baseURL)}`,
+    );
+  }
+
+  // String check next: in jsdom/Node, `new URL('/api', 'http://localhost')` would
   // succeed and produce `http:` protocol, masking the relative-path problem.
   // The explicit startsWith guard is environment-agnostic and fires before URL
   // parsing, so jsdom test environments cannot smuggle a relative URL through.

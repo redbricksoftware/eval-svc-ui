@@ -155,6 +155,43 @@ describe('useRunEventsSse', () => {
     expect(runCache?.totalCostUsd).toBeCloseTo(0.005);
   });
 
+  it('primes the run-header counters from a run.snapshot event on (re)subscribe', async () => {
+    renderHook(() => useRunEventsSse('run1'), {
+      wrapper: makeWrapper({ queryClient: qc }),
+    });
+
+    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(1));
+    const onmessage = getOnMessage();
+
+    // The seeded run row is all-zeros (RUNNING). A snapshot frame (the first frame
+    // on subscribe to an in-progress run) must seed the ABSOLUTE counter values so
+    // the header isn't stale until the next delta (finding 02-F2).
+    act(() => {
+      onmessage?.({
+        data: JSON.stringify({
+          type: 'run.snapshot',
+          runId: 'run1',
+          status: 'RUNNING',
+          totalCells: 6,
+          completedCells: 4,
+          passedCells: 3,
+          failedCells: 1,
+          erroredCells: 0,
+          totalCostUsd: 0.0123,
+        }),
+      });
+    });
+
+    const runCache = qc.getQueryData<typeof RUN>(cacheKeys.runs.one('run1'));
+    expect(runCache?.status).toBe('RUNNING');
+    expect(runCache?.totalCells).toBe(6);
+    expect(runCache?.completedCells).toBe(4);
+    expect(runCache?.passedCells).toBe(3);
+    expect(runCache?.failedCells).toBe(1);
+    expect(runCache?.erroredCells).toBe(0);
+    expect(runCache?.totalCostUsd).toBeCloseTo(0.0123);
+  });
+
   it('patches run status on run.completed event', async () => {
     renderHook(() => useRunEventsSse('run1'), {
       wrapper: makeWrapper({ queryClient: qc }),
@@ -450,6 +487,10 @@ describe('useRunEventsSse', () => {
     const [, options] = mockFetchEventSource.mock.calls[0];
     expect(options.credentials).toBe('include');
     expect(options.headers).toEqual({});
+    // Security invariant: no bearer token must leak onto a cookie-mode (potentially
+    // cross-origin) SSE request. Asserted explicitly so a future change that adds a
+    // benign default header to the object still keeps Authorization absent (04-F4).
+    expect((options.headers as Record<string, string>).Authorization).toBeUndefined();
   });
 });
 
