@@ -2012,6 +2012,16 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 		name: "evalType"
 	});
 	const inputDataValue = watch("inputData");
+	useEffect(() => {
+		if (evalTypeIsTextEval(evalType)) {
+			setValue("expectedJson", null, { shouldValidate: false });
+			clearErrors("expectedJson");
+		}
+	}, [
+		evalType,
+		setValue,
+		clearErrors
+	]);
 	const createMutation = useCreateTestCase();
 	const updateMutation = useUpdateTestCase();
 	const cloneMutation = useCloneTestCase();
@@ -5100,7 +5110,7 @@ function EvalAdminConsole(props) {
 }
 //#endregion
 //#region src/index.ts
-var evalSvcUiVersion = "0.1.55";
+var evalSvcUiVersion = "0.1.56";
 //#endregion
 export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useTestCase, useTestCases, useUpdateEvalSettings, useUpdateTestCase };
 
