@@ -10,7 +10,11 @@ import { useCloneTestCase } from '../../../../hooks/useCloneTestCase';
 import { useRerunRun } from '../../../../hooks/useRerunRun';
 import { parseEvalSvcError } from '../../../../errors/parseEvalSvcError';
 import { CloneDialog } from './CloneDialog';
-import { testCaseEditSchema, type TestCaseEditForm } from './test-case-zod-schema';
+import {
+  testCaseEditSchema,
+  evalTypeIsTextEval,
+  type TestCaseEditForm,
+} from './test-case-zod-schema';
 import { EvalTypePicker } from './EvalTypePicker';
 import { ExpectedJsonField } from './ExpectedJsonField';
 import { ExpectedTextField } from './ExpectedTextField';
@@ -109,6 +113,24 @@ export function TestCaseEditor({
 
   const evalType = useWatch({ control, name: 'evalType' });
   const inputDataValue = watch('inputData');
+
+  // ExpectedJsonField hides its editor entirely for text evals (RUBRIC,
+  // TEXT_CLOSE), so a non-null expectedJson retained from hydration or an
+  // earlier eval-type selection can't be fixed in-place: the schema rejects
+  // it and errors.expectedJson permanently disables Save (EVALUI-BUG-001).
+  // Clear it the moment evalType becomes a text eval so the hidden field can
+  // never dead-end the form. The reverse direction (switching a text eval
+  // back to a JSON type) is not symmetric — the schema has no "must be null"
+  // rule for expectedText/evalPrompt in JSON modes by design (see
+  // test-case-zod-schema.ts), so a stale value there never blocks Save and
+  // is intentionally left alone; toDto already drops expectedText for
+  // non-TEXT_CLOSE types at submit time.
+  useEffect(() => {
+    if (evalTypeIsTextEval(evalType)) {
+      setValue('expectedJson', null, { shouldValidate: false });
+      clearErrors('expectedJson');
+    }
+  }, [evalType, setValue, clearErrors]);
 
   const createMutation = useCreateTestCase();
   const updateMutation = useUpdateTestCase();

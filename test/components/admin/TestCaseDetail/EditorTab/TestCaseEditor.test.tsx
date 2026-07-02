@@ -519,4 +519,129 @@ describe('TestCaseEditor', () => {
     // …and there must be NO redundant PATCH to the just-created resource.
     expect(patchCount).toBe(0);
   });
+
+  // EVALUI-BUG-001: switching a hydrated JSON eval type to a text eval type
+  // (RUBRIC/TEXT_CLOSE) retained the old expectedJson value even though its
+  // editor is now hidden; the schema rejected the retained value and the
+  // resulting errors.expectedJson permanently disabled Save with no visible
+  // field to fix it. The fix clears expectedJson the moment evalType becomes
+  // a text eval.
+  describe('eval-type switch clears a stale hidden expectedJson (EVALUI-BUG-001)', () => {
+    it('clears a stale hydrated expectedJson when switching to RUBRIC, so Save is not dead-ended', async () => {
+      let patchedBody: Record<string, unknown> | null = null;
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+        http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existingTestCase)),
+        http.patch(`${baseUrl}/test-cases/tc-1`, async ({ request }) => {
+          patchedBody = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json({ ...existingTestCase, ...patchedBody }, { status: 200 });
+        }),
+      );
+      render(
+        <TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={vi.fn()} />,
+        { wrapper: makeWrapper() },
+      );
+
+      // existingTestCase is JSON_EXACT with expectedJson populated on hydration.
+      await screen.findByDisplayValue('existing');
+      expect(screen.getByText('Expected JSON')).toBeTruthy();
+
+      // Switch to RUBRIC (a text eval) — the editor for the now-hidden field
+      // disappears; the stale hydrated value must not survive underneath it.
+      fireEvent.click(screen.getByRole('radio', { name: /^Rubric:/i }));
+      await screen.findByText(/Expected JSON does not apply/i);
+
+      // RUBRIC's own required field.
+      fireEvent.change(screen.getByRole('textbox', { name: /eval prompt/i }), {
+        target: { value: 'Grade strictly.' },
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      // Pre-fix: errors.expectedJson would be set and Save would stay disabled
+      // forever with no field to fix it. Post-fix: the PATCH genuinely fires,
+      // and its body carries no expectedJson at all.
+      await waitFor(() => expect(patchedBody).not.toBeNull());
+      expect(patchedBody).not.toHaveProperty('expectedJson');
+      expect(screen.queryByText('Expected JSON must be empty for text eval modes')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Save' })).not.toBeDisabled();
+    });
+
+    it('clears a stale hydrated expectedJson when switching to TEXT_CLOSE, so Save is not dead-ended', async () => {
+      let patchedBody: Record<string, unknown> | null = null;
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+        http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existingTestCase)),
+        http.patch(`${baseUrl}/test-cases/tc-1`, async ({ request }) => {
+          patchedBody = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json({ ...existingTestCase, ...patchedBody }, { status: 200 });
+        }),
+      );
+      render(
+        <TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={vi.fn()} />,
+        { wrapper: makeWrapper() },
+      );
+
+      await screen.findByDisplayValue('existing');
+
+      fireEvent.click(screen.getByRole('radio', { name: /^Text Close:/i }));
+      await screen.findByText(/Expected JSON does not apply/i);
+
+      // TEXT_CLOSE's own required field (gold reference); evalPrompt stays optional.
+      fireEvent.change(screen.getByLabelText(/^gold reference/i), {
+        target: { value: 'Smith, Jane' },
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(patchedBody).not.toBeNull());
+      expect(patchedBody).not.toHaveProperty('expectedJson');
+      expect(screen.queryByText('Expected JSON must be empty for text eval modes')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Save' })).not.toBeDisabled();
+    });
+
+    // Symmetric direction: switching a text eval back to a JSON type. Unlike
+    // expectedJson, the schema has NO "expectedText must be null" rule for JSON
+    // modes (a deliberate design choice — see test-case-zod-schema.ts) because
+    // ExpectedTextField hides itself for JSON types (evalTypeRequiresExpectedText)
+    // exactly like ExpectedJsonField hides for text evals, but nothing in the
+    // schema flags a retained value as invalid. So this direction was never a
+    // dead end and is intentionally left untouched by this fix: the stale
+    // Gold Reference is silently retained in form state (hidden) and dropped by
+    // toDto at submit time, while the newly-required, newly-VISIBLE Expected
+    // JSON field surfaces its own — fixable — required error instead.
+    it('does not dead-end on a stale hidden expectedText when switching a text eval back to a JSON eval', async () => {
+      const existingTextCloseCase = {
+        ...existingTestCase,
+        evalType: EvalTypeENUM.TEXT_CLOSE,
+        expectedJson: null,
+        expectedText: 'gold answer',
+      };
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+        http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existingTextCloseCase)),
+      );
+      render(
+        <TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={vi.fn()} />,
+        { wrapper: makeWrapper() },
+      );
+
+      await screen.findByDisplayValue('existing');
+      expect(screen.getByLabelText(/^gold reference/i)).toHaveValue('gold answer');
+
+      // Switch to a JSON eval type — Expected JSON becomes required again (and
+      // its editor reappears, visible/fixable), while Gold Reference is hidden
+      // but still holds its stale value underneath.
+      fireEvent.click(screen.getByRole('radio', { name: /^JSON Exact:/i }));
+      await waitFor(() => expect(screen.queryByLabelText(/^gold reference/i)).toBeNull());
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      // The retained expectedText never produces a validation error of its own
+      // (no such rule exists for JSON modes) — only the genuinely-required,
+      // genuinely-visible Expected JSON field does.
+      await screen.findByText('Expected JSON is required for this eval type');
+      expect(screen.queryByText('A gold reference is required for Text Close mode')).toBeNull();
+    });
+  });
 });
