@@ -16,7 +16,7 @@ export function useAddCellAndRun() {
 
   return useMutation<RunCellDTO, unknown, AddCellAndRunArgs>({
     mutationFn: async ({ runId, provider, modelId }) => {
-      const res = await http.post<RunCellDTO>(`/runs/${runId}/cells`, {
+      const res = await http.post<RunCellDTO>(`/runs/${encodeURIComponent(runId)}/cells`, {
         provider,
         modelId,
       });

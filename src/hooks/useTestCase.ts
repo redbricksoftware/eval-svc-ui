@@ -8,7 +8,9 @@ export function useTestCase(id: string) {
   return useQuery<TestCaseDTO>({
     queryKey: cacheKeys.testCases.one(id),
     queryFn: async () => {
-      const res = await http.get<TestCaseDTO>(`/test-cases/${id}`);
+      const res = await http.get<TestCaseDTO>(
+        `/test-cases/${encodeURIComponent(id)}`,
+      );
       return res.data;
     },
     enabled: Boolean(id),

@@ -8,7 +8,7 @@ import { cacheKeys } from './cacheKeys';
 // RunResultsView). The list page uses the batch useLatestRunsForTestCases
 // instead, so the old per-row N+1 this comment used to describe no longer
 // exists. Short staleTime + no focus-refetch caps refetch churn; explicit
-// invalidation (useSaveAndRun / useRerunRun) picks up new runs.
+// invalidation (useRerunRun) picks up new runs.
 const LATEST_RUN_STALE_MS = 15_000;
 
 export function useLatestRunForTestCase(testCaseId: string) {
@@ -17,7 +17,9 @@ export function useLatestRunForTestCase(testCaseId: string) {
     queryKey: cacheKeys.testCases.latestRun(testCaseId),
     queryFn: async () => {
       try {
-        const res = await http.get<RunDTO>(`/test-cases/${testCaseId}/runs/latest`);
+        const res = await http.get<RunDTO>(
+          `/test-cases/${encodeURIComponent(testCaseId)}/runs/latest`,
+        );
         return res.data;
       } catch (err: unknown) {
         // axios.isAxiosError (not `instanceof`): axios is a peerDep, so the

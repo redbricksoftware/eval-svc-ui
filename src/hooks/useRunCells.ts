@@ -24,7 +24,10 @@ export function useRunCells(runId: string, args: RunCellsArgs = {}) {
   return useQuery<RunCellsResponse>({
     queryKey: [...cacheKeys.runs.cells(runId), params],
     queryFn: async () => {
-      const res = await http.get<RunCellsResponse>(`/runs/${runId}/cells`, { params });
+      const res = await http.get<RunCellsResponse>(
+        `/runs/${encodeURIComponent(runId)}/cells`,
+        { params },
+      );
       return res.data;
     },
     enabled: Boolean(runId),

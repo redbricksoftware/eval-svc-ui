@@ -16,7 +16,10 @@ export function useRunHistory(testCaseId: string) {
     queryFn: async ({ pageParam }) => {
       const params: Record<string, unknown> = { limit: 20 };
       if (pageParam) params.cursor = pageParam;
-      const res = await http.get<RunHistoryResponse>(`/test-cases/${testCaseId}/runs`, { params });
+      const res = await http.get<RunHistoryResponse>(
+        `/test-cases/${encodeURIComponent(testCaseId)}/runs`,
+        { params },
+      );
       return res.data;
     },
     initialPageParam: undefined as string | undefined,
