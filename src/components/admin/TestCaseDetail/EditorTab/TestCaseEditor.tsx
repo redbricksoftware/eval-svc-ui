@@ -111,6 +111,17 @@ export function TestCaseEditor({
     }
   }, [existing, reset]);
 
+  // The "Saved" pill auto-reverts to idle after 2s. Track the timer so rapid
+  // saves don't stack pending timers and an unmount within the window can't
+  // fire setState on a gone component (EVALUI-PERF-010).
+  const saveResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (saveResetTimerRef.current) clearTimeout(saveResetTimerRef.current);
+    },
+    [],
+  );
+
   const evalType = useWatch({ control, name: 'evalType' });
   const inputDataValue = watch('inputData');
 
@@ -202,7 +213,11 @@ export function TestCaseEditor({
         setCreatedId(created.id);
       }
       setSaveState('saved');
-      setTimeout(() => setSaveState('idle'), 2000);
+      if (saveResetTimerRef.current) clearTimeout(saveResetTimerRef.current);
+      saveResetTimerRef.current = setTimeout(() => {
+        saveResetTimerRef.current = null;
+        setSaveState('idle');
+      }, 2000);
     } catch (err) {
       setSaveState('idle');
       applyApiError(err, t('editor.errors.saveFailed'));
@@ -453,7 +468,7 @@ export function TestCaseEditor({
             setTagsText(e.target.value);
             const tags = e.target.value
               .split(',')
-              .map((t) => t.trim())
+              .map((tag) => tag.trim())
               .filter(Boolean);
             setValue('tags', tags, { shouldValidate: true, shouldDirty: true });
           }}
