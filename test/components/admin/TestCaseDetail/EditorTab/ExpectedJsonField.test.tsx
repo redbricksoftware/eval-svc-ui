@@ -67,6 +67,14 @@ describe('ExpectedJsonField', () => {
     expect(screen.getByText(/not used for text eval modes/i)).toBeTruthy();
   });
 
+  // EVALUI-XUX-002: the <label> has no htmlFor and JsonEditor (CodeMirror)
+  // doesn't forward arbitrary DOM props, so the editable region needs a
+  // wrapping role="group" aria-label to have an accessible name at all.
+  it('labels the JSON editor via a wrapping group (accessible name)', () => {
+    render(<Wrapper evalType={EvalTypeENUM.JSON_EXACT} />);
+    expect(screen.getByRole('group', { name: 'Expected JSON' })).toBeTruthy();
+  });
+
   it('shows required asterisk for JSON modes', () => {
     render(<Wrapper evalType={EvalTypeENUM.JSON_REQUIRED_CLOSE} />);
     const asterisk = document.querySelector('[aria-hidden="true"]');
