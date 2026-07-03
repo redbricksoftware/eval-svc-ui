@@ -139,9 +139,11 @@ npm run hooks:install
 
 This wires `.githooks`:
 
-- **pre-commit** auto-bumps the patch version in `package.json` on every commit,
-  so each build maps to a distinct, traceable version (bypass once with
-  `git commit --no-verify`).
+- **pre-commit** auto-bumps the patch version in `package.json` on every source
+  commit, so each build maps to a distinct, traceable version (bypass once with
+  `git commit --no-verify`). A `dist/`-only commit is **not** bumped — the built
+  bundle embeds the version it was built from, so a rebuilt-`dist/` commit rides
+  along at the same version.
 - **pre-push** runs `npm run check:dist`, which does a clean rebuild and
   **blocks the push if the committed `dist/` differs from a fresh build**. Run
   `npm run build`, commit `dist/`, and push again.
