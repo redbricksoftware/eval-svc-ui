@@ -184,6 +184,7 @@ export declare const evalSvcEnResources: {
         title: string;
         description: string;
         nameLabel: string;
+        copyOfPrefix: string;
         cancel: string;
         confirm: string;
     };

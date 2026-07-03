@@ -1,4 +1,4 @@
-import { _ as useTestCase, a as useAddCellAndRun, b as EvalSvcContext, c as useLatestRunsForTestCases, d as useRunCells, f as useRun, g as useCreateTestCase, h as useUpdateTestCase, i as useCatalogModels, l as useLatestRunForTestCase, m as useDeleteTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useCloneTestCase, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunHistory, v as useTestCases, x as useEvalSvc, y as cacheKeys } from "./hooks-DsqHe6De.js";
+import { _ as useTestCase, a as useAddCellAndRun, b as EvalSvcContext, c as useLatestRunsForTestCases, d as useRunCells, f as useRun, g as useCreateTestCase, h as useUpdateTestCase, i as useCatalogModels, l as useLatestRunForTestCase, m as useDeleteTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useCloneTestCase, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunHistory, v as useTestCases, x as useEvalSvc, y as cacheKeys } from "./hooks-D0BiMSRt.js";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import axios from "axios";
@@ -227,6 +227,7 @@ var evalSvc_en_default = {
 		"title": "Clone test case",
 		"description": "Enter a name for the copy.",
 		"nameLabel": "New name",
+		"copyOfPrefix": "Copy of {{name}}",
 		"cancel": "Cancel",
 		"confirm": "Clone"
 	},
@@ -1571,15 +1572,19 @@ function ExpectedJsonField({ control, errors, evalType, disabled, setError, clea
 			isTextEval ? /* @__PURE__ */ jsx("div", {
 				className: "rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-400 select-none",
 				children: t("expectedJson.agentHelper")
-			}) : /* @__PURE__ */ jsx(Controller, {
-				name: "expectedJson",
-				control,
-				render: ({ field }) => /* @__PURE__ */ jsx(ExpectedJsonEditor, {
-					value: field.value,
-					onChange: field.onChange,
-					disabled,
-					setError,
-					clearErrors
+			}) : /* @__PURE__ */ jsx("div", {
+				role: "group",
+				"aria-label": t("expectedJson.label"),
+				children: /* @__PURE__ */ jsx(Controller, {
+					name: "expectedJson",
+					control,
+					render: ({ field }) => /* @__PURE__ */ jsx(ExpectedJsonEditor, {
+						value: field.value,
+						onChange: field.onChange,
+						disabled,
+						setError,
+						clearErrors
+					})
 				})
 			}),
 			/* @__PURE__ */ jsx(FieldError, { message: translateFieldError(t, errors.expectedJson?.message) })
@@ -2386,7 +2391,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 			/* @__PURE__ */ jsx(CloneDialog, {
 				open: cloneDialogOpen,
 				onOpenChange: setCloneDialogOpen,
-				defaultName: `Copy of ${existing?.name ?? ""}`.trim(),
+				defaultName: t("cloneDialog.copyOfPrefix", { name: existing?.name ?? "" }).trim(),
 				pending: cloneMutation.isPending,
 				onConfirm: onCloneConfirm
 			})
@@ -5076,26 +5081,24 @@ function TopNav() {
 	const indexPath = base || "/";
 	const settingsPath = `${base}/settings`;
 	const isSettings = splat === "settings" || splat.startsWith("settings/");
-	return /* @__PURE__ */ jsxs("div", {
-		role: "tablist",
+	return /* @__PURE__ */ jsxs("nav", {
 		"aria-label": t("console.navAriaLabel"),
 		className: "flex items-center border-b border-gray-200 px-4 bg-white",
-		children: [/* @__PURE__ */ jsx(TopNavTab, {
+		children: [/* @__PURE__ */ jsx(TopNavLink, {
 			active: !isSettings,
 			onClick: () => navigate(indexPath),
 			children: t("console.tabs.testCases")
-		}), /* @__PURE__ */ jsx(TopNavTab, {
+		}), /* @__PURE__ */ jsx(TopNavLink, {
 			active: isSettings,
 			onClick: () => navigate(settingsPath),
 			children: t("console.tabs.settings")
 		})]
 	});
 }
-function TopNavTab({ active, onClick, children }) {
+function TopNavLink({ active, onClick, children }) {
 	return /* @__PURE__ */ jsx("button", {
-		role: "tab",
 		type: "button",
-		"aria-selected": active,
+		"aria-current": active ? "page" : void 0,
 		onClick,
 		className: ["cursor-pointer px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors", active ? "text-blue-600 border-blue-600" : "text-gray-600 border-transparent hover:text-gray-900"].join(" "),
 		children
@@ -5110,7 +5113,7 @@ function EvalAdminConsole(props) {
 }
 //#endregion
 //#region src/index.ts
-var evalSvcUiVersion = "0.1.57";
+var evalSvcUiVersion = "0.1.64";
 //#endregion
 export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useTestCase, useTestCases, useUpdateEvalSettings, useUpdateTestCase };
 

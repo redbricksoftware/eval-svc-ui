@@ -172,6 +172,7 @@ declare const _default: {
     "title": "Clone test case",
     "description": "Enter a name for the copy.",
     "nameLabel": "New name",
+    "copyOfPrefix": "Copy of {{name}}",
     "cancel": "Cancel",
     "confirm": "Clone"
   },
