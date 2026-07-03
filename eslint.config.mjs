@@ -20,6 +20,15 @@ export default [
               message:
                 'Import from @kineticflux/shared-dto/eval/<file> or @kineticflux/shared-dto/enums/<name>.enum directly; never the root barrel.',
             },
+            {
+              // The /dist form is stale post-ESM and rejected by shared-dto's
+              // closed exports map; guard it here (matching web/) so a stray
+              // deep import fails with a clear lint message, not a confusing
+              // Vite/tsc resolve error (EVALUI-ARCH-003).
+              regex: '^@kineticflux/shared-dto/dist',
+              message:
+                'Import from the public exports subpaths (@kineticflux/shared-dto/eval/<file> or /enums/<name>.enum); never /dist/… — the exports field is a closed list.',
+            },
           ],
         },
       ],

@@ -1,6 +1,6 @@
 {
   "name": "@kineticflux/eval-svc-ui",
-  "version": "0.1.65",
+  "version": "0.1.66",
   "private": true,
   "type": "module",
   "description": "React component library + react-query hooks for kineticflux eval-svc.",
@@ -45,7 +45,7 @@
     "axios": "^1.7.9",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
-    "react-hook-form": "^7.54.2",
+    "react-hook-form": "^7.55.0",
     "react-i18next": "^17.0.8",
     "react-router": "^7.1.1",
     "zod": "^4.0.0"
@@ -60,6 +60,7 @@
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
+    "@types/node": "^25.6.2",
     "@types/react": "^19.2.15",
     "@types/react-dom": "^19.2.3",
     "@uiw/react-codemirror": "^4.25.10",
