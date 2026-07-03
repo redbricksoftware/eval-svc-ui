@@ -1,4 +1,4 @@
-import { _ as useTestCase, a as useAddCellAndRun, b as EvalSvcContext, c as useLatestRunsForTestCases, d as useRunCells, f as useRun, g as useCreateTestCase, h as useUpdateTestCase, i as useCatalogModels, l as useLatestRunForTestCase, m as useDeleteTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useCloneTestCase, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunHistory, v as useTestCases, x as useEvalSvc, y as cacheKeys } from "./hooks-D0BiMSRt.js";
+import { _ as useTestCase, a as useAddCellAndRun, b as EvalSvcContext, c as useLatestRunsForTestCases, d as useRunCells, f as useRun, g as useCreateTestCase, h as useUpdateTestCase, i as useCatalogModels, l as useLatestRunForTestCase, m as useDeleteTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useCloneTestCase, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunHistory, v as useTestCases, x as useEvalSvc, y as cacheKeys } from "./hooks-Do9CrGTV.js";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import axios from "axios";
@@ -339,6 +339,7 @@ var evalSvc_en_default = {
 		"judgeModelRequired": "A judge model ID is required.",
 		"judgeModelPlaceholder": "claude-sonnet-4-6",
 		"ollamaUrlLabel": "Base URL",
+		"ollamaUrlPlaceholder": "http://localhost:11434",
 		"anthropicKeyLabel": "Anthropic API key",
 		"openaiKeyLabel": "OpenAI API key",
 		"geminiKeyLabel": "Gemini API key",
@@ -843,7 +844,7 @@ function TestCasesListPage({ onCreateNew }) {
 	const [tagsInput, setTagsInput] = useState("");
 	const [enabledOnly, setEnabledOnly] = useState(false);
 	const debouncedSearch = useDebounce(search, 300);
-	const tags = tagsInput.split(",").map((t) => t.trim()).filter(Boolean);
+	const tags = tagsInput.split(",").map((tag) => tag.trim()).filter(Boolean);
 	const filterKey = `${debouncedSearch}|${evalType}|${tags.join(",")}|${enabledOnly}`;
 	const [pagination, dispatch] = useReducer(paginationReducer, {
 		cursor: void 0,
@@ -2012,6 +2013,10 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 			setTagsText((existing.tags ?? []).join(", "));
 		}
 	}, [existing, reset]);
+	const saveResetTimerRef = useRef(null);
+	useEffect(() => () => {
+		if (saveResetTimerRef.current) clearTimeout(saveResetTimerRef.current);
+	}, []);
 	const evalType = useWatch({
 		control,
 		name: "evalType"
@@ -2072,7 +2077,11 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 			});
 			else setCreatedId((await createMutation.mutateAsync(toDto(data))).id);
 			setSaveState("saved");
-			setTimeout(() => setSaveState("idle"), 2e3);
+			if (saveResetTimerRef.current) clearTimeout(saveResetTimerRef.current);
+			saveResetTimerRef.current = setTimeout(() => {
+				saveResetTimerRef.current = null;
+				setSaveState("idle");
+			}, 2e3);
 		} catch (err) {
 			setSaveState("idle");
 			applyApiError(err, t("editor.errors.saveFailed"));
@@ -2321,7 +2330,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 					value: tagsText,
 					onChange: (e) => {
 						setTagsText(e.target.value);
-						setValue("tags", e.target.value.split(",").map((t) => t.trim()).filter(Boolean), {
+						setValue("tags", e.target.value.split(",").map((tag) => tag.trim()).filter(Boolean), {
 							shouldValidate: true,
 							shouldDirty: true
 						});
@@ -2696,15 +2705,25 @@ function buildMergedRows(configuredModels, cells) {
 }
 //#endregion
 //#region src/format.ts
-function formatCostUsd(cost, intlLocale) {
-	if (cost === null || cost === void 0) return "—";
-	try {
-		return new Intl.NumberFormat(intlLocale, {
+var costFormatters = /* @__PURE__ */ new Map();
+function getCostFormatter(intlLocale) {
+	const key = intlLocale ?? "";
+	let fmt = costFormatters.get(key);
+	if (!fmt) {
+		fmt = new Intl.NumberFormat(intlLocale, {
 			style: "currency",
 			currency: "USD",
 			minimumFractionDigits: 4,
 			maximumFractionDigits: 4
-		}).format(Number(cost));
+		});
+		costFormatters.set(key, fmt);
+	}
+	return fmt;
+}
+function formatCostUsd(cost, intlLocale) {
+	if (cost === null || cost === void 0) return "—";
+	try {
+		return getCostFormatter(intlLocale).format(Number(cost));
 	} catch {
 		return `$${Number(cost).toFixed(4)}`;
 	}
@@ -2951,10 +2970,10 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 	const rerunRunMutation = useRerunRun();
 	const { data: latestRun } = useLatestRunForTestCase(testCaseId);
 	const isLatest = latestRun?.id === runId;
-	const cells = cellsResp?.items ?? [];
+	const cells = React.useMemo(() => cellsResp?.items ?? [], [cellsResp?.items]);
 	const isFreshRun = run !== void 0 && run.completedCells === 0 && cells.length > 0 && cells.every((c) => c.status === EvalRunCellStatusENUM.PENDING);
-	const { expectedJson, evalType } = parseTestCaseSnapshot(run?.testCaseSnapshot);
-	const mergedRows = buildMergedRows(testCase?.models ?? null, cells);
+	const { expectedJson, evalType } = React.useMemo(() => parseTestCaseSnapshot(run?.testCaseSnapshot), [run?.testCaseSnapshot]);
+	const mergedRows = React.useMemo(() => buildMergedRows(testCase?.models ?? null, cells), [testCase?.models, cells]);
 	const [rerunError, setRerunError] = React.useState(null);
 	const handleRerunAll = () => {
 		setRerunError(null);
@@ -4879,9 +4898,11 @@ function SettingsPage() {
 										onChange: (e) => setJudgeModelId(e.target.value),
 										placeholder: t("settings.judgeModelPlaceholder"),
 										"aria-invalid": !judgeModelValid,
+										"aria-describedby": !judgeModelValid ? "judge-model-error" : void 0,
 										className: "block w-full rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
 									}),
 									!judgeModelValid && /* @__PURE__ */ jsx("span", {
+										id: "judge-model-error",
 										className: "mt-1 block text-xs text-red-600",
 										role: "alert",
 										children: t("settings.judgeModelRequired")
@@ -4905,7 +4926,7 @@ function SettingsPage() {
 							type: "text",
 							value: ollamaBaseUrl,
 							onChange: (e) => setOllamaBaseUrl(e.target.value),
-							placeholder: "http://localhost:11434",
+							placeholder: t("settings.ollamaUrlPlaceholder"),
 							className: "block w-full rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
 						})]
 					})]
@@ -4946,7 +4967,7 @@ function SettingsPage() {
 						/* @__PURE__ */ jsx("button", {
 							type: "submit",
 							disabled: mutation.isPending || !judgeModelValid,
-							className: "cursor-pointer rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-white",
+							className: "cursor-pointer rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-blue-500",
 							children: mutation.isPending ? t("settings.saving") : t("settings.saveButton")
 						}),
 						mutation.isSuccess && !mutation.isPending && /* @__PURE__ */ jsx("span", {
@@ -4981,6 +5002,8 @@ function ApiKeyField({ label, isStored, state, setState, t }) {
 					onChange: (e) => setState({ pending: e.target.value }),
 					placeholder: t("settings.keyEditing"),
 					"aria-label": label,
+					autoComplete: "off",
+					spellCheck: false,
 					className: "block flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
 				}), /* @__PURE__ */ jsx("button", {
 					type: "button",
@@ -5113,7 +5136,7 @@ function EvalAdminConsole(props) {
 }
 //#endregion
 //#region src/index.ts
-var evalSvcUiVersion = "0.1.65";
+var evalSvcUiVersion = "0.1.71";
 //#endregion
 export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useTestCase, useTestCases, useUpdateEvalSettings, useUpdateTestCase };
 
