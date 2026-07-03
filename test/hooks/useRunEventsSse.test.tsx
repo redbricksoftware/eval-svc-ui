@@ -452,6 +452,89 @@ describe('useRunEventsSse', () => {
     ).rejects.toThrow();
   });
 
+  // EVALUI-TEST-001: the only prior 401 test ran under cookie-mode
+  // TEST_CONFIG, so isHeader was false and the re-resolve/reconnect branch
+  // (lines 142-157) was never entered — control went straight to the fatal
+  // throw. Header mode must instead re-resolve getHeaders() and open a FRESH
+  // fetchEventSource call rather than giving up.
+  it('re-resolves getHeaders and reconnects on a header-mode 401 (does not give up immediately)', async () => {
+    let tokenCalls = 0;
+    const headerConfig = {
+      baseURL: 'http://test.local/api',
+      auth: {
+        mode: 'header' as const,
+        getHeaders: () => {
+          tokenCalls += 1;
+          return Promise.resolve({ Authorization: `Bearer token-${tokenCalls}` });
+        },
+      },
+    };
+
+    renderHook(() => useRunEventsSse('run1'), {
+      wrapper: makeWrapper({ config: headerConfig, queryClient: qc }),
+    });
+
+    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(1));
+    expect(mockFetchEventSource.mock.calls[0][1].headers).toEqual({ Authorization: 'Bearer token-1' });
+
+    const onopen = mockFetchEventSource.mock.calls[0][1]?.onopen as
+      | ((res: { ok: boolean; status: number; headers: { get: (k: string) => string | null } }) => Promise<void>)
+      | undefined;
+
+    await expect(
+      onopen!({ ok: false, status: 401, headers: { get: () => null } }),
+    ).rejects.toThrow();
+
+    // Reconnect fires with a FRESHLY resolved token, not a replay of the stale one.
+    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(2));
+    expect(mockFetchEventSource.mock.calls[1][1].headers).toEqual({ Authorization: 'Bearer token-2' });
+  });
+
+  // The other half of the same safety mechanism: a host whose getHeaders keeps
+  // returning an invalid token must not spin forever. After
+  // MAX_TOKEN_REFRESH_RECONNECTS (2) reconnect attempts, the 3rd 401 must give
+  // up (fatal, no further fetchEventSource call).
+  it('gives up after MAX_TOKEN_REFRESH_RECONNECTS header-mode 401s (bounded, no infinite reconnect loop)', async () => {
+    const headerConfig = {
+      baseURL: 'http://test.local/api',
+      auth: {
+        mode: 'header' as const,
+        getHeaders: () => Promise.resolve({ Authorization: 'Bearer always-invalid' }),
+      },
+    };
+
+    renderHook(() => useRunEventsSse('run1'), {
+      wrapper: makeWrapper({ config: headerConfig, queryClient: qc }),
+    });
+
+    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(1));
+
+    const fire401 = async (callIndex: number) => {
+      const onopen = mockFetchEventSource.mock.calls[callIndex][1]?.onopen as
+        | ((res: { ok: boolean; status: number; headers: { get: (k: string) => string | null } }) => Promise<void>)
+        | undefined;
+      await expect(
+        onopen!({ ok: false, status: 401, headers: { get: () => null } }),
+      ).rejects.toThrow();
+    };
+
+    // 1st 401: reconnect #1 (tokenRefreshReconnects 0 -> 1).
+    await fire401(0);
+    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(2));
+
+    // 2nd 401: reconnect #2 (tokenRefreshReconnects 1 -> 2), hits the bound.
+    await fire401(1);
+    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(3));
+
+    // 3rd 401: bound already at MAX (2) — falls through to the plain fatal
+    // 401/403 branch instead of scheduling another reconnect.
+    await fire401(2);
+
+    // Give any errant reconnect microtask a chance to run, then confirm no 4th call.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(mockFetchEventSource).toHaveBeenCalledTimes(3);
+  });
+
   // A fatal error surfaced from onopen must be rethrown by onerror so
   // fetchEventSource stops retrying.
   it('rethrows a fatal error in onerror (stops the retry loop)', async () => {
