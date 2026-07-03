@@ -364,6 +364,24 @@ describe('TestCaseEditor', () => {
       promptSpy.mockRestore();
     });
 
+    // EVALUI-XUX-003: the prefilled name used to be a naked English template
+    // literal (`Copy of ${name}`) bypassing i18n entirely; it must now route
+    // through t('cloneDialog.copyOfPrefix', { name }).
+    it('prefills the dialog with an i18n-driven "Copy of <name>" default', async () => {
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+        http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existingTestCase)),
+      );
+      render(
+        <TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={vi.fn()} />,
+        { wrapper: makeWrapper() },
+      );
+      await screen.findByDisplayValue('existing');
+      fireEvent.click(screen.getByRole('button', { name: 'Clone' }));
+      const dialogInput = await screen.findByTestId('clone-name-input');
+      expect(dialogInput).toHaveValue(`Copy of ${existingTestCase.name}`);
+    });
+
     it('can be dismissed without cloning', async () => {
       const cloneSpy = vi.fn();
       server.use(

@@ -535,7 +535,7 @@ export function TestCaseEditor({
       <CloneDialog
         open={cloneDialogOpen}
         onOpenChange={setCloneDialogOpen}
-        defaultName={`Copy of ${existing?.name ?? ''}`.trim()}
+        defaultName={t('cloneDialog.copyOfPrefix', { name: existing?.name ?? '' }).trim()}
         pending={cloneMutation.isPending}
         onConfirm={onCloneConfirm}
       />
