@@ -296,6 +296,7 @@ export declare const evalSvcEnResources: {
         judgeModelRequired: string;
         judgeModelPlaceholder: string;
         ollamaUrlLabel: string;
+        ollamaUrlPlaceholder: string;
         anthropicKeyLabel: string;
         openaiKeyLabel: string;
         geminiKeyLabel: string;

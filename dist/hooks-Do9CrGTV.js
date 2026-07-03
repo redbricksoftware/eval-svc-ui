@@ -92,7 +92,7 @@ function useTestCase(id) {
 	return useQuery({
 		queryKey: cacheKeys.testCases.one(id),
 		queryFn: async () => {
-			return (await http.get(`/test-cases/${id}`)).data;
+			return (await http.get(`/test-cases/${encodeURIComponent(id)}`)).data;
 		},
 		enabled: Boolean(id)
 	});
@@ -118,7 +118,7 @@ function useUpdateTestCase() {
 	const qc = useQueryClient();
 	return useMutation({
 		mutationFn: async ({ id, dto }) => {
-			return (await http.patch(`/test-cases/${id}`, dto)).data;
+			return (await http.patch(`/test-cases/${encodeURIComponent(id)}`, dto)).data;
 		},
 		onSuccess: (_data, { id }) => {
 			qc.invalidateQueries({ queryKey: cacheKeys.testCases.all });
@@ -155,7 +155,7 @@ function useCloneTestCase() {
 	const qc = useQueryClient();
 	return useMutation({
 		mutationFn: async ({ id, name }) => {
-			return (await http.post(`/test-cases/${id}/clone`, { name })).data;
+			return (await http.post(`/test-cases/${encodeURIComponent(id)}/clone`, { name })).data;
 		},
 		onSuccess: () => {
 			qc.invalidateQueries({ queryKey: cacheKeys.testCases.all });
@@ -169,7 +169,7 @@ function useRun(id) {
 	return useQuery({
 		queryKey: cacheKeys.runs.one(id),
 		queryFn: async () => {
-			return (await http.get(`/runs/${id}`)).data;
+			return (await http.get(`/runs/${encodeURIComponent(id)}`)).data;
 		},
 		enabled: Boolean(id)
 	});
@@ -185,7 +185,7 @@ function useRunCells(runId, args = {}) {
 	return useQuery({
 		queryKey: [...cacheKeys.runs.cells(runId), params],
 		queryFn: async () => {
-			return (await http.get(`/runs/${runId}/cells`, { params })).data;
+			return (await http.get(`/runs/${encodeURIComponent(runId)}/cells`, { params })).data;
 		},
 		enabled: Boolean(runId)
 	});
@@ -199,7 +199,7 @@ function useRunHistory(testCaseId) {
 		queryFn: async ({ pageParam }) => {
 			const params = { limit: 20 };
 			if (pageParam) params.cursor = pageParam;
-			return (await http.get(`/test-cases/${testCaseId}/runs`, { params })).data;
+			return (await http.get(`/test-cases/${encodeURIComponent(testCaseId)}/runs`, { params })).data;
 		},
 		initialPageParam: void 0,
 		getNextPageParam: (lastPage) => lastPage.nextCursor ?? void 0,
@@ -215,7 +215,7 @@ function useLatestRunForTestCase(testCaseId) {
 		queryKey: cacheKeys.testCases.latestRun(testCaseId),
 		queryFn: async () => {
 			try {
-				return (await http.get(`/test-cases/${testCaseId}/runs/latest`)).data;
+				return (await http.get(`/test-cases/${encodeURIComponent(testCaseId)}/runs/latest`)).data;
 			} catch (err) {
 				if (axios.isAxiosError(err) && err.response?.status === 404) return null;
 				throw err;
@@ -257,7 +257,7 @@ function useRerunCell() {
 	const qc = useQueryClient();
 	return useMutation({
 		mutationFn: async ({ runId, cellId }) => {
-			return (await http.post(`/runs/${runId}/cells/${cellId}/rerun`)).data;
+			return (await http.post(`/runs/${encodeURIComponent(runId)}/cells/${encodeURIComponent(cellId)}/rerun`)).data;
 		},
 		onSuccess: (_data, { runId }) => {
 			qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
@@ -272,7 +272,7 @@ function useRerunRun() {
 	const qc = useQueryClient();
 	return useMutation({
 		mutationFn: async ({ testCaseId }) => {
-			return (await http.post(`/test-cases/${testCaseId}/run`)).data;
+			return (await http.post(`/test-cases/${encodeURIComponent(testCaseId)}/run`)).data;
 		},
 		onSuccess: (_data, { testCaseId }) => {
 			qc.invalidateQueries({ queryKey: cacheKeys.testCases.latestRun(testCaseId) });
@@ -295,7 +295,7 @@ function useAddCellAndRun() {
 	const qc = useQueryClient();
 	return useMutation({
 		mutationFn: async ({ runId, provider, modelId }) => {
-			return (await http.post(`/runs/${runId}/cells`, {
+			return (await http.post(`/runs/${encodeURIComponent(runId)}/cells`, {
 				provider,
 				modelId
 			})).data;
@@ -363,7 +363,7 @@ function useRunEventsSse(runId, enabled = true) {
 		if (!runId || !enabled) return;
 		const ctrl = new AbortController();
 		abortRef.current = ctrl;
-		const url = `${config.baseURL}/runs/${runId}/events`;
+		const url = `${config.baseURL.replace(/\/+$/, "")}/runs/${encodeURIComponent(runId)}/events`;
 		let tokenRefreshReconnects = 0;
 		const MAX_TOKEN_REFRESH_RECONNECTS = 2;
 		let cellsInvalidateTimer = null;
@@ -529,4 +529,4 @@ function useUpdateEvalSettings() {
 //#endregion
 export { useTestCase as _, useAddCellAndRun as a, EvalSvcContext as b, useLatestRunsForTestCases as c, useRunCells as d, useRun as f, useCreateTestCase as g, useUpdateTestCase as h, useCatalogModels as i, useLatestRunForTestCase as l, useDeleteTestCase as m, useUpdateEvalSettings as n, useRerunRun as o, useCloneTestCase as p, useRunEventsSse as r, useRerunCell as s, useEvalSettings as t, useRunHistory as u, useTestCases as v, useEvalSvc as x, cacheKeys as y };
 
-//# sourceMappingURL=hooks-D0BiMSRt.js.map
+//# sourceMappingURL=hooks-Do9CrGTV.js.map
