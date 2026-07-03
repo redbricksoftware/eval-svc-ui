@@ -98,7 +98,9 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
   // button on a historical run during initial paint.
   const isLatest = latestRun?.id === runId;
 
-  const cells = cellsResp?.items ?? [];
+  // Memoized so the `?? []` fallback doesn't hand a fresh array identity to the
+  // buildMergedRows useMemo on every render (EVALUI-PERF-003).
+  const cells = React.useMemo(() => cellsResp?.items ?? [], [cellsResp?.items]);
 
   // isFreshRun: run exists, no cells completed yet, and all cells are still
   // PENDING. The cells.length > 0 guard prevents the loading state (empty
@@ -110,15 +112,23 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
     cells.every((c) => c.status === EvalRunCellStatusENUM.PENDING);
 
   // Zod-validate the frozen snapshot at this boundary (it's `unknown` in the
-  // DTO) rather than trusting an `as` cast.
-  const { expectedJson, evalType } = parseTestCaseSnapshot(run?.testCaseSnapshot);
+  // DTO) rather than trusting an `as` cast. Memoized so a live run's per-SSE-tick
+  // re-render doesn't re-safeParse an unchanging snapshot (EVALUI-PERF-003).
+  const { expectedJson, evalType } = React.useMemo(
+    () => parseTestCaseSnapshot(run?.testCaseSnapshot),
+    [run?.testCaseSnapshot],
+  );
 
   // Build the row list: every currently-configured model in testCase.models
   // plus any cells the run produced that aren't in the current config (e.g.
   // a model was removed from the test case after the run kicked off). Each
-  // row is either a real RunCellDTO or a synthesized placeholder marked
-  // `placeholder: true`.
-  const mergedRows = buildMergedRows(testCase?.models ?? null, cells);
+  // row is either a real RunCellDTO or a synthesized placeholder discriminated
+  // by `kind: 'placeholder'`. Memoized so the merge only re-runs when the
+  // models or cells actually change, not on every render (EVALUI-PERF-003).
+  const mergedRows = React.useMemo(
+    () => buildMergedRows(testCase?.models ?? null, cells),
+    [testCase?.models, cells],
+  );
 
   // Use mutate (not mutateAsync) with onSuccess/onError so a rejected run-start
   // can never become a floating promise: a 5xx/409/503 surfaces an inline error
