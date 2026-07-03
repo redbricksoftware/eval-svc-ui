@@ -219,6 +219,87 @@ describe('EvalSvcProvider', () => {
     });
   });
 
+  // EVALUI-TEST-002: the request interceptor that stamps header-mode auth onto
+  // every outgoing axios request (http.ts:26-35) — the auth-forwarding seam for
+  // every non-SSE query/mutation hook — had zero coverage. EvalSvcProvider.test.tsx
+  // only covered the RESPONSE interceptor and cookie mode; the SSE tests forward
+  // headers through a separate code path (fetchEventSource, not this axios client).
+  describe('request interceptor — header-mode auth forwarding (EVALUI-TEST-002)', () => {
+    const BASE = 'http://test.local/api';
+
+    it('forwards getHeaders() output onto the outgoing request in header mode', async () => {
+      server.use(
+        mswHttp.get(`${BASE}/echo`, ({ request }) =>
+          HttpResponse.json({ authorization: request.headers.get('authorization') }),
+        ),
+      );
+      const client = createHttpClient(() => ({
+        baseURL: BASE,
+        auth: { mode: 'header', getHeaders: () => Promise.resolve({ Authorization: 'Bearer initial-token' }) },
+      }));
+
+      const res = await client.get('/echo');
+      expect(res.data.authorization).toBe('Bearer initial-token');
+    });
+
+    it('re-invokes getHeaders() on every request (fresh token, not cached)', async () => {
+      server.use(
+        mswHttp.get(`${BASE}/echo`, ({ request }) =>
+          HttpResponse.json({ authorization: request.headers.get('authorization') }),
+        ),
+      );
+      let calls = 0;
+      const client = createHttpClient(() => ({
+        baseURL: BASE,
+        auth: {
+          mode: 'header',
+          getHeaders: () => {
+            calls += 1;
+            return Promise.resolve({ Authorization: `Bearer token-${calls}` });
+          },
+        },
+      }));
+
+      const first = await client.get('/echo');
+      const second = await client.get('/echo');
+
+      expect(calls).toBe(2);
+      expect(first.data.authorization).toBe('Bearer token-1');
+      // The documented "resolved fresh on EVERY request, intentionally uncached"
+      // invariant — a stale-token hazard the comment explicitly guards against.
+      expect(second.data.authorization).toBe('Bearer token-2');
+    });
+
+    it('sets withCredentials for cookie mode and omits it for header mode', () => {
+      const cookieClient = createHttpClient(() => ({
+        baseURL: BASE,
+        auth: { mode: 'cookie' },
+      }));
+      const headerClient = createHttpClient(() => ({
+        baseURL: BASE,
+        auth: { mode: 'header', getHeaders: () => Promise.resolve({}) },
+      }));
+
+      expect(cookieClient.defaults.withCredentials).toBe(true);
+      expect(headerClient.defaults.withCredentials).toBe(false);
+    });
+
+    it('adds no Authorization header in cookie mode', async () => {
+      server.use(
+        mswHttp.get(`${BASE}/echo`, ({ request }) =>
+          HttpResponse.json({ authorization: request.headers.get('authorization') }),
+        ),
+      );
+      const client = createHttpClient(() => ({
+        baseURL: BASE,
+        auth: { mode: 'cookie' },
+      }));
+
+      const res = await client.get('/echo');
+      expect(res.data.authorization).toBeNull();
+    });
+  });
+
   // critic: an invalid config (relative or non-http baseURL, or a header-auth
   // mode missing getHeaders) used to fail lazily on the first request. Surface
   // it loudly at mount instead.
