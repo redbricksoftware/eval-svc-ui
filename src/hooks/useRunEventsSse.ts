@@ -20,6 +20,16 @@ class SseFatalError extends Error {}
 /** Base reconnect backoff for transient errors (ms). */
 const SSE_RETRY_MS = 2000;
 
+/**
+ * Trailing-debounce window for coalescing cell.completed cache invalidations
+ * (EVALUI-PERF-001). Staggered model completions each arrive as a separate SSE
+ * message React Query can't batch on its own; without this, a run with K
+ * models issues up to K full GET /runs/:id/cells refetches. Collapsing bursts
+ * that land within this window into one trailing refetch keeps the cache
+ * fresh within ~1 tick of the last completion instead of after every single one.
+ */
+const CELLS_INVALIDATE_COALESCE_MS = 200;
+
 interface RunCellsCache {
   items: RunCellDTO[];
   nextCursor: string | null;
@@ -115,6 +125,23 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
     let tokenRefreshReconnects = 0;
     const MAX_TOKEN_REFRESH_RECONNECTS = 2;
 
+    // EVALUI-PERF-001: coalesce bursts of cell.completed invalidations into one
+    // trailing refetch instead of one GET /runs/:id/cells per cell.
+    let cellsInvalidateTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleCellsInvalidate = () => {
+      if (cellsInvalidateTimer !== null) return;
+      cellsInvalidateTimer = setTimeout(() => {
+        cellsInvalidateTimer = null;
+        void qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
+      }, CELLS_INVALIDATE_COALESCE_MS);
+    };
+    const cancelCellsInvalidate = () => {
+      if (cellsInvalidateTimer !== null) {
+        clearTimeout(cellsInvalidateTimer);
+        cellsInvalidateTimer = null;
+      }
+    };
+
     // Kick off the SSE connection. For header mode we resolve the auth headers
     // first so the initial (and every reconnect) request is authenticated with a
     // FRESHLY resolved token — fetchEventSource's own internal retry loop reuses
@@ -206,14 +233,19 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
             // Flip the status pill immediately for snappy UI,
             patchCellStatus(qc, runId, event.cellId, event.status);
             patchRunCounters(qc, runId, event);
-            // …then invalidate so React Query refetches the full cell record
-            // (judgeVerdict, diffSummary, capturedJson, capturedOutput,
-            // latencyMs, tokensIn/Out, costUsd, errorCode/Message) — the SSE
-            // payload only carries the headline status + deltas.
-            void qc.invalidateQueries({
-              queryKey: cacheKeys.runs.cells(runId),
-            });
+            // …then invalidate (coalesced — EVALUI-PERF-001) so React Query
+            // refetches the full cell record (judgeVerdict, diffSummary,
+            // capturedJson, capturedOutput, latencyMs, tokensIn/Out, costUsd,
+            // errorCode/Message) — the SSE payload only carries the headline
+            // status + deltas. Staggered completions within
+            // CELLS_INVALIDATE_COALESCE_MS of each other collapse into a
+            // single refetch instead of one per cell.
+            scheduleCellsInvalidate();
           } else if (event.type === 'run.completed') {
+            // A pending coalesced refetch is about to be superseded by the
+            // unconditional invalidate below — drop it rather than let it fire
+            // a redundant extra request right after.
+            cancelCellsInvalidate();
             patchRunStatus(qc, runId, event.status);
             // Force-refetch the run row to pick up the canonical counters
             // rebuilt by finalize() in the eval-svc finalize worker. The
@@ -276,6 +308,7 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
 
     return () => {
       ctrl.abort();
+      cancelCellsInvalidate();
     };
   }, [runId, enabled, config.baseURL, authSignature, qc]);
 }
