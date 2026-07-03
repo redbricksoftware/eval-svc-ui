@@ -41,7 +41,7 @@ describe('EvalAdminConsole', () => {
       ),
     );
     render(<EvalAdminConsole />, { wrapper: makeWrapper({ initialEntries: ['/'] }) });
-    expect(screen.getByRole('tab', { name: 'Test Cases' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Test Cases' })).toBeInTheDocument();
   });
 
   it('renders the list page at /', async () => {
@@ -93,7 +93,7 @@ describe('EvalAdminConsole', () => {
     render(<EvalAdminConsole />, { wrapper: makeWrapper({ initialEntries: ['/'] }) });
     // Should render the console, not the not-authorized screen
     await waitFor(() => expect(screen.queryByText(/do not have access/i)).not.toBeInTheDocument());
-    expect(screen.getByRole('tab', { name: 'Test Cases' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Test Cases' })).toBeInTheDocument();
   });
 
   it('navigates within its mount path when mounted at a non-root prefix', async () => {
@@ -191,19 +191,20 @@ describe('EvalAdminConsole', () => {
       </EvalSvcProvider>,
     );
 
-    const settingsTab = await screen.findByRole('tab', { name: 'Settings' });
-    // Not active while on the detail page.
-    expect(settingsTab).toHaveAttribute('aria-selected', 'false');
+    const settingsTab = await screen.findByRole('button', { name: 'Settings' });
+    // Not active while on the detail page — aria-current is absent, not "false"
+    // (it's route-navigation via <nav>/aria-current, not a role=tab widget).
+    expect(settingsTab).not.toHaveAttribute('aria-current');
 
     fireEvent.click(settingsTab);
     expect(currentPath).toBe('/admin/eval/settings');
-    expect(screen.getByRole('tab', { name: 'Settings' })).toHaveAttribute(
-      'aria-selected',
-      'true',
+    expect(screen.getByRole('button', { name: 'Settings' })).toHaveAttribute(
+      'aria-current',
+      'page',
     );
 
     // Going back to Test Cases resolves to the mount base, not a stripped prefix.
-    fireEvent.click(screen.getByRole('tab', { name: 'Test Cases' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Test Cases' }));
     expect(currentPath).toBe('/admin/eval');
   });
 });

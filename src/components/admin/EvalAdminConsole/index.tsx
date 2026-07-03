@@ -72,19 +72,25 @@ function TopNav() {
   // Active when the splat (the part below the mount) is the settings subroute.
   const isSettings = splat === 'settings' || splat.startsWith('settings/');
 
+  // Not a same-page tabpanel switcher — each item navigates to a distinct
+  // route (Test Cases owns index/new/:id, Settings its own subtree), so
+  // there's no single panel a tabpanel/aria-controls could point at across
+  // the transition. role="tablist"/"tab" was a WAI-ARIA tabs violation with
+  // no tabpanel, no aria-controls, no roving tabindex, and no arrow-key
+  // handler (EVALUI-XUX-001). A <nav> with aria-current="page" is the
+  // correct pattern for section-level route navigation.
   return (
-    <div
-      role="tablist"
+    <nav
       aria-label={t('console.navAriaLabel')}
       className="flex items-center border-b border-gray-200 px-4 bg-white"
     >
-      <TopNavTab active={!isSettings} onClick={() => navigate(indexPath)}>
+      <TopNavLink active={!isSettings} onClick={() => navigate(indexPath)}>
         {t('console.tabs.testCases')}
-      </TopNavTab>
-      <TopNavTab active={isSettings} onClick={() => navigate(settingsPath)}>
+      </TopNavLink>
+      <TopNavLink active={isSettings} onClick={() => navigate(settingsPath)}>
         {t('console.tabs.settings')}
-      </TopNavTab>
-    </div>
+      </TopNavLink>
+    </nav>
   );
 }
 
@@ -94,12 +100,11 @@ interface TopNavTabProps {
   children: React.ReactNode;
 }
 
-function TopNavTab({ active, onClick, children }: TopNavTabProps) {
+function TopNavLink({ active, onClick, children }: TopNavTabProps) {
   return (
     <button
-      role="tab"
       type="button"
-      aria-selected={active}
+      aria-current={active ? 'page' : undefined}
       onClick={onClick}
       className={[
         'cursor-pointer px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors',
