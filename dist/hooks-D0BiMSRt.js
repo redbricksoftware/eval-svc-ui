@@ -330,6 +330,15 @@ var SseFatalError = class extends Error {};
 /** Base reconnect backoff for transient errors (ms). */
 var SSE_RETRY_MS = 2e3;
 /**
+* Trailing-debounce window for coalescing cell.completed cache invalidations
+* (EVALUI-PERF-001). Staggered model completions each arrive as a separate SSE
+* message React Query can't batch on its own; without this, a run with K
+* models issues up to K full GET /runs/:id/cells refetches. Collapsing bursts
+* that land within this window into one trailing refetch keeps the cache
+* fresh within ~1 tick of the last completion instead of after every single one.
+*/
+var CELLS_INVALIDATE_COALESCE_MS = 200;
+/**
 * Opens an SSE stream for a run and patches the TanStack Query cache in real time.
 * - `cell.status` → updates the matching cell's status in the cells cache
 * - `cell.completed` → updates cell + increments run counters
@@ -357,6 +366,20 @@ function useRunEventsSse(runId, enabled = true) {
 		const url = `${config.baseURL}/runs/${runId}/events`;
 		let tokenRefreshReconnects = 0;
 		const MAX_TOKEN_REFRESH_RECONNECTS = 2;
+		let cellsInvalidateTimer = null;
+		const scheduleCellsInvalidate = () => {
+			if (cellsInvalidateTimer !== null) return;
+			cellsInvalidateTimer = setTimeout(() => {
+				cellsInvalidateTimer = null;
+				qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
+			}, CELLS_INVALIDATE_COALESCE_MS);
+		};
+		const cancelCellsInvalidate = () => {
+			if (cellsInvalidateTimer !== null) {
+				clearTimeout(cellsInvalidateTimer);
+				cellsInvalidateTimer = null;
+			}
+		};
 		const connect = async () => {
 			const auth = authRef.current;
 			const isHeader = auth.mode === "header";
@@ -392,8 +415,9 @@ function useRunEventsSse(runId, enabled = true) {
 					else if (event.type === "cell.completed") {
 						patchCellStatus(qc, runId, event.cellId, event.status);
 						patchRunCounters(qc, runId, event);
-						qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
+						scheduleCellsInvalidate();
 					} else if (event.type === "run.completed") {
+						cancelCellsInvalidate();
 						patchRunStatus(qc, runId, event.status);
 						qc.invalidateQueries({ queryKey: cacheKeys.runs.one(runId) });
 						qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
@@ -418,6 +442,7 @@ function useRunEventsSse(runId, enabled = true) {
 		});
 		return () => {
 			ctrl.abort();
+			cancelCellsInvalidate();
 		};
 	}, [
 		runId,
@@ -504,4 +529,4 @@ function useUpdateEvalSettings() {
 //#endregion
 export { useTestCase as _, useAddCellAndRun as a, EvalSvcContext as b, useLatestRunsForTestCases as c, useRunCells as d, useRun as f, useCreateTestCase as g, useUpdateTestCase as h, useCatalogModels as i, useLatestRunForTestCase as l, useDeleteTestCase as m, useUpdateEvalSettings as n, useRerunRun as o, useCloneTestCase as p, useRunEventsSse as r, useRerunCell as s, useEvalSettings as t, useRunHistory as u, useTestCases as v, useEvalSvc as x, cacheKeys as y };
 
-//# sourceMappingURL=hooks-DsqHe6De.js.map
+//# sourceMappingURL=hooks-D0BiMSRt.js.map
