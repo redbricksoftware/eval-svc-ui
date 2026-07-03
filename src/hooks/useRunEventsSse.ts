@@ -118,7 +118,11 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
     const ctrl = new AbortController();
     abortRef.current = ctrl;
 
-    const url = `${config.baseURL}/runs/${runId}/events`;
+    // Strip any trailing slash on baseURL so the SSE path matches axios's own
+    // baseURL+path join (a trailing-slash baseURL would otherwise yield a
+    // double slash here, EVALUI-ARCH-004). encodeURIComponent the runId so a
+    // crafted id can't smuggle extra path/query segments (EVALUI-SEC-002).
+    const url = `${config.baseURL.replace(/\/+$/, '')}/runs/${encodeURIComponent(runId)}/events`;
 
     // Bound the header-mode token-refresh reconnects so a host whose getHeaders
     // keeps returning an expired/invalid token can't spin forever (finding 02-F4).

@@ -14,7 +14,10 @@ export function useCloneTestCase() {
 
   return useMutation<TestCaseDTO, unknown, CloneTestCaseArgs>({
     mutationFn: async ({ id, name }) => {
-      const res = await http.post<TestCaseDTO>(`/test-cases/${id}/clone`, { name });
+      const res = await http.post<TestCaseDTO>(
+        `/test-cases/${encodeURIComponent(id)}/clone`,
+        { name },
+      );
       return res.data;
     },
     onSuccess: () => {

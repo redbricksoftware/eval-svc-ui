@@ -8,7 +8,7 @@ export function useRun(id: string) {
   return useQuery<RunDTO>({
     queryKey: cacheKeys.runs.one(id),
     queryFn: async () => {
-      const res = await http.get<RunDTO>(`/runs/${id}`);
+      const res = await http.get<RunDTO>(`/runs/${encodeURIComponent(id)}`);
       return res.data;
     },
     enabled: Boolean(id),

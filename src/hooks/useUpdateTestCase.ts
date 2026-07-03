@@ -14,7 +14,10 @@ export function useUpdateTestCase() {
 
   return useMutation<TestCaseDTO, unknown, UpdateTestCaseMutationArgs>({
     mutationFn: async ({ id, dto }) => {
-      const res = await http.patch<TestCaseDTO>(`/test-cases/${id}`, dto);
+      const res = await http.patch<TestCaseDTO>(
+        `/test-cases/${encodeURIComponent(id)}`,
+        dto,
+      );
       return res.data;
     },
     onSuccess: (_data, { id }) => {

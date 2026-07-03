@@ -14,7 +14,9 @@ export function useRerunCell() {
 
   return useMutation<RunCellDTO, unknown, RerunCellArgs>({
     mutationFn: async ({ runId, cellId }) => {
-      const res = await http.post<RunCellDTO>(`/runs/${runId}/cells/${cellId}/rerun`);
+      const res = await http.post<RunCellDTO>(
+        `/runs/${encodeURIComponent(runId)}/cells/${encodeURIComponent(cellId)}/rerun`,
+      );
       return res.data;
     },
     onSuccess: (_data, { runId }) => {

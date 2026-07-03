@@ -124,6 +124,49 @@ describe('useRunEventsSse', () => {
     });
   });
 
+  // EVALUI-TEST-004: a single malformed or empty SSE frame must not throw out of
+  // the message pump (which would tear down the stream) or mutate the cache.
+  it('ignores a malformed-JSON frame without throwing or mutating the cache', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    renderHook(() => useRunEventsSse('run1'), {
+      wrapper: makeWrapper({ queryClient: qc }),
+    });
+    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(1));
+
+    const onmessage = getOnMessage();
+    expect(() =>
+      act(() => {
+        onmessage?.({ data: 'not json' });
+      }),
+    ).not.toThrow();
+
+    expect(warn).toHaveBeenCalled();
+    const cache = qc.getQueryData<{ items: typeof CELL[] }>(cacheKeys.runs.cells('run1'));
+    expect(cache?.items[0].status).toBe('PENDING');
+    warn.mockRestore();
+  });
+
+  it('ignores an empty-data frame as a silent no-op', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    renderHook(() => useRunEventsSse('run1'), {
+      wrapper: makeWrapper({ queryClient: qc }),
+    });
+    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(1));
+
+    const onmessage = getOnMessage();
+    expect(() =>
+      act(() => {
+        onmessage?.({ data: '' });
+      }),
+    ).not.toThrow();
+
+    // Empty frame returns before the JSON.parse warn path.
+    expect(warn).not.toHaveBeenCalled();
+    const cache = qc.getQueryData<{ items: typeof CELL[] }>(cacheKeys.runs.cells('run1'));
+    expect(cache?.items[0].status).toBe('PENDING');
+    warn.mockRestore();
+  });
+
   it('patches cell status + run counters on cell.completed event', async () => {
     renderHook(() => useRunEventsSse('run1'), {
       wrapper: makeWrapper({ queryClient: qc }),

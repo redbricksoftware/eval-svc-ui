@@ -16,7 +16,9 @@ export function useRerunRun() {
 
   return useMutation<RerunRunResult, unknown, RerunRunArgs>({
     mutationFn: async ({ testCaseId }) => {
-      const res = await http.post<RerunRunResult>(`/test-cases/${testCaseId}/run`);
+      const res = await http.post<RerunRunResult>(
+        `/test-cases/${encodeURIComponent(testCaseId)}/run`,
+      );
       return res.data;
     },
     onSuccess: (_data, { testCaseId }) => {
