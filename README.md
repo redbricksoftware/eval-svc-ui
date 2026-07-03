@@ -21,9 +21,7 @@ react-query / react-router instances). Install the package alongside its peers:
 ```bash
 npm i @codemirror/lang-json @codemirror/lint @microsoft/fetch-event-source \
       i18next react-i18next \
-      @radix-ui/react-avatar @radix-ui/react-dialog @radix-ui/react-dropdown-menu \
-      @radix-ui/react-label @radix-ui/react-separator @radix-ui/react-slot \
-      @radix-ui/react-tabs @radix-ui/react-toast \
+      @radix-ui/react-dialog \
       @tanstack/react-query @uiw/react-codemirror \
       axios react react-dom react-hook-form react-router zod
 ```
