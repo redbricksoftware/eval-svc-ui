@@ -155,6 +155,47 @@ describe('useRunEventsSse', () => {
     expect(runCache?.totalCostUsd).toBeCloseTo(0.005);
   });
 
+  // EVALUI-PERF-001: a burst of cell.completed events (staggered model
+  // completions) must collapse into ONE cells-collection refetch, not one per
+  // event — each was issuing a full GET /runs/:id/cells to pick up a single
+  // cell's fields.
+  it('coalesces a burst of cell.completed invalidations into a single cells-query refetch', async () => {
+    vi.useFakeTimers();
+    try {
+      const invalidateSpy = vi.spyOn(qc, 'invalidateQueries');
+
+      renderHook(() => useRunEventsSse('run1'), {
+        wrapper: makeWrapper({ queryClient: qc }),
+      });
+
+      await vi.waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(1));
+      const onmessage = getOnMessage();
+      invalidateSpy.mockClear();
+
+      // Three cells finishing back-to-back within the debounce window.
+      act(() => {
+        onmessage?.({ data: JSON.stringify({ type: 'cell.completed', cellId: 'cell1', status: 'PASSED', passedDelta: 1 }) });
+        onmessage?.({ data: JSON.stringify({ type: 'cell.completed', cellId: 'cell2', status: 'PASSED', passedDelta: 1 }) });
+        onmessage?.({ data: JSON.stringify({ type: 'cell.completed', cellId: 'cell3', status: 'FAILED', failedDelta: 1 }) });
+      });
+
+      // Nothing fires until the coalescing window elapses.
+      const cellsInvalidateCalls = () =>
+        invalidateSpy.mock.calls.filter(
+          (c) => c[0]?.queryKey?.toString() === cacheKeys.runs.cells('run1').toString(),
+        );
+      expect(cellsInvalidateCalls()).toHaveLength(0);
+
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+
+      expect(cellsInvalidateCalls()).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('primes the run-header counters from a run.snapshot event on (re)subscribe', async () => {
     renderHook(() => useRunEventsSse('run1'), {
       wrapper: makeWrapper({ queryClient: qc }),
