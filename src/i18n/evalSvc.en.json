@@ -284,6 +284,7 @@
     "judgeModelRequired": "A judge model ID is required.",
     "judgeModelPlaceholder": "claude-sonnet-4-6",
     "ollamaUrlLabel": "Base URL",
+    "ollamaUrlPlaceholder": "http://localhost:11434",
     "anthropicKeyLabel": "Anthropic API key",
     "openaiKeyLabel": "OpenAI API key",
     "geminiKeyLabel": "Gemini API key",

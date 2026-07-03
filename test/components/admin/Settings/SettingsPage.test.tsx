@@ -114,6 +114,53 @@ describe('SettingsPage', () => {
     expect(screen.queryByText(/Request failed with status code 400/i)).toBeNull();
   });
 
+  // EVALUI-TEST-009: the Ollama base URL round-trip is SSRF-relevant (it drives
+  // the eval-svc Ollama probe), so pin that an edit lands in the PATCH body and
+  // that emptying a stored value clears it to null.
+  it('includes ollamaBaseUrl in the PATCH body when edited', async () => {
+    let patched: Record<string, unknown> | null = null;
+    server.use(
+      http.get(`${baseUrl}/settings`, () => HttpResponse.json(settings)),
+      http.patch(`${baseUrl}/settings`, async ({ request }) => {
+        patched = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...settings, ...patched });
+      }),
+    );
+    render(<SettingsPage />, { wrapper: makeWrapper() });
+    await screen.findByDisplayValue('claude-sonnet-4-6');
+
+    const ollamaInput = screen.getByPlaceholderText('http://localhost:11434');
+    fireEvent.change(ollamaInput, {
+      target: { value: 'http://ollama.internal:11434' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => expect(patched).not.toBeNull());
+    expect(patched!.ollamaBaseUrl).toBe('http://ollama.internal:11434');
+  });
+
+  it('clears ollamaBaseUrl to null when a stored value is emptied', async () => {
+    const stored = { ...settings, ollamaBaseUrl: 'http://ollama.internal:11434' };
+    let patched: Record<string, unknown> | null = null;
+    server.use(
+      http.get(`${baseUrl}/settings`, () => HttpResponse.json(stored)),
+      http.patch(`${baseUrl}/settings`, async ({ request }) => {
+        patched = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...stored, ...patched });
+      }),
+    );
+    render(<SettingsPage />, { wrapper: makeWrapper() });
+
+    const ollamaInput = (await screen.findByDisplayValue(
+      'http://ollama.internal:11434',
+    )) as HTMLInputElement;
+    fireEvent.change(ollamaInput, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => expect(patched).not.toBeNull());
+    expect(patched!.ollamaBaseUrl).toBeNull();
+  });
+
   it('does not PATCH at all when the judge model id is empty', async () => {
     let patchCount = 0;
     let patched: Record<string, unknown> | null = null;
