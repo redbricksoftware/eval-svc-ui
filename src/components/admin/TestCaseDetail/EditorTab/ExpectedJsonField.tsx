@@ -53,19 +53,25 @@ export function ExpectedJsonField({
           {t('expectedJson.agentHelper')}
         </div>
       ) : (
-        <Controller
-          name="expectedJson"
-          control={control}
-          render={({ field }) => (
-            <ExpectedJsonEditor
-              value={field.value}
-              onChange={field.onChange}
-              disabled={disabled}
-              setError={setError}
-              clearErrors={clearErrors}
-            />
-          )}
-        />
+        // The <label> above has no htmlFor and JsonEditor (CodeMirror) doesn't
+        // forward arbitrary DOM props, so the editable region would otherwise
+        // have no accessible name (EVALUI-XUX-002). Label it via a wrapping
+        // group instead, mirroring InputDataField's JSON-mode fix (N9).
+        <div role="group" aria-label={t('expectedJson.label')}>
+          <Controller
+            name="expectedJson"
+            control={control}
+            render={({ field }) => (
+              <ExpectedJsonEditor
+                value={field.value}
+                onChange={field.onChange}
+                disabled={disabled}
+                setError={setError}
+                clearErrors={clearErrors}
+              />
+            )}
+          />
+        </div>
       )}
 
       <FieldError message={translateFieldError(t, errors.expectedJson?.message)} />
