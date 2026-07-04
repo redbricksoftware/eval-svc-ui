@@ -662,4 +662,90 @@ describe('TestCaseEditor', () => {
       expect(screen.queryByText('A gold reference is required for Text Close mode')).toBeNull();
     });
   });
+
+  // EVALUI-BUG-003: the EvalPrompt field hides itself for programmatic-only
+  // JSON modes (evalTypeShowsEvalPrompt === false), but toDto used to forward
+  // `evalPrompt` unconditionally. So switching a hydrated judge/RUBRIC/TEXT_CLOSE
+  // eval to a programmatic-only type left the now-hidden evalPrompt value in
+  // form state and shipped it to the server for a test case that doesn't use it
+  // (a stale/misleading persist, or a server rejection if the backend enforces
+  // evalPrompt-must-be-null). toDto must drop evalPrompt for eval types that do
+  // not surface the field, mirroring the expectedText treatment.
+  describe('eval-type switch drops a stale hidden evalPrompt (EVALUI-BUG-003)', () => {
+    it('does not submit a retained evalPrompt after switching a judge eval to a programmatic-only JSON type', async () => {
+      const judgeCase = {
+        ...existingTestCase,
+        evalType: EvalTypeENUM.JSON_REQUIRED_CLOSE,
+        expectedJson: { foo: 'bar' },
+        evalPrompt: 'Grade the closeness strictly.',
+      };
+      let patchedBody: Record<string, unknown> | null = null;
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+        http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(judgeCase)),
+        http.patch(`${baseUrl}/test-cases/tc-1`, async ({ request }) => {
+          patchedBody = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json({ ...judgeCase, ...patchedBody }, { status: 200 });
+        }),
+      );
+      render(
+        <TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={vi.fn()} />,
+        { wrapper: makeWrapper() },
+      );
+
+      // Hydrated as a judge type → the EvalPrompt field is visible with the
+      // stale value that must not survive a switch to a type that hides it.
+      await screen.findByDisplayValue('existing');
+      expect(screen.getByRole('textbox', { name: /eval prompt/i })).toHaveValue(
+        'Grade the closeness strictly.',
+      );
+
+      // Switch to JSON Exact (programmatic-only) → the EvalPrompt field hides,
+      // but expectedJson stays required/visible and retains its hydrated value.
+      fireEvent.click(screen.getByRole('radio', { name: /^JSON Exact:/i }));
+      await waitFor(() =>
+        expect(screen.queryByRole('textbox', { name: /eval prompt/i })).toBeNull(),
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      // Pre-fix: the retained 'Grade the closeness strictly.' would ship in the
+      // PATCH body. Post-fix: toDto drops evalPrompt for a type that doesn't use
+      // it, while the still-applicable expectedJson is retained.
+      await waitFor(() => expect(patchedBody).not.toBeNull());
+      expect(patchedBody).not.toHaveProperty('evalPrompt');
+      expect(patchedBody).toHaveProperty('expectedJson');
+    });
+
+    it('still submits evalPrompt for eval types that surface the field (RUBRIC)', async () => {
+      const rubricCase = {
+        ...existingTestCase,
+        evalType: EvalTypeENUM.RUBRIC,
+        expectedJson: null,
+        evalPrompt: 'Grade against the rubric.',
+      };
+      let patchedBody: Record<string, unknown> | null = null;
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+        http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(rubricCase)),
+        http.patch(`${baseUrl}/test-cases/tc-1`, async ({ request }) => {
+          patchedBody = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json({ ...rubricCase, ...patchedBody }, { status: 200 });
+        }),
+      );
+      render(
+        <TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={vi.fn()} />,
+        { wrapper: makeWrapper() },
+      );
+
+      const evalPromptInput = await screen.findByRole('textbox', { name: /eval prompt/i });
+      // Make the form dirty without changing the (still-applicable) eval type.
+      fireEvent.change(evalPromptInput, { target: { value: 'Grade against the rubric, strictly.' } });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(patchedBody).not.toBeNull());
+      expect(patchedBody).toHaveProperty('evalPrompt', 'Grade against the rubric, strictly.');
+    });
+  });
 });
