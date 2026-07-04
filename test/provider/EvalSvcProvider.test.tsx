@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { http as mswHttp, HttpResponse } from 'msw';
+import axios from 'axios';
 import React from 'react';
 import { server } from '../setup';
 import { EvalSvcProvider } from '../../src/provider/EvalSvcProvider';
@@ -362,6 +363,64 @@ describe('EvalSvcProvider', () => {
       expect(() =>
         renderWith({ baseURL: 'https://example.com/api', auth: { mode: 'cookie' } }),
       ).not.toThrow();
+    });
+  });
+
+  // EVALUI-SEC-003: the response interceptor must scrub the injected bearer
+  // header (and request body) from the error before handing it to the host's
+  // onError sink, which commonly forwards to console/Sentry/Datadog.
+  describe('response interceptor — credential scrubbing (EVALUI-SEC-003)', () => {
+    const BASE = 'http://test.local/api';
+
+    it('redacts the Authorization header from the error passed to onError, once', async () => {
+      server.use(
+        mswHttp.post(`${BASE}/boom`, () =>
+          HttpResponse.json({ message: 'kaboom' }, { status: 500 }),
+        ),
+      );
+
+      let received: unknown;
+      const onError = vi.fn((e: unknown) => {
+        received = e;
+      });
+      const client = createHttpClient(() => ({
+        baseURL: BASE,
+        auth: { mode: 'header', getHeaders: () => Promise.resolve({ Authorization: 'Bearer super-secret-token' }) },
+        onError,
+      }));
+
+      await expect(client.post('/boom', { field: 'value' })).rejects.toBeDefined();
+
+      expect(onError).toHaveBeenCalledTimes(1);
+      const err = received as { config: { headers: Record<string, unknown>; data: unknown } };
+      const authValue = err.config.headers.Authorization ?? err.config.headers.authorization;
+      expect(authValue).toBe('[redacted]');
+      expect(err.config.data).toBe('[redacted]');
+      // The token never appears anywhere in the serialized error.
+      expect(JSON.stringify(err)).not.toContain('super-secret-token');
+      // Still a usable axios error for hosts that branch on it.
+      expect(axios.isAxiosError(received)).toBe(true);
+    });
+
+    it('passes non-axios rejections through unchanged', async () => {
+      let received: unknown;
+      const onError = vi.fn((e: unknown) => {
+        received = e;
+      });
+      const client = createHttpClient(() => ({
+        baseURL: BASE,
+        auth: { mode: 'cookie' },
+        onError,
+      }));
+      // Force a non-axios rejection out of the request interceptor.
+      client.interceptors.request.use(() => {
+        throw new Error('boom-non-axios');
+      });
+
+      await expect(client.get('/whatever')).rejects.toBeDefined();
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(received).toBeInstanceOf(Error);
+      expect((received as Error).message).toBe('boom-non-axios');
     });
   });
 });

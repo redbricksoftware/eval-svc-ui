@@ -1,6 +1,7 @@
 import type { AxiosInstance } from 'axios';
 import axios from 'axios';
 import type { EvalSvcConfig } from './config';
+import { scrubError } from '../errors/scrubError';
 
 export function createHttpClient(getConfig: () => EvalSvcConfig): AxiosInstance {
   // baseURL + withCredentials are fixed at creation time: the provider rebuilds
@@ -43,7 +44,10 @@ export function createHttpClient(getConfig: () => EvalSvcConfig): AxiosInstance 
       // 4xx domain errors handled by parseEvalSvcError at the call site.
       // 5xx / network calls onError so the host can toast.
       if (status === undefined || status >= 500) {
-        getConfig().onError?.(err);
+        // Scrub credential-bearing fields (injected bearer header, request body)
+        // before handing the error to the host sink, which may log/telemeter it.
+        // The raw error is still rejected to the call site for parseEvalSvcError.
+        getConfig().onError?.(scrubError(err));
       }
       return Promise.reject(err);
     },
