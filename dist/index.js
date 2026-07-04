@@ -483,7 +483,6 @@ function registerEvalSvcI18n(instance = i18next) {
 }
 //#endregion
 //#region src/provider/EvalSvcProvider.tsx
-registerEvalSvcI18n();
 function createDefaultQueryClient() {
 	return new QueryClient({ defaultOptions: {
 		queries: {
@@ -494,6 +493,7 @@ function createDefaultQueryClient() {
 	} });
 }
 function EvalSvcProvider({ config, queryClient, children }) {
+	registerEvalSvcI18n();
 	validateEvalSvcConfig(config);
 	const configRef = useRef(config);
 	useLayoutEffect(() => {
