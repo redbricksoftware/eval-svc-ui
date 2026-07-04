@@ -7,13 +7,6 @@ import { createHttpClient } from './http';
 import { EvalSvcContext, type EvalSvcContextValue } from './evalSvcContext';
 import { registerEvalSvcI18n } from '../i18n';
 
-// Register the evalSvc i18n namespace on the host's shared i18next instance as
-// soon as this module loads. eval-svc-ui doesn't own an i18next instance
-// (react-i18next is a peerDependency); it attaches its English bundle to the
-// singleton the host already initialized. Idempotent + non-destructive, so the
-// host can still override individual keys / add locales.
-registerEvalSvcI18n();
-
 function createDefaultQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
@@ -30,6 +23,18 @@ export interface EvalSvcProviderProps {
 }
 
 export function EvalSvcProvider({ config, queryClient, children }: EvalSvcProviderProps) {
+  // Register the evalSvc i18n namespace on the host's shared i18next instance
+  // during render (NOT at module import time, and NOT in a useEffect).
+  // eval-svc-ui doesn't own an i18next instance (react-i18next is a
+  // peerDependency); it attaches its English bundle to the singleton the host
+  // already initialized. Doing this at import time crashes on a host whose
+  // i18next isn't initialized yet (e.g. async i18next init — WEB-PERF-002),
+  // since addResourceBundle doesn't exist pre-init. Doing it in a useEffect
+  // would render children with raw translation keys for one pass before the
+  // bundle lands. Rendering here is safe every mount: addResourceBundle is
+  // idempotent and non-clobbering (deep=true, overwrite=false).
+  registerEvalSvcI18n();
+
   // Fail loudly at mount on a malformed config instead of lazily on first request.
   validateEvalSvcConfig(config);
 

@@ -3,11 +3,13 @@ import { render, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { http as mswHttp, HttpResponse } from 'msw';
 import axios from 'axios';
+import i18next from 'i18next';
 import React from 'react';
 import { server } from '../setup';
 import { EvalSvcProvider } from '../../src/provider/EvalSvcProvider';
 import { createHttpClient } from '../../src/provider/http';
 import { useEvalSvc } from '../../src/provider/evalSvcContext';
+import { EVAL_SVC_I18N_NS } from '../../src/i18n';
 import type { EvalSvcContextValue } from '../../src/provider/evalSvcContext';
 import type { EvalSvcConfig } from '../../src/provider/config';
 
@@ -41,6 +43,19 @@ describe('EvalSvcProvider', () => {
   it('renders children', () => {
     const { getByText } = render(wrap(<div>kid</div>));
     expect(getByText('kid')).toBeInTheDocument();
+  });
+
+  // WEB-PERF-002 host-compat: registerEvalSvcI18n() used to run at MODULE
+  // TOP LEVEL (import time), which throws on an uninitialized host i18next
+  // instance (see test/i18n/moduleImportSideEffect.test.ts). The fix moves the
+  // call into the component body so it fires at render time instead — every
+  // mount must still register the bundle, since that's what makes rendering
+  // work before the host has pre-registered it itself.
+  it('registers the evalSvc i18n bundle at render, not merely at module import', () => {
+    const spy = vi.spyOn(i18next, 'addResourceBundle');
+    render(wrap(<div>kid</div>));
+    expect(spy).toHaveBeenCalledWith('en', EVAL_SVC_I18N_NS, expect.any(Object), true, false);
+    spy.mockRestore();
   });
 
   // MEDIUM: a module-level singleton QueryClient meant two independently-mounted
