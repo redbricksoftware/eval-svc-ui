@@ -13,6 +13,7 @@ import { CloneDialog } from './CloneDialog';
 import {
   testCaseEditSchema,
   evalTypeIsTextEval,
+  evalTypeShowsEvalPrompt,
   type TestCaseEditForm,
 } from './test-case-zod-schema';
 import { EvalTypePicker } from './EvalTypePicker';
@@ -189,7 +190,18 @@ export function TestCaseEditor({
   const toDto = (data: TestCaseEditForm) => ({
     ...data,
     description: data.description ?? undefined,
-    evalPrompt: data.evalPrompt ?? undefined,
+    // EvalPromptField hides itself for programmatic-only JSON modes
+    // (evalTypeShowsEvalPrompt === false). A value retained from an earlier
+    // judge/RUBRIC/TEXT_CLOSE selection would otherwise be shipped for a test
+    // case that doesn't use it — the same hidden-field-retention class as
+    // expectedJson (EVALUI-BUG-001) / expectedText, but the schema has no
+    // "must be null" rule for evalPrompt in programmatic modes, so nothing
+    // blocks the stale value at submit time. Drop it unless the current eval
+    // type surfaces the field, mirroring the expectedText treatment below
+    // (EVALUI-BUG-003).
+    evalPrompt: evalTypeShowsEvalPrompt(data.evalType)
+      ? data.evalPrompt ?? undefined
+      : undefined,
     expectedJson: data.expectedJson ?? undefined,
     // Only TEXT_CLOSE carries a gold reference; for every other eval type drop
     // any stale value so a type-switch can't ship an expectedText the backend
