@@ -1,3 +1,4 @@
+import { default as React } from 'react';
 export interface CloneDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -10,5 +11,5 @@ export interface CloneDialogProps {
  * untranslatable, unstylable `window.prompt()` previously used. Built on the
  * existing @radix-ui/react-dialog peer dependency for focus trapping + a11y.
  */
-export declare function CloneDialog({ open, onOpenChange, defaultName, pending, onConfirm, }: CloneDialogProps): import("react/jsx-runtime").JSX.Element;
+export declare function CloneDialog({ open, onOpenChange, defaultName, pending, onConfirm, }: CloneDialogProps): React.JSX.Element;
 //# sourceMappingURL=CloneDialog.d.ts.map
