@@ -40,7 +40,7 @@ var REDACTED = "[redacted]";
 * header onto every request, and cookies / API keys can ride along too. Matched
 * case-insensitively.
 */
-var SENSITIVE_HEADERS = new Set([
+var SENSITIVE_HEADERS = /* @__PURE__ */ new Set([
 	"authorization",
 	"proxy-authorization",
 	"cookie",
@@ -1048,12 +1048,14 @@ var r = (t, r, o) => {
 		const s = get(o, r);
 		t.setCustomValidity(s && s.message || ""), t.reportValidity();
 	}
-}, o = (e, t) => {
+};
+var o = (e, t) => {
 	for (const o in t.fields) {
 		const s = t.fields[o];
 		s && s.ref && "reportValidity" in s.ref ? r(s.ref, o, e) : s && s.refs && s.refs.forEach((t) => r(t, o, e));
 	}
-}, s$1 = (r, s) => {
+};
+var s$1 = (r, s) => {
 	s.shouldUseNativeValidation && o(r, s);
 	const n = {};
 	for (const o in r) {
@@ -1064,7 +1066,8 @@ var r = (t, r, o) => {
 		} else set(n, o, f);
 	}
 	return n;
-}, i$1 = (e, t) => {
+};
+var i$1 = (e, t) => {
 	const r = n(t).replace(/[.*+?^${}()|\\]/g, "\\$&");
 	return e.some((e) => n(e).match(`^${r}\\.\\d+`));
 };
@@ -1176,13 +1179,13 @@ var _parse = (_Err) => (schema, value, _ctx, _params) => {
 	}, ctx);
 	if (result instanceof Promise) throw new $ZodAsyncError();
 	if (result.issues.length) {
-		const e = new (_params?.Err ?? _Err)(result.issues.map((iss) => finalizeIssue(iss, ctx, config())));
+		const e = new ((_params?.Err) ?? _Err)(result.issues.map((iss) => finalizeIssue(iss, ctx, config())));
 		captureStackTrace(e, _params?.callee);
 		throw e;
 	}
 	return result.value;
 };
-var parse = /* @__PURE__ */ _parse($ZodRealError);
+var parse = /* @__PURE__*/ _parse($ZodRealError);
 var _parseAsync = (_Err) => async (schema, value, _ctx, params) => {
 	const ctx = _ctx ? {
 		..._ctx,
@@ -1194,13 +1197,13 @@ var _parseAsync = (_Err) => async (schema, value, _ctx, params) => {
 	}, ctx);
 	if (result instanceof Promise) result = await result;
 	if (result.issues.length) {
-		const e = new (params?.Err ?? _Err)(result.issues.map((iss) => finalizeIssue(iss, ctx, config())));
+		const e = new ((params?.Err) ?? _Err)(result.issues.map((iss) => finalizeIssue(iss, ctx, config())));
 		captureStackTrace(e, params?.callee);
 		throw e;
 	}
 	return result.value;
 };
-var parseAsync = /* @__PURE__ */ _parseAsync($ZodRealError);
+var parseAsync = /* @__PURE__*/ _parseAsync($ZodRealError);
 //#endregion
 //#region node_modules/@hookform/resolvers/zod/dist/zod.mjs
 function t() {
@@ -1424,7 +1427,7 @@ var modelSelection = z.object({
 	modelId: z.string().min(1).max(200)
 });
 /** Eval types that use only programmatic comparison — no judge required. */
-var PROGRAMMATIC_ONLY = new Set([
+var PROGRAMMATIC_ONLY = /* @__PURE__ */ new Set([
 	EvalTypeENUM.JSON_EXACT,
 	EvalTypeENUM.JSON_SCHEMA_ONLY,
 	EvalTypeENUM.JSON_REQUIRED_EXACT
@@ -1435,9 +1438,9 @@ var PROGRAMMATIC_ONLY = new Set([
 * prompt's requirements; TEXT_CLOSE grades against a gold expectedText (the
 * dedicated gold-text editor is a follow-up).
 */
-var TEXT_EVAL_TYPES = new Set([EvalTypeENUM.RUBRIC, EvalTypeENUM.TEXT_CLOSE]);
+var TEXT_EVAL_TYPES = /* @__PURE__ */ new Set([EvalTypeENUM.RUBRIC, EvalTypeENUM.TEXT_CLOSE]);
 /** Eval types that require a judge (evalPrompt is required). */
-var REQUIRES_JUDGE = new Set([
+var REQUIRES_JUDGE = /* @__PURE__ */ new Set([
 	EvalTypeENUM.JSON_REQUIRED_CLOSE,
 	EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE,
 	EvalTypeENUM.RUBRIC
@@ -1556,6 +1559,7 @@ function EvalTypePicker({ value, onChange, disabled = false }) {
 		children: EVAL_TYPES.map((type, idx) => {
 			const isSelected = value === type;
 			const label = t(`evalTypePicker.labels.${type}`);
+			const description = t(`evalTypePicker.descriptions.${type}`);
 			return /* @__PURE__ */ jsx("button", {
 				ref: (el) => {
 					radioRefs.current[type] = el;
@@ -1565,7 +1569,7 @@ function EvalTypePicker({ value, onChange, disabled = false }) {
 				"aria-checked": isSelected,
 				"aria-label": t("evalTypePicker.optionAria", {
 					label,
-					description: t(`evalTypePicker.descriptions.${type}`)
+					description
 				}),
 				tabIndex: idx === tabStopIdx ? 0 : -1,
 				disabled,
@@ -2132,7 +2136,10 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 				id: effectiveId,
 				dto: toDto(data)
 			});
-			else setCreatedId((await createMutation.mutateAsync(toDto(data))).id);
+			else {
+				const created = await createMutation.mutateAsync(toDto(data));
+				setCreatedId(created.id);
+			}
 			setSaveState("saved");
 			if (saveResetTimerRef.current) clearTimeout(saveResetTimerRef.current);
 			saveResetTimerRef.current = setTimeout(() => {
@@ -2387,7 +2394,8 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 					value: tagsText,
 					onChange: (e) => {
 						setTagsText(e.target.value);
-						setValue("tags", e.target.value.split(",").map((tag) => tag.trim()).filter(Boolean), {
+						const tags = e.target.value.split(",").map((tag) => tag.trim()).filter(Boolean);
+						setValue("tags", tags, {
 							shouldValidate: true,
 							shouldDirty: true
 						});
@@ -4886,7 +4894,8 @@ function SettingsPage() {
 		if (judgeProvider !== data.judgeModelProvider) patch.judgeModelProvider = judgeProvider;
 		const trimmedJudgeModelId = judgeModelId.trim();
 		if (trimmedJudgeModelId !== data.judgeModelId) patch.judgeModelId = trimmedJudgeModelId;
-		if (ollamaBaseUrl !== (data.ollamaBaseUrl ?? "")) patch.ollamaBaseUrl = ollamaBaseUrl || null;
+		const currentOllama = data.ollamaBaseUrl ?? "";
+		if (ollamaBaseUrl !== currentOllama) patch.ollamaBaseUrl = ollamaBaseUrl || null;
 		const keyPatchValue = (s) => {
 			if (s.pending === null) return void 0;
 			if (s.pending === CLEAR_SENTINEL) return null;

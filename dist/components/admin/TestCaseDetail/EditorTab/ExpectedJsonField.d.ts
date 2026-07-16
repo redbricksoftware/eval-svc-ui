@@ -9,5 +9,5 @@ export interface ExpectedJsonFieldProps {
     setError: UseFormSetError<TestCaseEditForm>;
     clearErrors: UseFormClearErrors<TestCaseEditForm>;
 }
-export declare function ExpectedJsonField({ control, errors, evalType, disabled, setError, clearErrors, }: ExpectedJsonFieldProps): import("react/jsx-runtime").JSX.Element;
+export declare function ExpectedJsonField({ control, errors, evalType, disabled, setError, clearErrors, }: ExpectedJsonFieldProps): import("react").JSX.Element;
 //# sourceMappingURL=ExpectedJsonField.d.ts.map

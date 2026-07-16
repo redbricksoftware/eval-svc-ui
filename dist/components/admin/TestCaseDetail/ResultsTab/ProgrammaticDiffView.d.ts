@@ -1,3 +1,4 @@
+import { default as React } from 'react';
 export interface DiffSummary {
     missingKeys: string[];
     extraKeys: string[];
@@ -8,5 +9,5 @@ export interface ProgrammaticDiffViewProps {
     capturedJson: unknown;
     diffSummary: DiffSummary | null;
 }
-export declare function ProgrammaticDiffView({ expectedJson, capturedJson, diffSummary, }: ProgrammaticDiffViewProps): import("react/jsx-runtime").JSX.Element;
+export declare function ProgrammaticDiffView({ expectedJson, capturedJson, diffSummary, }: ProgrammaticDiffViewProps): React.JSX.Element;
 //# sourceMappingURL=ProgrammaticDiffView.d.ts.map

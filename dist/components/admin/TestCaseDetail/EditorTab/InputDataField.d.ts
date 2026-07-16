@@ -3,5 +3,5 @@ export interface InputDataFieldProps {
     onChange: (value: string) => void;
     disabled?: boolean;
 }
-export declare function InputDataField({ value, onChange, disabled }: InputDataFieldProps): import("react/jsx-runtime").JSX.Element;
+export declare function InputDataField({ value, onChange, disabled }: InputDataFieldProps): import("react").JSX.Element;
 //# sourceMappingURL=InputDataField.d.ts.map

@@ -1,3 +1,4 @@
+import { default as React } from 'react';
 export interface EvalAdminConsoleProps {
     /**
      * When provided and `false`, renders <NotAuthorized />.
@@ -5,5 +6,5 @@ export interface EvalAdminConsoleProps {
      */
     requirePermission?: boolean;
 }
-export declare function EvalAdminConsole(props: EvalAdminConsoleProps): import("react/jsx-runtime").JSX.Element;
+export declare function EvalAdminConsole(props: EvalAdminConsoleProps): React.JSX.Element;
 //# sourceMappingURL=index.d.ts.map

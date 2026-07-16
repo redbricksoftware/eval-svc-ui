@@ -7,5 +7,5 @@ export interface JudgeVerdictViewProps {
     judgeModel?: string;
     errorCode?: string | null;
 }
-export declare function JudgeVerdictView({ verdict, judgeModel, errorCode }: JudgeVerdictViewProps): import("react/jsx-runtime").JSX.Element;
+export declare function JudgeVerdictView({ verdict, judgeModel, errorCode }: JudgeVerdictViewProps): import("react").JSX.Element;
 //# sourceMappingURL=JudgeVerdictView.d.ts.map
