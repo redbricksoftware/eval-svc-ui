@@ -107,6 +107,7 @@ export declare const evalSvcEnResources: {
             saveAndRunFailed: string;
             cloneFailed: string;
             savedButRunFailed: string;
+            loadFailed: string;
         };
         status: {
             unsaved: string;
@@ -115,6 +116,7 @@ export declare const evalSvcEnResources: {
         };
         beforeUnloadPrompt: string;
         loading: string;
+        retry: string;
     };
     evalTypePicker: {
         evalTypeLabel: string;
@@ -185,6 +187,12 @@ export declare const evalSvcEnResources: {
         description: string;
         nameLabel: string;
         copyOfPrefix: string;
+        cancel: string;
+        confirm: string;
+    };
+    discardDialog: {
+        title: string;
+        description: string;
         cancel: string;
         confirm: string;
     };
