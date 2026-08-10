@@ -10,8 +10,25 @@ import { EvalSvcProvider } from '../../../src/provider/EvalSvcProvider';
 
 // Stub all tab components to keep console tests focused on routing/navigation
 vi.mock('../../../src/components/admin/TestCaseDetail/EditorTab/index', () => ({
-  EditorTab: ({ mode, testCaseId }: { mode: string; testCaseId?: string }) => (
-    <div data-testid="editor-tab">Editor stub — {mode} {testCaseId ?? 'new'}</div>
+  EditorTab: ({
+    mode,
+    testCaseId,
+    onDirtyChange,
+  }: {
+    mode: string;
+    testCaseId?: string;
+    onDirtyChange?: (dirty: boolean) => void;
+  }) => (
+    <div data-testid="editor-tab">
+      Editor stub — {mode} {testCaseId ?? 'new'}
+      <button
+        type="button"
+        data-testid="editor-make-dirty"
+        onClick={() => onDirtyChange?.(true)}
+      >
+        Make dirty
+      </button>
+    </div>
   ),
 }));
 
@@ -206,5 +223,70 @@ describe('EvalAdminConsole', () => {
     // Going back to Test Cases resolves to the mount base, not a stripped prefix.
     fireEvent.click(screen.getByRole('button', { name: 'Test Cases' }));
     expect(currentPath).toBe('/admin/eval');
+  });
+
+  // 3-3: the top nav navigates away from the detail route with a plain
+  // navigate() — another in-app transition beforeunload never sees, so a dirty
+  // editor's edits used to disappear silently.
+  describe('unsaved-changes guard on the top nav (3-3)', () => {
+    function renderConsoleAtDetail() {
+      server.use(
+        http.get('http://test.local/api/test-cases', () =>
+          HttpResponse.json({ items: [], nextCursor: null }),
+        ),
+        http.get('http://test.local/api/test-cases/:id/runs', () =>
+          HttpResponse.json({ items: [], nextCursor: null }),
+        ),
+      );
+      let currentPath = '';
+      function LocationReader() {
+        const loc = useLocation();
+        currentPath = loc.pathname;
+        return null;
+      }
+      render(
+        <EvalSvcProvider config={TEST_CONFIG} queryClient={makeQueryClient()}>
+          <MemoryRouter initialEntries={['/admin/eval/tc-abc']}>
+            <Routes>
+              <Route
+                path="/admin/eval/*"
+                element={
+                  <>
+                    <EvalAdminConsole />
+                    <LocationReader />
+                  </>
+                }
+              />
+            </Routes>
+          </MemoryRouter>
+        </EvalSvcProvider>,
+      );
+      return { path: () => currentPath };
+    }
+
+    it('confirms before leaving a dirty editor via the top nav', async () => {
+      const { path } = renderConsoleAtDetail();
+      fireEvent.click(await screen.findByTestId('editor-make-dirty'));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+      expect(screen.getByTestId('discard-confirm')).toBeInTheDocument();
+      expect(path()).toBe('/admin/eval/tc-abc');
+
+      fireEvent.click(screen.getByTestId('discard-cancel'));
+      expect(path()).toBe('/admin/eval/tc-abc');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+      fireEvent.click(screen.getByTestId('discard-confirm'));
+      expect(path()).toBe('/admin/eval/settings');
+    });
+
+    it('does not confirm when the editor is pristine', async () => {
+      const { path } = renderConsoleAtDetail();
+      await screen.findByTestId('editor-tab');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+      expect(screen.queryByTestId('discard-confirm')).toBeNull();
+      expect(path()).toBe('/admin/eval/settings');
+    });
   });
 });

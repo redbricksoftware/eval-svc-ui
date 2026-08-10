@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { makeWrapper } from '../../test-utils';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { makeQueryClient, makeWrapper, TEST_CONFIG } from '../../test-utils';
+import { EvalSvcProvider } from '../../../src/provider/EvalSvcProvider';
 import { TestCaseDetailPage } from '../../../src/components/admin/TestCaseDetail/TestCaseDetailPage';
 
 // Mock useLatestRunForTestCase
@@ -29,10 +31,12 @@ vi.mock('../../../src/components/admin/TestCaseDetail/EditorTab/index', () => {
     testCaseId,
     mode,
     onSaveAndRun,
+    onDirtyChange,
   }: {
     testCaseId: string | undefined;
     mode: string;
     onSaveAndRun: (runId: string, tcId: string) => void;
+    onDirtyChange?: (dirty: boolean) => void;
   }) => {
     const [draft, setDraft] = React.useState('');
     return (
@@ -45,6 +49,20 @@ vi.mock('../../../src/components/admin/TestCaseDetail/EditorTab/index', () => {
         />
         <button type="button" onClick={() => onSaveAndRun('run-from-save', testCaseId ?? 'new-id')}>
           Trigger save and run
+        </button>
+        <button
+          type="button"
+          data-testid="editor-make-dirty"
+          onClick={() => onDirtyChange?.(true)}
+        >
+          Make dirty
+        </button>
+        <button
+          type="button"
+          data-testid="editor-make-clean"
+          onClick={() => onDirtyChange?.(false)}
+        >
+          Make clean
         </button>
       </div>
     );
@@ -238,5 +256,79 @@ describe('TestCaseDetailPage', () => {
     fireEvent.click(screen.getByTestId('results-rerun-all'));
 
     expect(screen.getByText(/Results stub — run-from-rerun-all/)).toBeInTheDocument();
+  });
+
+  // 3-3: beforeunload does not fire on SPA navigation, so the in-page Back
+  // link discarded unsaved edits silently. The page now confirms first, and
+  // re-publishes the editor's dirty state so the host can block route-level
+  // navigation of its own.
+  describe('unsaved-changes navigation guard (3-3)', () => {
+    function renderInRouter(props: Partial<React.ComponentProps<typeof TestCaseDetailPage>> = {}) {
+      return render(
+        <EvalSvcProvider config={TEST_CONFIG} queryClient={makeQueryClient()}>
+          <MemoryRouter initialEntries={['/admin/eval/tc1']}>
+            <Routes>
+              <Route path="/admin/eval" element={<div data-testid="list-page">List</div>} />
+              <Route
+                path="/admin/eval/:id"
+                element={<TestCaseDetailPage testCaseId="tc1" {...props} />}
+              />
+            </Routes>
+          </MemoryRouter>
+        </EvalSvcProvider>,
+      );
+    }
+
+    it('navigates straight away when the editor is pristine', () => {
+      renderInRouter();
+      fireEvent.click(screen.getByRole('link', { name: /back to test cases list/i }));
+      expect(screen.getByTestId('list-page')).toBeInTheDocument();
+    });
+
+    it('asks for confirmation instead of navigating when the editor is dirty', () => {
+      renderInRouter();
+      fireEvent.click(screen.getByTestId('editor-make-dirty'));
+      fireEvent.click(screen.getByRole('link', { name: /back to test cases list/i }));
+
+      expect(screen.getByTestId('discard-confirm')).toBeInTheDocument();
+      expect(screen.queryByTestId('list-page')).toBeNull();
+    });
+
+    it('keeps the user on the page when the discard prompt is dismissed', () => {
+      renderInRouter();
+      fireEvent.click(screen.getByTestId('editor-make-dirty'));
+      fireEvent.click(screen.getByRole('link', { name: /back to test cases list/i }));
+      fireEvent.click(screen.getByTestId('discard-cancel'));
+
+      expect(screen.queryByTestId('list-page')).toBeNull();
+      expect(screen.getByTestId('editor-tab')).toBeInTheDocument();
+    });
+
+    it('navigates once the discard is confirmed', () => {
+      renderInRouter();
+      fireEvent.click(screen.getByTestId('editor-make-dirty'));
+      fireEvent.click(screen.getByRole('link', { name: /back to test cases list/i }));
+      fireEvent.click(screen.getByTestId('discard-confirm'));
+
+      expect(screen.getByTestId('list-page')).toBeInTheDocument();
+    });
+
+    it('stops prompting once the editor reports itself clean again', () => {
+      renderInRouter();
+      fireEvent.click(screen.getByTestId('editor-make-dirty'));
+      fireEvent.click(screen.getByTestId('editor-make-clean'));
+      fireEvent.click(screen.getByRole('link', { name: /back to test cases list/i }));
+
+      expect(screen.getByTestId('list-page')).toBeInTheDocument();
+    });
+
+    it('forwards the editor dirty state to the host via onDirtyChange', () => {
+      const onDirtyChange = vi.fn();
+      renderInRouter({ onDirtyChange });
+      fireEvent.click(screen.getByTestId('editor-make-dirty'));
+      expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+      fireEvent.click(screen.getByTestId('editor-make-clean'));
+      expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    });
   });
 });

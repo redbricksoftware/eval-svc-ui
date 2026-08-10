@@ -94,7 +94,8 @@
       "saveFailed": "Save failed. Please try again.",
       "saveAndRunFailed": "Save & Run failed. Please try again.",
       "cloneFailed": "Clone failed. Please enter a name for the copy.",
-      "savedButRunFailed": "Test case saved, but the run failed to start. Use Save & Run to retry."
+      "savedButRunFailed": "Test case saved, but the run failed to start. Use Save & Run to retry.",
+      "loadFailed": "Couldn't load this test case."
     },
     "status": {
       "unsaved": "Unsaved changes",
@@ -102,7 +103,8 @@
       "saved": "Saved"
     },
     "beforeUnloadPrompt": "You have unsaved changes. Leave anyway?",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "retry": "Retry"
   },
   "evalTypePicker": {
     "evalTypeLabel": "Eval type",
@@ -175,6 +177,12 @@
     "copyOfPrefix": "Copy of {{name}}",
     "cancel": "Cancel",
     "confirm": "Clone"
+  },
+  "discardDialog": {
+    "title": "Discard unsaved changes?",
+    "description": "This test case has edits that haven't been saved. Leaving now discards them.",
+    "cancel": "Keep editing",
+    "confirm": "Discard changes"
   },
   "results": {
     "rerunAll": "↻ Re-run all",
