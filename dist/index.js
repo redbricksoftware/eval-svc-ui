@@ -9,8 +9,8 @@ import { json, jsonParseLinter } from "@codemirror/lang-json";
 import { linter } from "@codemirror/lint";
 import { useTranslation } from "react-i18next";
 import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import { Controller, appendErrors, get, set, useForm, useWatch } from "react-hook-form";
 import * as Dialog from "@radix-ui/react-dialog";
+import { Controller, appendErrors, get, set, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 //#region src/provider/config.ts
 /**
@@ -206,7 +206,8 @@ var evalSvc_en_default = {
 			"saveFailed": "Save failed. Please try again.",
 			"saveAndRunFailed": "Save & Run failed. Please try again.",
 			"cloneFailed": "Clone failed. Please enter a name for the copy.",
-			"savedButRunFailed": "Test case saved, but the run failed to start. Use Save & Run to retry."
+			"savedButRunFailed": "Test case saved, but the run failed to start. Use Save & Run to retry.",
+			"loadFailed": "Couldn't load this test case."
 		},
 		"status": {
 			"unsaved": "Unsaved changes",
@@ -214,7 +215,8 @@ var evalSvc_en_default = {
 			"saved": "Saved"
 		},
 		"beforeUnloadPrompt": "You have unsaved changes. Leave anyway?",
-		"loading": "Loading…"
+		"loading": "Loading…",
+		"retry": "Retry"
 	},
 	evalTypePicker: {
 		"evalTypeLabel": "Eval type",
@@ -287,6 +289,12 @@ var evalSvc_en_default = {
 		"copyOfPrefix": "Copy of {{name}}",
 		"cancel": "Cancel",
 		"confirm": "Clone"
+	},
+	discardDialog: {
+		"title": "Discard unsaved changes?",
+		"description": "This test case has edits that haven't been saved. Leaving now discards them.",
+		"cancel": "Keep editing",
+		"confirm": "Discard changes"
 	},
 	results: {
 		"rerunAll": "↻ Re-run all",
@@ -640,6 +648,55 @@ function NotAuthorized({ missingPermission, className }) {
 			className: "mt-1 text-xs text-gray-500",
 			children: t("notAuthorized.missingPermission", { permission: missingPermission })
 		})]
+	});
+}
+//#endregion
+//#region src/components/shared/ConfirmDiscardDialog.tsx
+/**
+* "You have unsaved changes" confirmation for IN-APP navigation, which
+* `beforeunload` never sees (it only fires on a real document unload).
+*
+* Built on the same @radix-ui/react-dialog peer as CloneDialog rather than
+* `window.confirm` — the native prompt is blocking, untranslatable and
+* unstylable, the same reasons the clone flow moved off `window.prompt`.
+*/
+function ConfirmDiscardDialog({ open, onOpenChange, onConfirm }) {
+	const { t } = useTranslation(EVAL_SVC_I18N_NS);
+	return /* @__PURE__ */ jsx(Dialog.Root, {
+		open,
+		onOpenChange,
+		children: /* @__PURE__ */ jsxs(Dialog.Portal, { children: [/* @__PURE__ */ jsx(Dialog.Overlay, { className: "fixed inset-0 bg-black/40" }), /* @__PURE__ */ jsxs(Dialog.Content, {
+			className: "fixed left-1/2 top-1/2 w-[28rem] max-w-[90vw] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-white p-6 shadow-xl focus:outline-none",
+			children: [
+				/* @__PURE__ */ jsx(Dialog.Title, {
+					className: "text-lg font-semibold text-gray-900",
+					children: t("discardDialog.title")
+				}),
+				/* @__PURE__ */ jsx(Dialog.Description, {
+					className: "mt-1 text-sm text-gray-500",
+					children: t("discardDialog.description")
+				}),
+				/* @__PURE__ */ jsxs("div", {
+					className: "mt-6 flex justify-end gap-3",
+					children: [/* @__PURE__ */ jsx(Dialog.Close, {
+						asChild: true,
+						children: /* @__PURE__ */ jsx("button", {
+							type: "button",
+							"data-testid": "discard-cancel",
+							autoFocus: true,
+							className: "rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-blue-500",
+							children: t("discardDialog.cancel")
+						})
+					}), /* @__PURE__ */ jsx("button", {
+						type: "button",
+						"data-testid": "discard-confirm",
+						onClick: onConfirm,
+						className: "rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-blue-500",
+						children: t("discardDialog.confirm")
+					})]
+				})
+			]
+		})] })
 	});
 }
 //#endregion
@@ -1445,7 +1502,7 @@ var REQUIRES_JUDGE = /* @__PURE__ */ new Set([
 	EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE,
 	EvalTypeENUM.RUBRIC
 ]);
-var testCaseEditSchema = z.object({
+var testCaseEditObject = z.object({
 	name: z.string().min(1, "validation.nameRequired").max(200),
 	description: z.string().max(2e3).nullable().default(null),
 	systemPrompt: z.string().min(1, "validation.systemPromptRequired").max(2e4),
@@ -1458,7 +1515,15 @@ var testCaseEditSchema = z.object({
 	models: z.array(modelSelection).min(1, "validation.modelsRequired"),
 	tags: z.array(z.string()).default([]),
 	enabled: z.boolean().default(true)
-}).superRefine((data, ctx) => {
+});
+/**
+* Every field name the form actually renders, derived from the schema so it
+* cannot drift. A server-reported field error naming anything outside this set
+* has no rendered FieldError to land on, so the editor routes it to the global
+* banner instead of setError()-ing it into a path nobody displays.
+*/
+var TEST_CASE_FORM_FIELD_NAMES = new Set(Object.keys(testCaseEditObject.shape));
+var testCaseEditSchema = testCaseEditObject.superRefine((data, ctx) => {
 	if (TEXT_EVAL_TYPES.has(data.evalType)) {
 		if (data.expectedJson !== null && data.expectedJson !== void 0) ctx.addIssue({
 			code: "custom",
@@ -2043,12 +2108,12 @@ var DEFAULT_VALUES = {
 	tags: [],
 	enabled: true
 };
-function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSuccess }) {
+function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSuccess, onDirtyChange }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	const [createdId, setCreatedId] = React.useState(null);
 	const effectiveId = testCaseId ?? createdId ?? void 0;
 	const isEdit = mode === "edit" && Boolean(testCaseId) || Boolean(createdId);
-	const { data: existing, isLoading } = useTestCase(testCaseId ?? "");
+	const { data: existing, isLoading, isError: existingLoadFailed, refetch: refetchExisting } = useTestCase(testCaseId ?? "");
 	const { register, control, handleSubmit, watch, reset, setValue, setError, clearErrors, formState: { errors, isSubmitting, isDirty } } = useForm({
 		resolver: u(testCaseEditSchema),
 		defaultValues: DEFAULT_VALUES
@@ -2083,6 +2148,10 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 		name: "evalType"
 	});
 	const inputDataValue = watch("inputData");
+	const nameValue = useWatch({
+		control,
+		name: "name"
+	});
 	useEffect(() => {
 		if (evalTypeIsTextEval(evalType)) {
 			setValue("expectedJson", null, { shouldValidate: false });
@@ -2102,7 +2171,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 	const [saveState, setSaveState] = React.useState("idle");
 	const [globalError, setGlobalError] = React.useState(null);
 	React.useEffect(() => {
-		if (!isDirty || saveState === "saving") return;
+		if (!isDirty) return;
 		const handler = (e) => {
 			e.preventDefault();
 			e.returnValue = t("editor.beforeUnloadPrompt");
@@ -2110,14 +2179,18 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 		};
 		window.addEventListener("beforeunload", handler);
 		return () => window.removeEventListener("beforeunload", handler);
-	}, [
-		isDirty,
-		saveState,
-		t
-	]);
+	}, [isDirty, t]);
+	const onDirtyChangeRef = useRef(onDirtyChange);
+	useEffect(() => {
+		onDirtyChangeRef.current = onDirtyChange;
+	});
+	useEffect(() => {
+		onDirtyChangeRef.current?.(isDirty);
+	}, [isDirty]);
+	useEffect(() => () => onDirtyChangeRef.current?.(false), []);
 	const applyApiError = (err, fallbackMsg) => {
 		const parsed = parseEvalSvcError(err);
-		if (parsed.field) setError(parsed.field, { message: parsed.message });
+		if (parsed.field && TEST_CASE_FORM_FIELD_NAMES.has(parsed.field)) setError(parsed.field, { message: parsed.message });
 		else setGlobalError(parsed.message || fallbackMsg);
 	};
 	/** Convert form values (null for empty optionals) to DTO shape (undefined for empty optionals). */
@@ -2140,6 +2213,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 				const created = await createMutation.mutateAsync(toDto(data));
 				setCreatedId(created.id);
 			}
+			reset(data);
 			setSaveState("saved");
 			if (saveResetTimerRef.current) clearTimeout(saveResetTimerRef.current);
 			saveResetTimerRef.current = setTimeout(() => {
@@ -2165,6 +2239,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 				applyApiError(err, t("editor.errors.saveAndRunFailed"));
 				return;
 			}
+			reset(data);
 			try {
 				const runResult = await runMutation.mutateAsync({ testCaseId: effectiveId });
 				setSaveState("idle");
@@ -2179,6 +2254,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 		try {
 			created = await createMutation.mutateAsync(toDto(data));
 			setCreatedId(created.id);
+			reset(data);
 		} catch (err) {
 			setSaveState("idle");
 			applyApiError(err, t("editor.errors.saveFailed"));
@@ -2210,6 +2286,17 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 		"data-testid": "editor-tab",
 		className: "flex items-center justify-center py-12 text-gray-400 text-sm",
 		children: t("editor.loading")
+	});
+	if (testCaseId && existingLoadFailed && !existing) return /* @__PURE__ */ jsxs("div", {
+		"data-testid": "editor-tab",
+		role: "alert",
+		className: "m-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700",
+		children: [t("editor.errors.loadFailed"), /* @__PURE__ */ jsx("button", {
+			type: "button",
+			onClick: () => void refetchExisting(),
+			className: "ml-3 cursor-pointer text-red-800 underline focus-visible:outline-2 focus-visible:outline-blue-500",
+			children: t("editor.retry")
+		})]
 	});
 	const isBusy = isSubmitting || createMutation.isPending || updateMutation.isPending || runMutation.isPending;
 	const hasBlockingFieldError = Boolean(errors.expectedJson);
@@ -2422,6 +2509,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 				})]
 			}),
 			globalError && /* @__PURE__ */ jsx("div", {
+				"data-testid": "global-error",
 				className: "rounded-md bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700",
 				role: "alert",
 				children: globalError
@@ -2465,7 +2553,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 			/* @__PURE__ */ jsx(CloneDialog, {
 				open: cloneDialogOpen,
 				onOpenChange: setCloneDialogOpen,
-				defaultName: t("cloneDialog.copyOfPrefix", { name: existing?.name ?? "" }).trim(),
+				defaultName: t("cloneDialog.copyOfPrefix", { name: nameValue?.trim() || existing?.name || "" }).trim(),
 				pending: cloneMutation.isPending,
 				onConfirm: onCloneConfirm
 			})
@@ -4660,7 +4748,7 @@ var TAB_IDS = [
 	"editor",
 	"history"
 ];
-function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
+function TestCaseDetailPage({ testCaseId, mode = "edit", onDirtyChange }) {
 	const resolvedMode = testCaseId ? mode : "create";
 	const navigate = useNavigate();
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
@@ -4673,6 +4761,21 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 		"history"
 	].includes(tabParam) ? tabParam : initialDefault);
 	const [activeRunId, setActiveRunId] = useState(null);
+	const [editorDirty, setEditorDirty] = useState(false);
+	const [discardPromptOpen, setDiscardPromptOpen] = useState(false);
+	function handleEditorDirtyChange(dirty) {
+		setEditorDirty(dirty);
+		onDirtyChange?.(dirty);
+	}
+	function handleBackClick(e) {
+		if (!editorDirty) return;
+		e.preventDefault();
+		setDiscardPromptOpen(true);
+	}
+	function confirmDiscardAndLeave() {
+		setDiscardPromptOpen(false);
+		navigate("..", { relative: "path" });
+	}
 	const [userPickedTab, setUserPickedTab] = useState(tabParam !== null);
 	const { data: latestRun, isLoading: latestRunLoading } = useLatestRunForTestCase(testCaseId ?? "");
 	const latestRunId = latestRun?.id ?? null;
@@ -4729,92 +4832,102 @@ function TestCaseDetailPage({ testCaseId, mode = "edit" }) {
 	}
 	return /* @__PURE__ */ jsxs("div", {
 		className: "flex flex-col h-full",
-		children: [/* @__PURE__ */ jsxs("div", {
-			className: "flex items-center border-b border-gray-200 px-6",
-			children: [/* @__PURE__ */ jsx(Link, {
-				to: "..",
-				relative: "path",
-				className: "mr-4 text-sm text-gray-500 hover:text-gray-800 focus-visible:outline-2 focus-visible:outline-blue-500 shrink-0",
-				"aria-label": t("detail.backToListAria"),
-				children: t("detail.backToList")
-			}), /* @__PURE__ */ jsxs("div", {
-				role: "tablist",
-				"aria-label": t("detail.tablistAria"),
-				className: "flex items-center gap-0",
-				onKeyDown: handleTablistKeyDown,
+		children: [
+			/* @__PURE__ */ jsxs("div", {
+				className: "flex items-center border-b border-gray-200 px-6",
+				children: [/* @__PURE__ */ jsx(Link, {
+					to: "..",
+					relative: "path",
+					onClick: handleBackClick,
+					className: "mr-4 text-sm text-gray-500 hover:text-gray-800 focus-visible:outline-2 focus-visible:outline-blue-500 shrink-0",
+					"aria-label": t("detail.backToListAria"),
+					children: t("detail.backToList")
+				}), /* @__PURE__ */ jsxs("div", {
+					role: "tablist",
+					"aria-label": t("detail.tablistAria"),
+					className: "flex items-center gap-0",
+					onKeyDown: handleTablistKeyDown,
+					children: [
+						/* @__PURE__ */ jsx(TabButton, {
+							id: "tab-results",
+							controls: "panel-results",
+							active: activeTab === "results",
+							disabled: resultsDisabled,
+							onClick: () => !resultsDisabled && setActiveTab("results"),
+							badge: isLiveRun ? t("detail.liveLabel") : void 0,
+							ref: (el) => {
+								tabRefs.current.results = el;
+							},
+							children: t("detail.tabs.results")
+						}),
+						/* @__PURE__ */ jsx(TabButton, {
+							id: "tab-editor",
+							controls: "panel-editor",
+							active: activeTab === "editor",
+							onClick: () => setActiveTab("editor"),
+							ref: (el) => {
+								tabRefs.current.editor = el;
+							},
+							children: t("detail.tabs.editor")
+						}),
+						/* @__PURE__ */ jsx(TabButton, {
+							id: "tab-history",
+							controls: "panel-history",
+							active: activeTab === "history",
+							disabled: historyDisabled,
+							onClick: () => !historyDisabled && setActiveTab("history"),
+							ref: (el) => {
+								tabRefs.current.history = el;
+							},
+							children: t("detail.tabs.history")
+						})
+					]
+				})]
+			}),
+			/* @__PURE__ */ jsxs("div", {
+				className: "flex-1 overflow-auto",
 				children: [
-					/* @__PURE__ */ jsx(TabButton, {
-						id: "tab-results",
-						controls: "panel-results",
-						active: activeTab === "results",
-						disabled: resultsDisabled,
-						onClick: () => !resultsDisabled && setActiveTab("results"),
-						badge: isLiveRun ? t("detail.liveLabel") : void 0,
-						ref: (el) => {
-							tabRefs.current.results = el;
-						},
-						children: t("detail.tabs.results")
+					/* @__PURE__ */ jsx("div", {
+						id: "panel-editor",
+						role: "tabpanel",
+						"aria-labelledby": "tab-editor",
+						hidden: activeTab !== "editor",
+						children: /* @__PURE__ */ jsx(TestCaseEditor, {
+							testCaseId,
+							mode: resolvedMode,
+							onSaveAndRun: handleSaveAndRun,
+							onDirtyChange: handleEditorDirtyChange
+						})
 					}),
-					/* @__PURE__ */ jsx(TabButton, {
-						id: "tab-editor",
-						controls: "panel-editor",
-						active: activeTab === "editor",
-						onClick: () => setActiveTab("editor"),
-						ref: (el) => {
-							tabRefs.current.editor = el;
-						},
-						children: t("detail.tabs.editor")
+					/* @__PURE__ */ jsx("div", {
+						id: "panel-results",
+						role: "tabpanel",
+						"aria-labelledby": "tab-results",
+						hidden: activeTab !== "results",
+						children: activeTab === "results" && testCaseId && (activeRunId ?? latestRunId) && /* @__PURE__ */ jsx(RunResultsView, {
+							runId: activeRunId ?? latestRunId,
+							testCaseId,
+							onRerunAll: setActiveRunId
+						})
 					}),
-					/* @__PURE__ */ jsx(TabButton, {
-						id: "tab-history",
-						controls: "panel-history",
-						active: activeTab === "history",
-						disabled: historyDisabled,
-						onClick: () => !historyDisabled && setActiveTab("history"),
-						ref: (el) => {
-							tabRefs.current.history = el;
-						},
-						children: t("detail.tabs.history")
+					/* @__PURE__ */ jsx("div", {
+						id: "panel-history",
+						role: "tabpanel",
+						"aria-labelledby": "tab-history",
+						hidden: activeTab !== "history",
+						children: activeTab === "history" && testCaseId && /* @__PURE__ */ jsx(RunHistoryTable, {
+							testCaseId,
+							onSelectRun: handleSelectRun
+						})
 					})
 				]
-			})]
-		}), /* @__PURE__ */ jsxs("div", {
-			className: "flex-1 overflow-auto",
-			children: [
-				/* @__PURE__ */ jsx("div", {
-					id: "panel-editor",
-					role: "tabpanel",
-					"aria-labelledby": "tab-editor",
-					hidden: activeTab !== "editor",
-					children: /* @__PURE__ */ jsx(TestCaseEditor, {
-						testCaseId,
-						mode: resolvedMode,
-						onSaveAndRun: handleSaveAndRun
-					})
-				}),
-				/* @__PURE__ */ jsx("div", {
-					id: "panel-results",
-					role: "tabpanel",
-					"aria-labelledby": "tab-results",
-					hidden: activeTab !== "results",
-					children: activeTab === "results" && testCaseId && (activeRunId ?? latestRunId) && /* @__PURE__ */ jsx(RunResultsView, {
-						runId: activeRunId ?? latestRunId,
-						testCaseId,
-						onRerunAll: setActiveRunId
-					})
-				}),
-				/* @__PURE__ */ jsx("div", {
-					id: "panel-history",
-					role: "tabpanel",
-					"aria-labelledby": "tab-history",
-					hidden: activeTab !== "history",
-					children: activeTab === "history" && testCaseId && /* @__PURE__ */ jsx(RunHistoryTable, {
-						testCaseId,
-						onSelectRun: handleSelectRun
-					})
-				})
-			]
-		})]
+			}),
+			/* @__PURE__ */ jsx(ConfirmDiscardDialog, {
+				open: discardPromptOpen,
+				onOpenChange: setDiscardPromptOpen,
+				onConfirm: confirmDiscardAndLeave
+			})
+		]
 	});
 }
 var TabButton = React.forwardRef(function TabButton({ id, controls, active, disabled, onClick, badge, children }, ref) {
@@ -5126,15 +5239,19 @@ function ApiKeyField({ label, isStored, state, setState, t }) {
 }
 //#endregion
 //#region src/components/admin/EvalAdminConsole/index.tsx
-function DetailPageWrapper() {
+function DetailPageWrapper({ onDirtyChange }) {
 	const { id } = useParams();
-	return /* @__PURE__ */ jsx(TestCaseDetailPage, { testCaseId: id });
+	return /* @__PURE__ */ jsx(TestCaseDetailPage, {
+		testCaseId: id,
+		onDirtyChange
+	});
 }
 function EvalAdminConsoleInner({ requirePermission }) {
+	const [editorDirty, setEditorDirty] = React.useState(false);
 	if (requirePermission === false) return /* @__PURE__ */ jsx(NotAuthorized, { missingPermission: "PLATFORM_ADMIN" });
 	return /* @__PURE__ */ jsxs("div", {
 		className: "flex flex-col h-full min-h-0",
-		children: [/* @__PURE__ */ jsx(TopNav, {}), /* @__PURE__ */ jsx("div", {
+		children: [/* @__PURE__ */ jsx(TopNav, { confirmBeforeLeaving: editorDirty }), /* @__PURE__ */ jsx("div", {
 			className: "flex-1 overflow-auto",
 			children: /* @__PURE__ */ jsxs(Routes, { children: [
 				/* @__PURE__ */ jsx(Route, {
@@ -5145,7 +5262,8 @@ function EvalAdminConsoleInner({ requirePermission }) {
 					path: "new",
 					element: /* @__PURE__ */ jsx(TestCaseDetailPage, {
 						testCaseId: void 0,
-						mode: "create"
+						mode: "create",
+						onDirtyChange: setEditorDirty
 					})
 				}),
 				/* @__PURE__ */ jsx(Route, {
@@ -5154,13 +5272,13 @@ function EvalAdminConsoleInner({ requirePermission }) {
 				}),
 				/* @__PURE__ */ jsx(Route, {
 					path: ":id",
-					element: /* @__PURE__ */ jsx(DetailPageWrapper, {})
+					element: /* @__PURE__ */ jsx(DetailPageWrapper, { onDirtyChange: setEditorDirty })
 				})
 			] })
 		})]
 	});
 }
-function TopNav() {
+function TopNav({ confirmBeforeLeaving }) {
 	const navigate = useNavigate();
 	const location = useLocation();
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
@@ -5170,18 +5288,40 @@ function TopNav() {
 	const indexPath = base || "/";
 	const settingsPath = `${base}/settings`;
 	const isSettings = splat === "settings" || splat.startsWith("settings/");
+	const [pendingPath, setPendingPath] = React.useState(null);
+	function go(path) {
+		if (confirmBeforeLeaving) {
+			setPendingPath(path);
+			return;
+		}
+		navigate(path);
+	}
 	return /* @__PURE__ */ jsxs("nav", {
 		"aria-label": t("console.navAriaLabel"),
 		className: "flex items-center border-b border-gray-200 px-4 bg-white",
-		children: [/* @__PURE__ */ jsx(TopNavLink, {
-			active: !isSettings,
-			onClick: () => navigate(indexPath),
-			children: t("console.tabs.testCases")
-		}), /* @__PURE__ */ jsx(TopNavLink, {
-			active: isSettings,
-			onClick: () => navigate(settingsPath),
-			children: t("console.tabs.settings")
-		})]
+		children: [
+			/* @__PURE__ */ jsx(TopNavLink, {
+				active: !isSettings,
+				onClick: () => go(indexPath),
+				children: t("console.tabs.testCases")
+			}),
+			/* @__PURE__ */ jsx(TopNavLink, {
+				active: isSettings,
+				onClick: () => go(settingsPath),
+				children: t("console.tabs.settings")
+			}),
+			/* @__PURE__ */ jsx(ConfirmDiscardDialog, {
+				open: pendingPath !== null,
+				onOpenChange: (open) => {
+					if (!open) setPendingPath(null);
+				},
+				onConfirm: () => {
+					const target = pendingPath;
+					setPendingPath(null);
+					if (target) navigate(target);
+				}
+			})
+		]
 	});
 }
 function TopNavLink({ active, onClick, children }) {
@@ -5202,7 +5342,7 @@ function EvalAdminConsole(props) {
 }
 //#endregion
 //#region src/index.ts
-var evalSvcUiVersion = "0.1.80";
+var evalSvcUiVersion = "0.1.81";
 //#endregion
 export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useTestCase, useTestCases, useUpdateEvalSettings, useUpdateTestCase };
 

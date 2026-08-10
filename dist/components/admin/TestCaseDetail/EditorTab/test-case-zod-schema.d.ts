@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
+/**
+ * Every field name the form actually renders, derived from the schema so it
+ * cannot drift. A server-reported field error naming anything outside this set
+ * has no rendered FieldError to land on, so the editor routes it to the global
+ * banner instead of setError()-ing it into a path nobody displays.
+ */
+export declare const TEST_CASE_FORM_FIELD_NAMES: ReadonlySet<string>;
 export declare const testCaseEditSchema: z.ZodObject<{
     name: z.ZodString;
     description: z.ZodDefault<z.ZodNullable<z.ZodString>>;
