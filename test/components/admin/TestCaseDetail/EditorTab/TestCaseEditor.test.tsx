@@ -748,4 +748,365 @@ describe('TestCaseEditor', () => {
       expect(patchedBody).toHaveProperty('evalPrompt', 'Grade against the rubric, strictly.');
     });
   });
+
+  // ─── Roulette 2026-08-10 findings 3-1 … 3-7 ────────────────────────────────
+
+  /** Net beforeunload listeners currently attached (adds minus removes). */
+  function netBeforeUnloadListeners(
+    add: ReturnType<typeof vi.spyOn>,
+    remove: ReturnType<typeof vi.spyOn>,
+  ): number {
+    const count = (spy: ReturnType<typeof vi.spyOn>) =>
+      spy.mock.calls.filter((c) => c[0] === 'beforeunload').length;
+    return count(add) - count(remove);
+  }
+
+  /**
+   * Drive a create-mode form to a valid RUBRIC state (name + prompts +
+   * evalPrompt + one model, no expectedJson) so Save actually submits.
+   */
+  async function fillValidRubricForm(name: string) {
+    fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: name } });
+    fireEvent.change(screen.getByLabelText(/system prompt/i), { target: { value: 'sys' } });
+    fireEvent.change(screen.getByLabelText(/user prompt/i), { target: { value: 'usr' } });
+    fireEvent.click(screen.getByRole('radio', { name: /^Rubric:/i }));
+    fireEvent.change(screen.getByRole('textbox', { name: /eval prompt/i }), {
+      target: { value: 'Grade strictly.' },
+    });
+    fireEvent.click(screen.getByText('+ Add model'));
+    await waitFor(() => {
+      fireEvent.click(screen.getByRole('option', { name: /Claude 3\.5 Sonnet/i }));
+    });
+  }
+
+  // 3-1: the form was never reset after a successful save, so RHF's isDirty
+  // stayed true forever — the pill reverted to "Unsaved changes" once the
+  // "Saved" window faded and the beforeunload guard kept firing on a form
+  // whose every change was already persisted.
+  describe('post-save dirty reset (3-1)', () => {
+    it('detaches the beforeunload guard after a successful save', async () => {
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+        http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existingTestCase)),
+        http.patch(`${baseUrl}/test-cases/tc-1`, () =>
+          HttpResponse.json({ ...existingTestCase, name: 'existing-edited' }, { status: 200 }),
+        ),
+      );
+      const add = vi.spyOn(window, 'addEventListener');
+      const remove = vi.spyOn(window, 'removeEventListener');
+
+      render(
+        <TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={vi.fn()} />,
+        { wrapper: makeWrapper() },
+      );
+
+      const nameInput = await screen.findByDisplayValue('existing');
+      await userEvent.type(nameInput, '-edited');
+      await waitFor(() => expect(netBeforeUnloadListeners(add, remove)).toBe(1));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await screen.findByText('Saved');
+
+      // The save persisted every change, so the form is clean again and the
+      // unload guard must be gone. Pre-fix this stayed at 1 forever.
+      await waitFor(() => expect(netBeforeUnloadListeners(add, remove)).toBe(0));
+
+      add.mockRestore();
+      remove.mockRestore();
+    });
+  });
+
+  // 3-2: only { data, isLoading } were read from useTestCase, so a 404/500 in
+  // edit mode fell through to a blank create-style form — and saving from
+  // there would have overwritten the record with DEFAULT_VALUES.
+  describe('edit-mode load failure (3-2)', () => {
+    it('renders a load error instead of a blank create-style form', async () => {
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+        http.get(`${baseUrl}/test-cases/tc-1`, () =>
+          HttpResponse.json({ message: 'boom' }, { status: 500 }),
+        ),
+      );
+      render(
+        <TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={vi.fn()} />,
+        { wrapper: makeWrapper() },
+      );
+
+      await screen.findByText(/Couldn't load this test case/i);
+      // Critically: no editable form to save from.
+      expect(screen.queryByLabelText(/^name/i)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    });
+
+    it('hydrates the form when Retry succeeds', async () => {
+      let attempt = 0;
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+        http.get(`${baseUrl}/test-cases/tc-1`, () => {
+          attempt += 1;
+          return attempt === 1
+            ? HttpResponse.json({ message: 'boom' }, { status: 500 })
+            : HttpResponse.json(existingTestCase);
+        }),
+      );
+      render(
+        <TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={vi.fn()} />,
+        { wrapper: makeWrapper() },
+      );
+
+      await screen.findByText(/Couldn't load this test case/i);
+      fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+      await screen.findByDisplayValue('existing');
+    });
+  });
+
+  // 3-3: in-app navigation (the detail page's Back link, the console's top
+  // nav) silently discarded edits because dirty state never left this
+  // component. The additive onDirtyChange prop is the host-facing contract.
+  describe('dirty-state contract for host navigation blocking (3-3)', () => {
+    it('reports dirty state via onDirtyChange and clears it after a successful save', async () => {
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+        http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existingTestCase)),
+        http.patch(`${baseUrl}/test-cases/tc-1`, () =>
+          HttpResponse.json({ ...existingTestCase, name: 'existing-edited' }, { status: 200 }),
+        ),
+      );
+      const onDirtyChange = vi.fn();
+      render(
+        <TestCaseEditor
+          testCaseId="tc-1"
+          mode="edit"
+          onSaveAndRun={vi.fn()}
+          onDirtyChange={onDirtyChange}
+        />,
+        { wrapper: makeWrapper() },
+      );
+
+      const nameInput = await screen.findByDisplayValue('existing');
+      expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+
+      await userEvent.type(nameInput, '-edited');
+      await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
+    });
+
+    it('reports clean on unmount so a host blocker cannot stay armed', async () => {
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+      );
+      const onDirtyChange = vi.fn();
+      const { unmount } = render(
+        <TestCaseEditor
+          testCaseId={undefined}
+          mode="create"
+          onSaveAndRun={vi.fn()}
+          onDirtyChange={onDirtyChange}
+        />,
+        { wrapper: makeWrapper() },
+      );
+
+      await userEvent.type(screen.getByLabelText(/^name/i), 'x');
+      await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
+
+      unmount();
+      expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    });
+  });
+
+  // 3-4: an unrecognized server field name was setError()'d onto a path no
+  // FieldError renders, so the save failed with zero visible feedback.
+  describe('unrecognized server field error (3-4)', () => {
+    it('falls back to the global banner when the server names a field the form does not render', async () => {
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+        http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existingTestCase)),
+        http.patch(`${baseUrl}/test-cases/tc-1`, () =>
+          HttpResponse.json(
+            { message: 'fieldOverrides is not valid', field: 'fieldOverrides' },
+            { status: 422 },
+          ),
+        ),
+      );
+      render(
+        <TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={vi.fn()} />,
+        { wrapper: makeWrapper() },
+      );
+
+      const nameInput = await screen.findByDisplayValue('existing');
+      await userEvent.type(nameInput, '-edited');
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      const banner = await screen.findByTestId('global-error');
+      expect(banner).toHaveTextContent('fieldOverrides is not valid');
+    });
+
+    it('still attaches a recognized field name to its field', async () => {
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+        http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existingTestCase)),
+        http.patch(`${baseUrl}/test-cases/tc-1`, () =>
+          HttpResponse.json({ message: 'Name already taken', field: 'name' }, { status: 422 }),
+        ),
+      );
+      render(
+        <TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={vi.fn()} />,
+        { wrapper: makeWrapper() },
+      );
+
+      const nameInput = await screen.findByDisplayValue('existing');
+      await userEvent.type(nameInput, '-edited');
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await screen.findByText('Name already taken');
+      expect(screen.getByLabelText(/^name/i)).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.queryByTestId('global-error')).toBeNull();
+    });
+  });
+
+  // 3-5: after an in-session create the Clone button appears, but `existing`
+  // is never fetched (useTestCase is keyed on the testCaseId PROP), so the
+  // dialog prefilled a bare "Copy of".
+  describe('clone default name after an in-session create (3-5)', () => {
+    it('prefills "Copy of <current name>" from the form value', async () => {
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+        http.post(`${baseUrl}/test-cases`, async ({ request }) => {
+          const body = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json(
+            { ...existingTestCase, id: 'created-1', name: body.name },
+            { status: 201 },
+          );
+        }),
+      );
+      render(
+        <TestCaseEditor testCaseId={undefined} mode="create" onSaveAndRun={vi.fn()} />,
+        { wrapper: makeWrapper() },
+      );
+
+      await fillValidRubricForm('created-name');
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      // Clone only appears once the create resolved and createdId is set.
+      const cloneButton = await screen.findByRole('button', { name: 'Clone' });
+      fireEvent.click(cloneButton);
+      const dialogInput = await screen.findByTestId('clone-name-input');
+      expect(dialogInput).toHaveValue('Copy of created-name');
+    });
+  });
+
+  // 3-6: the guard effect early-returned while saveState === 'saving', so the
+  // listener was detached for the whole in-flight request — precisely when the
+  // save outcome is unknown and the form is still dirty.
+  describe('beforeunload during an in-flight save (3-6)', () => {
+    it('keeps the guard attached while the save is in flight', async () => {
+      let resolveResponse: ((value: Response) => void) | null = null;
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+        http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existingTestCase)),
+        http.patch(
+          `${baseUrl}/test-cases/tc-1`,
+          () => new Promise<Response>((resolve) => { resolveResponse = resolve; }),
+        ),
+      );
+      const add = vi.spyOn(window, 'addEventListener');
+      const remove = vi.spyOn(window, 'removeEventListener');
+
+      render(
+        <TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={vi.fn()} />,
+        { wrapper: makeWrapper() },
+      );
+
+      const nameInput = await screen.findByDisplayValue('existing');
+      await userEvent.type(nameInput, '-edited');
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await screen.findByText('Saving…');
+
+      // Pre-fix this was 0: the 'saving' transition ran the cleanup and skipped
+      // re-adding, leaving a dirty form unguarded for the whole request.
+      expect(netBeforeUnloadListeners(add, remove)).toBe(1);
+
+      act(() => {
+        resolveResponse!(
+          HttpResponse.json({ ...existingTestCase, name: 'existing-edited' }, { status: 200 }),
+        );
+      });
+      await screen.findByText('Saved');
+
+      add.mockRestore();
+      remove.mockRestore();
+    });
+  });
+
+  // 3-7: the two trickiest create-mode transitions had no coverage.
+  describe('create-mode repeat save and partial success (3-7)', () => {
+    it('PATCHes the created id on a second Save instead of re-POSTing', async () => {
+      let postCount = 0;
+      let patchCount = 0;
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+        http.post(`${baseUrl}/test-cases`, async ({ request }) => {
+          postCount += 1;
+          const body = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json(
+            { ...existingTestCase, id: 'created-1', name: body.name },
+            { status: 201 },
+          );
+        }),
+        http.patch(`${baseUrl}/test-cases/created-1`, () => {
+          patchCount += 1;
+          return HttpResponse.json({ ...existingTestCase, id: 'created-1' }, { status: 200 });
+        }),
+      );
+      render(
+        <TestCaseEditor testCaseId={undefined} mode="create" onSaveAndRun={vi.fn()} />,
+        { wrapper: makeWrapper() },
+      );
+
+      await fillValidRubricForm('created-name');
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(postCount).toBe(1));
+
+      // Edit again and save: the second write must target the created id.
+      fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: 'created-name-v2' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(patchCount).toBe(1));
+      // No duplicate POST — that would 409 on the unique name.
+      expect(postCount).toBe(1);
+    });
+
+    it('reports savedButRunFailed when the create succeeds but the run fails', async () => {
+      let postCount = 0;
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+        http.post(`${baseUrl}/test-cases`, async ({ request }) => {
+          postCount += 1;
+          const body = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json(
+            { ...existingTestCase, id: 'created-1', name: body.name },
+            { status: 201 },
+          );
+        }),
+        http.post(`${baseUrl}/test-cases/created-1/run`, () =>
+          HttpResponse.json({ message: 'run boom' }, { status: 500 }),
+        ),
+      );
+      const onSaveAndRun = vi.fn();
+      render(
+        <TestCaseEditor testCaseId={undefined} mode="create" onSaveAndRun={onSaveAndRun} />,
+        { wrapper: makeWrapper() },
+      );
+
+      await fillValidRubricForm('created-name');
+      fireEvent.click(screen.getByRole('button', { name: 'Save & Run' }));
+
+      await screen.findByText(/Test case saved, but the run failed to start/i);
+      expect(screen.queryByText(/Save & Run failed\. Please try again\./i)).toBeNull();
+      expect(postCount).toBe(1);
+      expect(onSaveAndRun).not.toHaveBeenCalled();
+    });
+  });
 });

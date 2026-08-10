@@ -32,23 +32,34 @@ const REQUIRES_JUDGE = new Set<EvalTypeENUM>([
   EvalTypeENUM.RUBRIC,
 ]);
 
-export const testCaseEditSchema = z
-  .object({
-    name: z.string().min(1, 'validation.nameRequired').max(200),
-    description: z.string().max(2000).nullable().default(null),
-    systemPrompt: z.string().min(1, 'validation.systemPromptRequired').max(20000),
-    userPrompt: z.string().min(1, 'validation.userPromptRequired').max(20000),
-    inputData: z.string().max(50000).default(''),
-    evalType: z.enum(EvalTypeENUM),
-    expectedJson: z.unknown().nullable().default(null),
-    // Gold reference for TEXT_CLOSE (H15). Required for TEXT_CLOSE, ignored (and
-    // dropped from the DTO) for every other eval type.
-    expectedText: z.string().max(50000).nullable().default(null),
-    evalPrompt: z.string().max(20000).nullable().default(null),
-    models: z.array(modelSelection).min(1, 'validation.modelsRequired'),
-    tags: z.array(z.string()).default([]),
-    enabled: z.boolean().default(true),
-  })
+const testCaseEditObject = z.object({
+  name: z.string().min(1, 'validation.nameRequired').max(200),
+  description: z.string().max(2000).nullable().default(null),
+  systemPrompt: z.string().min(1, 'validation.systemPromptRequired').max(20000),
+  userPrompt: z.string().min(1, 'validation.userPromptRequired').max(20000),
+  inputData: z.string().max(50000).default(''),
+  evalType: z.enum(EvalTypeENUM),
+  expectedJson: z.unknown().nullable().default(null),
+  // Gold reference for TEXT_CLOSE (H15). Required for TEXT_CLOSE, ignored (and
+  // dropped from the DTO) for every other eval type.
+  expectedText: z.string().max(50000).nullable().default(null),
+  evalPrompt: z.string().max(20000).nullable().default(null),
+  models: z.array(modelSelection).min(1, 'validation.modelsRequired'),
+  tags: z.array(z.string()).default([]),
+  enabled: z.boolean().default(true),
+});
+
+/**
+ * Every field name the form actually renders, derived from the schema so it
+ * cannot drift. A server-reported field error naming anything outside this set
+ * has no rendered FieldError to land on, so the editor routes it to the global
+ * banner instead of setError()-ing it into a path nobody displays.
+ */
+export const TEST_CASE_FORM_FIELD_NAMES: ReadonlySet<string> = new Set(
+  Object.keys(testCaseEditObject.shape),
+);
+
+export const testCaseEditSchema = testCaseEditObject
   .superRefine((data, ctx) => {
     if (TEXT_EVAL_TYPES.has(data.evalType)) {
       // Text evals (RUBRIC, TEXT_CLOSE): expectedJson must be null/undefined.

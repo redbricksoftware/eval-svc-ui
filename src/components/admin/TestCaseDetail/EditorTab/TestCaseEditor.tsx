@@ -14,6 +14,7 @@ import {
   testCaseEditSchema,
   evalTypeIsTextEval,
   evalTypeShowsEvalPrompt,
+  TEST_CASE_FORM_FIELD_NAMES,
   type TestCaseEditForm,
 } from './test-case-zod-schema';
 import { EvalTypePicker } from './EvalTypePicker';
@@ -47,6 +48,17 @@ export interface TestCaseEditorProps {
   onSaveAndRun: (runId: string, testCaseId: string) => void;
   onCancel?: () => void;
   onCloneSuccess?: (newId: string) => void;
+  /**
+   * Published whenever the form's unsaved-changes state flips (and once with
+   * `false` on unmount, so a host guard can never stay armed after the editor
+   * is gone).
+   *
+   * `beforeunload` only covers a real document unload — it does NOT fire on
+   * in-app navigation. A host that can navigate away from this editor (a
+   * router link, a nav tab) must block that itself; this callback is how it
+   * learns there is something to block for.
+   */
+  onDirtyChange?: (isDirty: boolean) => void;
 }
 
 export function TestCaseEditor({
@@ -55,6 +67,7 @@ export function TestCaseEditor({
   onSaveAndRun,
   onCancel,
   onCloneSuccess,
+  onDirtyChange,
 }: TestCaseEditorProps) {
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
   // After a successful create, subsequent saves target the created id (edit
@@ -63,7 +76,12 @@ export function TestCaseEditor({
   const effectiveId = testCaseId ?? createdId ?? undefined;
   const isEdit = (mode === 'edit' && Boolean(testCaseId)) || Boolean(createdId);
 
-  const { data: existing, isLoading } = useTestCase(testCaseId ?? '');
+  const {
+    data: existing,
+    isLoading,
+    isError: existingLoadFailed,
+    refetch: refetchExisting,
+  } = useTestCase(testCaseId ?? '');
 
   const {
     register,
@@ -125,6 +143,9 @@ export function TestCaseEditor({
 
   const evalType = useWatch({ control, name: 'evalType' });
   const inputDataValue = watch('inputData');
+  // useWatch (not watch) — subscription-based and memoization-safe, so this
+  // doesn't widen the react-compiler incompatible-library surface.
+  const nameValue = useWatch({ control, name: 'name' });
 
   // ExpectedJsonField hides its editor entirely for text evals (RUBRIC,
   // TEXT_CLOSE), so a non-null expectedJson retained from hydration or an
@@ -165,8 +186,14 @@ export function TestCaseEditor({
 
   // Warn before unload if the form has unsaved changes. Mirrors the web/ flow-editor
   // convention (CLAUDE.md): explicit Save button + beforeunload guard tied to dirty.
+  //
+  // Deliberately NOT suppressed while `saveState === 'saving'`: mid-flight the
+  // form is still dirty and the save outcome is unknown, so closing the tab
+  // then is exactly when the warning earns its keep. Once the save succeeds
+  // the submit handler resets the form, isDirty goes false and this effect
+  // detaches on its own.
   React.useEffect(() => {
-    if (!isDirty || saveState === 'saving') return;
+    if (!isDirty) return;
     const handler = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       // Modern browsers ignore the custom string but require returnValue to be set.
@@ -175,11 +202,27 @@ export function TestCaseEditor({
     };
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
-  }, [isDirty, saveState, t]);
+  }, [isDirty, t]);
+
+  // Publish dirty state to the host so it can guard IN-APP navigation, which
+  // beforeunload never sees. Held in a ref so an inline (non-memoized) callback
+  // prop can't make this fire on every render — it notifies on isDirty flips
+  // only, plus a final `false` on unmount so a host guard can't stay armed.
+  const onDirtyChangeRef = useRef(onDirtyChange);
+  useEffect(() => {
+    onDirtyChangeRef.current = onDirtyChange;
+  });
+  useEffect(() => {
+    onDirtyChangeRef.current?.(isDirty);
+  }, [isDirty]);
+  useEffect(() => () => onDirtyChangeRef.current?.(false), []);
 
   const applyApiError = (err: unknown, fallbackMsg: string) => {
     const parsed = parseEvalSvcError(err);
-    if (parsed.field) {
+    // A field name the form doesn't render has no FieldError to land on, so
+    // setError() there would swallow the message entirely. Fall back to the
+    // global banner: a failed save must never be silent.
+    if (parsed.field && TEST_CASE_FORM_FIELD_NAMES.has(parsed.field)) {
       setError(parsed.field as keyof TestCaseEditForm, { message: parsed.message });
     } else {
       setGlobalError(parsed.message || fallbackMsg);
@@ -224,6 +267,11 @@ export function TestCaseEditor({
         // Save can't conflict on the unique name.
         setCreatedId(created.id);
       }
+      // Everything in the form is now persisted, so it is no longer dirty.
+      // Re-baselining RHF's defaults to the saved values is what makes
+      // isDirty (and therefore the pill, the unload guard and onDirtyChange)
+      // tell the truth after a save.
+      reset(data);
       setSaveState('saved');
       if (saveResetTimerRef.current) clearTimeout(saveResetTimerRef.current);
       saveResetTimerRef.current = setTimeout(() => {
@@ -250,6 +298,9 @@ export function TestCaseEditor({
         applyApiError(err, t('editor.errors.saveAndRunFailed'));
         return;
       }
+      // Persisted — re-baseline so the form stops reporting itself dirty
+      // (whatever the run does next).
+      reset(data);
       // Save succeeded. If the run fails now, the test case IS saved — say so.
       try {
         const runResult = await runMutation.mutateAsync({ testCaseId: effectiveId });
@@ -268,6 +319,7 @@ export function TestCaseEditor({
     try {
       created = await createMutation.mutateAsync(toDto(data));
       setCreatedId(created.id);
+      reset(data);
     } catch (err) {
       setSaveState('idle');
       applyApiError(err, t('editor.errors.saveFailed'));
@@ -301,6 +353,30 @@ export function TestCaseEditor({
     return (
       <div data-testid="editor-tab" className="flex items-center justify-center py-12 text-gray-400 text-sm">
         {t('editor.loading')}
+      </div>
+    );
+  }
+
+  // The fetch for an existing test case failed and nothing was ever hydrated.
+  // Falling through here would render a blank create-STYLE form under an edit
+  // URL, and a Save from that state would overwrite the record with
+  // DEFAULT_VALUES. Gated on `!existing` so a failed BACKGROUND revalidation
+  // (which keeps the cached data) can't replace a form holding live edits.
+  if (testCaseId && existingLoadFailed && !existing) {
+    return (
+      <div
+        data-testid="editor-tab"
+        role="alert"
+        className="m-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      >
+        {t('editor.errors.loadFailed')}
+        <button
+          type="button"
+          onClick={() => void refetchExisting()}
+          className="ml-3 cursor-pointer text-red-800 underline focus-visible:outline-2 focus-visible:outline-blue-500"
+        >
+          {t('editor.retry')}
+        </button>
       </div>
     );
   }
@@ -510,7 +586,11 @@ export function TestCaseEditor({
 
       {/* Global error */}
       {globalError && (
-        <div className="rounded-md bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700" role="alert">
+        <div
+          data-testid="global-error"
+          className="rounded-md bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700"
+          role="alert"
+        >
           {globalError}
         </div>
       )}
@@ -562,7 +642,13 @@ export function TestCaseEditor({
       <CloneDialog
         open={cloneDialogOpen}
         onOpenChange={setCloneDialogOpen}
-        defaultName={t('cloneDialog.copyOfPrefix', { name: existing?.name ?? '' }).trim()}
+        // The CURRENT form name, not `existing.name`: after an in-session
+        // create the Clone button appears but useTestCase is keyed on the
+        // testCaseId PROP (undefined in create mode), so `existing` is never
+        // fetched and the prefill degraded to a bare "Copy of".
+        defaultName={t('cloneDialog.copyOfPrefix', {
+          name: nameValue?.trim() || existing?.name || '',
+        }).trim()}
         pending={cloneMutation.isPending}
         onConfirm={onCloneConfirm}
       />

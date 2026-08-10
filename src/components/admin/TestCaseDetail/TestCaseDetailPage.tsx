@@ -5,6 +5,7 @@ import { useLatestRunForTestCase } from '../../../hooks/useLatestRunForTestCase'
 import { useRunHistory } from '../../../hooks/useRunHistory';
 import { EvalRunStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-status.enum';
 import { EVAL_SVC_I18N_NS } from '../../../i18n';
+import { ConfirmDiscardDialog } from '../../shared/ConfirmDiscardDialog';
 
 import { EditorTab } from './EditorTab/index';
 import { ResultsTab } from './ResultsTab/index';
@@ -19,9 +20,21 @@ const TAB_IDS: ActiveTab[] = ['results', 'editor', 'history'];
 export interface TestCaseDetailPageProps {
   testCaseId: string | undefined;
   mode?: 'create' | 'edit';
+  /**
+   * Published whenever the editor tab's unsaved-changes state flips. This page
+   * guards its own Back link, but a host that can navigate away by other means
+   * (route-level links, a sidebar, its own nav) must block that itself — this
+   * is how it learns there is something to block for. `beforeunload` does not
+   * fire on in-app navigation.
+   */
+  onDirtyChange?: (isDirty: boolean) => void;
 }
 
-export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetailPageProps) {
+export function TestCaseDetailPage({
+  testCaseId,
+  mode = 'edit',
+  onDirtyChange,
+}: TestCaseDetailPageProps) {
   const resolvedMode: 'create' | 'edit' = testCaseId ? mode : 'create';
   const navigate = useNavigate();
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
@@ -38,6 +51,30 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
   );
 
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
+
+  // Unsaved-changes guard for IN-APP navigation. The editor's beforeunload
+  // handler only covers a real document unload; clicking the Back link below
+  // is a router transition it never sees, so the edits used to vanish without
+  // a word. Mirrors web/'s "beforeunload PLUS a router-level block" convention
+  // (CLAUDE.md) at the level a component library can reach.
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [discardPromptOpen, setDiscardPromptOpen] = useState(false);
+
+  function handleEditorDirtyChange(dirty: boolean) {
+    setEditorDirty(dirty);
+    onDirtyChange?.(dirty);
+  }
+
+  function handleBackClick(e: React.MouseEvent<HTMLAnchorElement>) {
+    if (!editorDirty) return;
+    e.preventDefault();
+    setDiscardPromptOpen(true);
+  }
+
+  function confirmDiscardAndLeave() {
+    setDiscardPromptOpen(false);
+    navigate('..', { relative: 'path' });
+  }
 
   // Whether the user has explicitly chosen a tab (via ?tab= at mount or a click).
   // State (not a ref) so the auto-correct condition below can be read during render.
@@ -154,6 +191,7 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
         <Link
           to=".."
           relative="path"
+          onClick={handleBackClick}
           className="mr-4 text-sm text-gray-500 hover:text-gray-800 focus-visible:outline-2 focus-visible:outline-blue-500 shrink-0"
           aria-label={t('detail.backToListAria')}
         >
@@ -216,6 +254,7 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
             testCaseId={testCaseId}
             mode={resolvedMode}
             onSaveAndRun={handleSaveAndRun}
+            onDirtyChange={handleEditorDirtyChange}
           />
         </div>
         <div
@@ -246,6 +285,12 @@ export function TestCaseDetailPage({ testCaseId, mode = 'edit' }: TestCaseDetail
           )}
         </div>
       </div>
+
+      <ConfirmDiscardDialog
+        open={discardPromptOpen}
+        onOpenChange={setDiscardPromptOpen}
+        onConfirm={confirmDiscardAndLeave}
+      />
     </div>
   );
 }

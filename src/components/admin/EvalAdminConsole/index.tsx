@@ -9,6 +9,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { EvalSvcErrorBoundary } from '../../shared/EvalSvcErrorBoundary';
 import { NotAuthorized } from '../../shared/NotAuthorized';
+import { ConfirmDiscardDialog } from '../../shared/ConfirmDiscardDialog';
 import { useEvalSvc } from '../../../provider/evalSvcContext';
 import { EVAL_SVC_I18N_NS } from '../../../i18n';
 import { TestCasesListPage } from '../TestCases/TestCasesListPage';
@@ -23,36 +24,48 @@ export interface EvalAdminConsoleProps {
   requirePermission?: boolean;
 }
 
-function DetailPageWrapper() {
+function DetailPageWrapper({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { id } = useParams<{ id: string }>();
-  return <TestCaseDetailPage testCaseId={id} />;
+  return <TestCaseDetailPage testCaseId={id} onDirtyChange={onDirtyChange} />;
 }
 
 function EvalAdminConsoleInner({ requirePermission }: EvalAdminConsoleProps) {
+  // The detail page publishes its editor's unsaved-changes state up here so the
+  // top nav — a plain navigate(), which beforeunload never sees — can confirm
+  // before discarding edits. The editor reports `false` on unmount, so leaving
+  // the detail route by any path clears this on its own.
+  const [editorDirty, setEditorDirty] = React.useState(false);
+
   if (requirePermission === false) {
     return <NotAuthorized missingPermission="PLATFORM_ADMIN" />;
   }
 
   return (
     <div className="flex flex-col h-full min-h-0">
-      <TopNav />
+      <TopNav confirmBeforeLeaving={editorDirty} />
 
       <div className="flex-1 overflow-auto">
         <Routes>
           <Route index element={<TestCasesListPage />} />
           <Route
             path="new"
-            element={<TestCaseDetailPage testCaseId={undefined} mode="create" />}
+            element={
+              <TestCaseDetailPage
+                testCaseId={undefined}
+                mode="create"
+                onDirtyChange={setEditorDirty}
+              />
+            }
           />
           <Route path="settings" element={<SettingsPage />} />
-          <Route path=":id" element={<DetailPageWrapper />} />
+          <Route path=":id" element={<DetailPageWrapper onDirtyChange={setEditorDirty} />} />
         </Routes>
       </div>
     </div>
   );
 }
 
-function TopNav() {
+function TopNav({ confirmBeforeLeaving }: { confirmBeforeLeaving: boolean }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
@@ -72,6 +85,17 @@ function TopNav() {
   // Active when the splat (the part below the mount) is the settings subroute.
   const isSettings = splat === 'settings' || splat.startsWith('settings/');
 
+  // Nav target held back while the discard prompt is open.
+  const [pendingPath, setPendingPath] = React.useState<string | null>(null);
+
+  function go(path: string) {
+    if (confirmBeforeLeaving) {
+      setPendingPath(path);
+      return;
+    }
+    navigate(path);
+  }
+
   // Not a same-page tabpanel switcher — each item navigates to a distinct
   // route (Test Cases owns index/new/:id, Settings its own subtree), so
   // there's no single panel a tabpanel/aria-controls could point at across
@@ -84,12 +108,22 @@ function TopNav() {
       aria-label={t('console.navAriaLabel')}
       className="flex items-center border-b border-gray-200 px-4 bg-white"
     >
-      <TopNavLink active={!isSettings} onClick={() => navigate(indexPath)}>
+      <TopNavLink active={!isSettings} onClick={() => go(indexPath)}>
         {t('console.tabs.testCases')}
       </TopNavLink>
-      <TopNavLink active={isSettings} onClick={() => navigate(settingsPath)}>
+      <TopNavLink active={isSettings} onClick={() => go(settingsPath)}>
         {t('console.tabs.settings')}
       </TopNavLink>
+
+      <ConfirmDiscardDialog
+        open={pendingPath !== null}
+        onOpenChange={(open) => { if (!open) setPendingPath(null); }}
+        onConfirm={() => {
+          const target = pendingPath;
+          setPendingPath(null);
+          if (target) navigate(target);
+        }}
+      />
     </nav>
   );
 }
