@@ -106,9 +106,23 @@ export interface ModelResultRowProps {
   evalType: EvalTypeENUM;
   judgeModel?: string;
   onRerun: () => void;
+  /** This row's rerun POST is in flight. Owned by the parent, which holds one
+   *  mutation per row — the state must not be shared across rows. */
+  rerunPending?: boolean;
+  /** Localized copy for this row's last failed rerun, or null when it succeeded
+   *  / was never attempted. */
+  rerunError?: string | null;
 }
 
-export function ModelResultRow({ cell, expectedJson, evalType, judgeModel, onRerun }: ModelResultRowProps) {
+export function ModelResultRow({
+  cell,
+  expectedJson,
+  evalType,
+  judgeModel,
+  onRerun,
+  rerunPending = false,
+  rerunError = null,
+}: ModelResultRowProps) {
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const { config } = useEvalSvc();
   const [expanded, setExpanded] = useState(false);
@@ -195,7 +209,7 @@ export function ModelResultRow({ cell, expectedJson, evalType, judgeModel, onRer
         <button
           type="button"
           onClick={onRerun}
-          disabled={isRunning}
+          disabled={isRunning || rerunPending}
           aria-label={t('modelResult.rerunAria', {
             rerun: t('modelResult.rerun'),
             model: `${providerLabel}/${cell.modelId}`,
@@ -205,6 +219,14 @@ export function ModelResultRow({ cell, expectedJson, evalType, judgeModel, onRer
           {t('modelResult.rerun')}
         </button>
       </div>
+
+      {/* Rerun failure for THIS row — sits under the header so the message is
+          adjacent to the button that produced it, and survives collapse. */}
+      {rerunError && (
+        <p className="border-t border-red-100 bg-red-50 px-4 py-2 text-xs text-red-600" role="alert">
+          {rerunError}
+        </p>
+      )}
 
       {/* Expanded body */}
       {expanded && isTerminal && (

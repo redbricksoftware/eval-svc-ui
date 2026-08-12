@@ -73,13 +73,52 @@ describe('PlaceholderModelRow', () => {
     );
   });
 
-  it('hides the Run button on a historical run', async () => {
+  it('hides the Run button on a historical run and explains why', async () => {
     stubReads('run-newer');
     renderWithProviders(<RunResultsView runId="run1" testCaseId="tc1" />);
     await screen.findByText('qwen3.6:latest');
     expect(
       screen.queryByRole('button', { name: /Run OLLAMA\/qwen3\.6:latest/i }),
     ).not.toBeInTheDocument();
+    // The hint is the only affordance explaining the missing button — it must
+    // actually render on a resolved historical run.
+    expect(screen.getByText(/Add this model and re-run to test it/i)).toBeInTheDocument();
+  });
+
+  it('renders NEITHER the Run button nor the historical hint while the latest-run query is in flight', async () => {
+    server.use(
+      http.get('http://test.local/api/runs/run1', () => HttpResponse.json(RUN_COMPLETED)),
+      http.get('http://test.local/api/runs/run1/cells', () =>
+        HttpResponse.json({ items: [CELL_ANTHROPIC] }),
+      ),
+      http.get('http://test.local/api/test-cases/tc1', () => HttpResponse.json(TC_TWO_MODELS)),
+      // Hang the latest-run lookup: whether run1 is the latest is UNKNOWN.
+      http.get(
+        'http://test.local/api/test-cases/tc1/runs/latest',
+        () => new Promise<Response>(() => {}),
+      ),
+      http.get('http://test.local/api/runs/run1/events', () => new Response('', { status: 200 })),
+    );
+
+    renderWithProviders(<RunResultsView runId="run1" testCaseId="tc1" />);
+    await screen.findByText('qwen3.6:latest');
+
+    // Both affordances assert something we don't know yet: the button says
+    // "this run is mutable", the hint says "this run is historical".
+    expect(
+      screen.queryByRole('button', { name: /Run OLLAMA\/qwen3\.6:latest/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Add this model and re-run to test it/i)).not.toBeInTheDocument();
+  });
+
+  it('announces the placeholder row as a named listitem', async () => {
+    stubReads('run1');
+    renderWithProviders(<RunResultsView runId="run1" testCaseId="tc1" />);
+    // The accessible name must be computed by the a11y tree, not just present
+    // as an attribute on a role-less div (where ARIA prohibits author naming).
+    expect(
+      await screen.findByRole('listitem', { name: /Ollama\/qwen3\.6:latest Not yet tested/i }),
+    ).toBeInTheDocument();
   });
 
   // Two-placeholder fixture: same shape as TC_TWO_MODELS but with NO cells, so
