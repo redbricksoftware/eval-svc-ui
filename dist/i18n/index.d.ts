@@ -208,10 +208,15 @@ export declare const evalSvcEnResources: {
         startedAt: string;
         loading: string;
         waitingForCells: string;
+        modelListAria: string;
         notYetTested: string;
         notYetTestedHistoricalHint: string;
+        retry: string;
+        errorLoadingRun: string;
+        errorLoadingCells: string;
         errorModelNotInConfig: string;
         errorDuplicateCell: string;
+        errorCellNotTerminal: string;
         errorGeneric: string;
         providerLabels: {
             ANTHROPIC: string;
@@ -223,6 +228,7 @@ export declare const evalSvcEnResources: {
             PENDING: string;
             RUNNING: string;
             COMPLETED: string;
+            ABORTED: string;
             FAILED: string;
         };
     };

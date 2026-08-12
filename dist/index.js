@@ -308,10 +308,15 @@ var evalSvc_en_default = {
 		"startedAt": "Started:",
 		"loading": "Loading results…",
 		"waitingForCells": "Waiting for cells…",
+		"modelListAria": "Model results",
 		"notYetTested": "Not yet tested",
 		"notYetTestedHistoricalHint": "Add this model and re-run to test it.",
+		"retry": "Retry",
+		"errorLoadingRun": "Failed to load this run.",
+		"errorLoadingCells": "Failed to load the results for this run.",
 		"errorModelNotInConfig": "Save the model first, then Run.",
 		"errorDuplicateCell": "That model already has a cell on this run.",
+		"errorCellNotTerminal": "That model is still running — wait for it to finish, then re-run.",
 		"errorGeneric": "Could not start the run. Try again.",
 		"providerLabels": {
 			"ANTHROPIC": "Anthropic",
@@ -323,6 +328,7 @@ var evalSvc_en_default = {
 			"PENDING": "Pending",
 			"RUNNING": "Running",
 			"COMPLETED": "Completed",
+			"ABORTED": "Aborted",
 			"FAILED": "Failed"
 		}
 	},
@@ -2971,7 +2977,7 @@ function FailureDetailsView({ cell }) {
 		]
 	});
 }
-function ModelResultRow({ cell, expectedJson, evalType, judgeModel, onRerun }) {
+function ModelResultRow({ cell, expectedJson, evalType, judgeModel, onRerun, rerunPending = false, rerunError = null }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	const { config } = useEvalSvc();
 	const [expanded, setExpanded] = useState(false);
@@ -2988,104 +2994,112 @@ function ModelResultRow({ cell, expectedJson, evalType, judgeModel, onRerun }) {
 	const hasJudge = judgeVerdict !== null && judgeVerdict !== void 0 && isTerminal;
 	return /* @__PURE__ */ jsxs("div", {
 		className: "rounded-md border border-gray-200 overflow-hidden",
-		children: [/* @__PURE__ */ jsxs("div", {
-			className: ["flex items-center gap-3 px-4 py-3", "hover:bg-gray-50 transition-colors"].join(" "),
-			children: [/* @__PURE__ */ jsxs("button", {
-				type: "button",
-				"aria-expanded": expanded,
-				"aria-label": t("modelResult.expandToggleAria", {
-					model: `${providerLabel}/${cell.modelId}`,
-					action: expanded ? t("modelResult.collapse") : t("modelResult.expand")
-				}),
-				onClick: () => isTerminal && setExpanded((e) => !e),
-				disabled: !isTerminal,
-				className: ["flex flex-1 items-center gap-3 min-w-0 text-left", !isTerminal && "cursor-default"].filter(Boolean).join(" "),
+		children: [
+			/* @__PURE__ */ jsxs("div", {
+				className: ["flex items-center gap-3 px-4 py-3", "hover:bg-gray-50 transition-colors"].join(" "),
+				children: [/* @__PURE__ */ jsxs("button", {
+					type: "button",
+					"aria-expanded": expanded,
+					"aria-label": t("modelResult.expandToggleAria", {
+						model: `${providerLabel}/${cell.modelId}`,
+						action: expanded ? t("modelResult.collapse") : t("modelResult.expand")
+					}),
+					onClick: () => isTerminal && setExpanded((e) => !e),
+					disabled: !isTerminal,
+					className: ["flex flex-1 items-center gap-3 min-w-0 text-left", !isTerminal && "cursor-default"].filter(Boolean).join(" "),
+					children: [
+						/* @__PURE__ */ jsxs("span", {
+							className: "flex-1 min-w-0",
+							children: [/* @__PURE__ */ jsx("span", {
+								className: "text-xs text-gray-400 mr-1",
+								children: providerLabel
+							}), /* @__PURE__ */ jsx("span", {
+								className: "text-sm font-medium text-gray-800 truncate",
+								children: cell.modelId
+							})]
+						}),
+						/* @__PURE__ */ jsx(StatusPill, { status: cell.status }),
+						isTerminal && /* @__PURE__ */ jsxs(Fragment, { children: [
+							/* @__PURE__ */ jsxs("span", {
+								className: "text-xs text-gray-400 tabular-nums",
+								"aria-label": t("modelResult.latencyAria", {
+									label: "ms",
+									value: cell.latencyMs
+								}),
+								children: [cell.latencyMs, "ms"]
+							}),
+							/* @__PURE__ */ jsxs("span", {
+								className: "text-xs text-gray-400 tabular-nums",
+								"aria-label": t("modelResult.tokensAria", {
+									in: cell.tokensIn,
+									out: cell.tokensOut
+								}),
+								children: [
+									cell.tokensIn,
+									"/",
+									cell.tokensOut,
+									"t"
+								]
+							}),
+							/* @__PURE__ */ jsx("span", {
+								className: "text-xs text-gray-500 font-medium tabular-nums",
+								"aria-label": t("modelResult.costAria", { cost: costDisplay }),
+								children: costDisplay
+							})
+						] }),
+						isTerminal && /* @__PURE__ */ jsx("span", {
+							className: "text-gray-400 text-xs",
+							"aria-hidden": "true",
+							children: expanded ? "▲" : "▼"
+						})
+					]
+				}), /* @__PURE__ */ jsx("button", {
+					type: "button",
+					onClick: onRerun,
+					disabled: isRunning || rerunPending,
+					"aria-label": t("modelResult.rerunAria", {
+						rerun: t("modelResult.rerun"),
+						model: `${providerLabel}/${cell.modelId}`
+					}),
+					className: "ml-1 cursor-pointer rounded px-2 py-0.5 text-xs border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500",
+					children: t("modelResult.rerun")
+				})]
+			}),
+			rerunError && /* @__PURE__ */ jsx("p", {
+				className: "border-t border-red-100 bg-red-50 px-4 py-2 text-xs text-red-600",
+				role: "alert",
+				children: rerunError
+			}),
+			expanded && isTerminal && /* @__PURE__ */ jsxs("div", {
+				className: "border-t border-gray-200 px-4 py-4 space-y-4 bg-white",
 				children: [
-					/* @__PURE__ */ jsxs("span", {
-						className: "flex-1 min-w-0",
-						children: [/* @__PURE__ */ jsx("span", {
-							className: "text-xs text-gray-400 mr-1",
-							children: providerLabel
-						}), /* @__PURE__ */ jsx("span", {
-							className: "text-sm font-medium text-gray-800 truncate",
-							children: cell.modelId
+					cell.status === EvalRunCellStatusENUM.ERRORED && /* @__PURE__ */ jsxs("div", {
+						className: "rounded-md border border-yellow-200 bg-yellow-50 px-4 py-3",
+						children: [/* @__PURE__ */ jsx("p", {
+							className: "text-sm font-semibold text-yellow-800",
+							children: cell.errorCode ?? t("modelResult.unknownErrorCode")
+						}), cell.errorMessage && /* @__PURE__ */ jsx("p", {
+							className: "mt-1 text-xs text-yellow-700",
+							children: cell.errorMessage
 						})]
 					}),
-					/* @__PURE__ */ jsx(StatusPill, { status: cell.status }),
-					isTerminal && /* @__PURE__ */ jsxs(Fragment, { children: [
-						/* @__PURE__ */ jsxs("span", {
-							className: "text-xs text-gray-400 tabular-nums",
-							"aria-label": t("modelResult.latencyAria", {
-								label: "ms",
-								value: cell.latencyMs
-							}),
-							children: [cell.latencyMs, "ms"]
-						}),
-						/* @__PURE__ */ jsxs("span", {
-							className: "text-xs text-gray-400 tabular-nums",
-							"aria-label": t("modelResult.tokensAria", {
-								in: cell.tokensIn,
-								out: cell.tokensOut
-							}),
-							children: [
-								cell.tokensIn,
-								"/",
-								cell.tokensOut,
-								"t"
-							]
-						}),
-						/* @__PURE__ */ jsx("span", {
-							className: "text-xs text-gray-500 font-medium tabular-nums",
-							"aria-label": t("modelResult.costAria", { cost: costDisplay }),
-							children: costDisplay
-						})
-					] }),
-					isTerminal && /* @__PURE__ */ jsx("span", {
-						className: "text-gray-400 text-xs",
-						"aria-hidden": "true",
-						children: expanded ? "▲" : "▼"
-					})
+					cell.status === EvalRunCellStatusENUM.FAILED && !hasProgrammaticDiff && !hasJudge && /* @__PURE__ */ jsx(FailureDetailsView, { cell }),
+					evalType === EvalTypeENUM.RUBRIC || evalType === EvalTypeENUM.TEXT_CLOSE ? /* @__PURE__ */ jsx(JudgeVerdictView, {
+						verdict: judgeVerdict,
+						judgeModel,
+						errorCode: cell.errorCode
+					}) : /* @__PURE__ */ jsxs(Fragment, { children: [hasProgrammaticDiff && /* @__PURE__ */ jsx(ProgrammaticDiffView, {
+						expectedJson,
+						capturedJson: cell.capturedJson,
+						diffSummary
+					}), hasJudge && /* @__PURE__ */ jsx(JudgeVerdictView, {
+						verdict: judgeVerdict,
+						judgeModel,
+						errorCode: cell.errorCode
+					})] })
 				]
-			}), /* @__PURE__ */ jsx("button", {
-				type: "button",
-				onClick: onRerun,
-				disabled: isRunning,
-				"aria-label": t("modelResult.rerunAria", {
-					rerun: t("modelResult.rerun"),
-					model: `${providerLabel}/${cell.modelId}`
-				}),
-				className: "ml-1 cursor-pointer rounded px-2 py-0.5 text-xs border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500",
-				children: t("modelResult.rerun")
-			})]
-		}), expanded && isTerminal && /* @__PURE__ */ jsxs("div", {
-			className: "border-t border-gray-200 px-4 py-4 space-y-4 bg-white",
-			children: [
-				cell.status === EvalRunCellStatusENUM.ERRORED && /* @__PURE__ */ jsxs("div", {
-					className: "rounded-md border border-yellow-200 bg-yellow-50 px-4 py-3",
-					children: [/* @__PURE__ */ jsx("p", {
-						className: "text-sm font-semibold text-yellow-800",
-						children: cell.errorCode ?? t("modelResult.unknownErrorCode")
-					}), cell.errorMessage && /* @__PURE__ */ jsx("p", {
-						className: "mt-1 text-xs text-yellow-700",
-						children: cell.errorMessage
-					})]
-				}),
-				cell.status === EvalRunCellStatusENUM.FAILED && !hasProgrammaticDiff && !hasJudge && /* @__PURE__ */ jsx(FailureDetailsView, { cell }),
-				evalType === EvalTypeENUM.RUBRIC || evalType === EvalTypeENUM.TEXT_CLOSE ? /* @__PURE__ */ jsx(JudgeVerdictView, {
-					verdict: judgeVerdict,
-					judgeModel,
-					errorCode: cell.errorCode
-				}) : /* @__PURE__ */ jsxs(Fragment, { children: [hasProgrammaticDiff && /* @__PURE__ */ jsx(ProgrammaticDiffView, {
-					expectedJson,
-					capturedJson: cell.capturedJson,
-					diffSummary
-				}), hasJudge && /* @__PURE__ */ jsx(JudgeVerdictView, {
-					verdict: judgeVerdict,
-					judgeModel,
-					errorCode: cell.errorCode
-				})] })
-			]
-		})]
+			})
+		]
 	});
 }
 //#endregion
@@ -3094,6 +3108,7 @@ var STATUS_COLORS$1 = {
 	PENDING: "bg-gray-100 text-gray-600",
 	RUNNING: "bg-blue-100 text-blue-700",
 	COMPLETED: "bg-green-100 text-green-700",
+	ABORTED: "bg-orange-100 text-orange-700",
 	FAILED: "bg-red-100 text-red-700"
 };
 function RunHeaderSkeleton() {
@@ -3111,18 +3126,33 @@ function CellSkeleton() {
 		})
 	});
 }
+function QueryErrorCard({ message, onRetry }) {
+	const { t } = useTranslation(EVAL_SVC_I18N_NS);
+	return /* @__PURE__ */ jsxs("div", {
+		role: "alert",
+		className: "flex items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-4 py-3",
+		children: [/* @__PURE__ */ jsx("span", {
+			className: "text-sm text-red-600",
+			children: message
+		}), /* @__PURE__ */ jsx("button", {
+			type: "button",
+			onClick: onRetry,
+			className: "flex-shrink-0 cursor-pointer rounded border border-red-300 px-2 py-0.5 text-xs text-red-600 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-red-500",
+			children: t("results.retry")
+		})]
+	});
+}
 function RunResultsView({ runId, testCaseId, onRerunAll }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	const { config } = useEvalSvc();
 	const { data: settings } = useEvalSettings();
-	const { data: run, isLoading: runLoading } = useRun(runId);
-	const { data: cellsResp, isLoading: cellsLoading } = useRunCells(runId);
+	const { data: run, isLoading: runLoading, isError: runFailed, refetch: refetchRun } = useRun(runId);
+	const { data: cellsResp, isLoading: cellsLoading, isError: cellsFailed, refetch: refetchCells } = useRunCells(runId);
 	const { data: testCase } = useTestCase(testCaseId);
 	useRunEventsSse(runId, runLoading || run?.status === EvalRunStatusENUM.RUNNING || run?.status === EvalRunStatusENUM.PENDING);
-	const rerunCellMutation = useRerunCell();
 	const rerunRunMutation = useRerunRun();
-	const { data: latestRun } = useLatestRunForTestCase(testCaseId);
-	const isLatest = latestRun?.id === runId;
+	const { data: latestRun, isSuccess: latestRunResolved } = useLatestRunForTestCase(testCaseId);
+	const latestState = !latestRunResolved ? "unknown" : latestRun?.id === runId ? "latest" : "historical";
 	const cells = React.useMemo(() => cellsResp?.items ?? [], [cellsResp?.items]);
 	const isFreshRun = run !== void 0 && run.completedCells === 0 && cells.length > 0 && cells.every((c) => c.status === EvalRunCellStatusENUM.PENDING);
 	const { expectedJson, evalType } = React.useMemo(() => parseTestCaseSnapshot(run?.testCaseSnapshot), [run?.testCaseSnapshot]);
@@ -3138,6 +3168,13 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 	if (runLoading) return /* @__PURE__ */ jsx("div", {
 		"data-testid": "results-tab",
 		children: /* @__PURE__ */ jsx(RunHeaderSkeleton, {})
+	});
+	if (runFailed) return /* @__PURE__ */ jsx("div", {
+		"data-testid": "results-tab",
+		children: /* @__PURE__ */ jsx(QueryErrorCard, {
+			message: t("results.errorLoadingRun"),
+			onRetry: () => void refetchRun()
+		})
 	});
 	if (!run) return /* @__PURE__ */ jsx("div", {
 		"data-testid": "results-tab",
@@ -3231,41 +3268,59 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 		}), cellsLoading ? /* @__PURE__ */ jsxs("div", {
 			className: "space-y-2",
 			children: [/* @__PURE__ */ jsx(CellSkeleton, {}), /* @__PURE__ */ jsx(CellSkeleton, {})]
+		}) : cellsFailed ? /* @__PURE__ */ jsx(QueryErrorCard, {
+			message: t("results.errorLoadingCells"),
+			onRetry: () => void refetchCells()
 		}) : mergedRows.length === 0 ? /* @__PURE__ */ jsx("div", {
 			className: "flex items-center justify-center py-8 text-gray-400 text-sm",
 			children: t("results.waitingForCells")
-		}) : /* @__PURE__ */ jsx("div", {
+		}) : /* @__PURE__ */ jsx("ul", {
+			role: "list",
+			"aria-label": t("results.modelListAria"),
 			className: "space-y-2",
-			children: mergedRows.map((row) => row.kind === "cell" ? /* @__PURE__ */ jsx(ModelResultRow, {
+			children: mergedRows.map((row) => row.kind === "cell" ? /* @__PURE__ */ jsx(CellResultRow, {
+				runId,
 				cell: row.cell,
 				expectedJson,
 				evalType,
-				judgeModel: settings?.judgeModelId,
-				onRerun: () => rerunCellMutation.mutate({
-					runId,
-					cellId: row.cell.id
-				})
+				judgeModel: settings?.judgeModelId
 			}, row.cell.id) : /* @__PURE__ */ jsx(PlaceholderModelRow, {
 				runId,
 				provider: row.provider,
 				modelId: row.modelId,
-				isLatest
+				latestState
 			}, `pseudo-${row.provider}-${row.modelId}`))
 		})]
 	});
 }
-function PlaceholderModelRow({ runId, provider, modelId, isLatest }) {
+function CellResultRow({ runId, cell, expectedJson, evalType, judgeModel }) {
+	const { t } = useTranslation(EVAL_SVC_I18N_NS);
+	const rerunMutation = useRerunCell();
+	return /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsx(ModelResultRow, {
+		cell,
+		expectedJson,
+		evalType,
+		judgeModel,
+		onRerun: () => rerunMutation.mutate({
+			runId,
+			cellId: cell.id
+		}),
+		rerunPending: rerunMutation.isPending,
+		rerunError: rerunMutation.isError ? errorToMessage(rerunMutation.error, t, "rerunCell") : null
+	}) });
+}
+function PlaceholderModelRow({ runId, provider, modelId, latestState }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	const addCellMutation = useAddCellAndRun();
 	const providerLabel = t(`results.providerLabels.${provider}`, { defaultValue: provider });
-	const onRun = isLatest ? () => addCellMutation.mutate({
+	const onRun = latestState === "latest" ? () => addCellMutation.mutate({
 		runId,
 		provider,
 		modelId
 	}) : void 0;
 	const isRunning = addCellMutation.isPending;
 	const errorText = addCellMutation.isError ? errorToMessage(addCellMutation.error, t, "addCell") : null;
-	return /* @__PURE__ */ jsxs("div", {
+	return /* @__PURE__ */ jsxs("li", {
 		className: "rounded-md border border-dashed border-gray-200 px-4 py-3 bg-gray-50",
 		"aria-label": `${providerLabel}/${modelId} ${t("results.notYetTested")}`,
 		children: [
@@ -3296,7 +3351,7 @@ function PlaceholderModelRow({ runId, provider, modelId, isLatest }) {
 					})
 				]
 			}),
-			!onRun && /* @__PURE__ */ jsx("p", {
+			latestState === "historical" && /* @__PURE__ */ jsx("p", {
 				className: "mt-1 text-xs text-gray-400",
 				children: t("results.notYetTestedHistoricalHint")
 			}),
@@ -3314,6 +3369,7 @@ function errorToMessage(error, t, context) {
 		if (parsed.status === 400) return t("results.errorModelNotInConfig");
 		if (parsed.status === 409) return t("results.errorDuplicateCell");
 	}
+	if (context === "rerunCell" && parsed.status === 409) return t("results.errorCellNotTerminal");
 	if (parsed.status !== null && parsed.status >= 400 && parsed.status < 500) return parsed.message || t("results.errorGeneric");
 	return t("results.errorGeneric");
 }
@@ -5342,7 +5398,7 @@ function EvalAdminConsole(props) {
 }
 //#endregion
 //#region src/index.ts
-var evalSvcUiVersion = "0.1.81";
+var evalSvcUiVersion = "0.1.82";
 //#endregion
 export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useTestCase, useTestCases, useUpdateEvalSettings, useUpdateTestCase };
 

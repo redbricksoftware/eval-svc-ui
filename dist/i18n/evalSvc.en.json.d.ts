@@ -196,10 +196,15 @@ declare const _default: {
     "startedAt": "Started:",
     "loading": "Loading results…",
     "waitingForCells": "Waiting for cells…",
+    "modelListAria": "Model results",
     "notYetTested": "Not yet tested",
     "notYetTestedHistoricalHint": "Add this model and re-run to test it.",
+    "retry": "Retry",
+    "errorLoadingRun": "Failed to load this run.",
+    "errorLoadingCells": "Failed to load the results for this run.",
     "errorModelNotInConfig": "Save the model first, then Run.",
     "errorDuplicateCell": "That model already has a cell on this run.",
+    "errorCellNotTerminal": "That model is still running — wait for it to finish, then re-run.",
     "errorGeneric": "Could not start the run. Try again.",
     "providerLabels": {
       "ANTHROPIC": "Anthropic",
@@ -211,6 +216,7 @@ declare const _default: {
       "PENDING": "Pending",
       "RUNNING": "Running",
       "COMPLETED": "Completed",
+      "ABORTED": "Aborted",
       "FAILED": "Failed"
     }
   },
