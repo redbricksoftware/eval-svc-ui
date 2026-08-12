@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor, act } from '@testing-library/react';
+import { render, screen, waitFor, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../../../setup';
@@ -286,5 +286,304 @@ describe('RunResultsView', () => {
     await waitFor(() => {
       expect(screen.getByText('Passed')).toBeTruthy();
     });
+  });
+});
+
+// The test case whose models back the placeholder rows. Both models already
+// have a cell in mockCells, so a HEALTHY cells fetch produces zero placeholders
+// — which is what makes the cells-error assertions below meaningful.
+const mockTestCase = {
+  id: TEST_CASE_ID,
+  name: 'tc',
+  description: null,
+  systemPrompt: 's',
+  userPrompt: 'u',
+  inputData: '',
+  evalType: 'JSON_EXACT',
+  expectedJson: { customer: 'Acme' },
+  evalPrompt: null,
+  models: [
+    { provider: EvalProviderENUM.ANTHROPIC, modelId: 'claude-3-5-sonnet' },
+    { provider: EvalProviderENUM.OPENAI, modelId: 'gpt-4o' },
+  ],
+  fieldOverrides: null,
+  tags: [],
+  enabled: true,
+  createdBy: null,
+  updatedBy: null,
+  createdAt: '2026-05-22T10:00:00Z',
+  updatedAt: '2026-05-22T10:00:00Z',
+};
+
+describe('RunResultsView query error states', () => {
+  it('renders an error card with retry when the run fetch fails (not "Loading results…" forever)', async () => {
+    server.use(
+      http.get(`${baseUrl}/runs/${RUN_ID}`, () =>
+        HttpResponse.json({ message: 'nope' }, { status: 403 }),
+      ),
+      http.get(`${baseUrl}/runs/${RUN_ID}/cells`, () => HttpResponse.json({ items: [], nextCursor: null })),
+      http.get(`${baseUrl}/runs/${RUN_ID}/events`, () => new Response('', { status: 200 })),
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}`, () => HttpResponse.json(mockTestCase)),
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs/latest`, () => HttpResponse.json(mockRun)),
+    );
+    render(
+      <RunResultsView runId={RUN_ID} testCaseId={TEST_CASE_ID} />,
+      { wrapper: makeWrapper() },
+    );
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toMatch(/Failed to load this run/i);
+    // Negative control: the indefinite "Loading results…" placeholder — the bug
+    // this fixes — must be gone once the query has actually failed.
+    expect(screen.queryByText(/Loading results/i)).toBeNull();
+    expect(screen.getByRole('button', { name: /Retry/i })).toBeTruthy();
+  });
+
+  it('run-fetch retry button refetches and recovers', async () => {
+    const user = userEvent.setup();
+    let attempts = 0;
+    server.use(
+      http.get(`${baseUrl}/runs/${RUN_ID}`, () => {
+        attempts += 1;
+        return attempts === 1
+          ? HttpResponse.json({ message: 'boom' }, { status: 500 })
+          : HttpResponse.json(mockRun);
+      }),
+      http.get(`${baseUrl}/runs/${RUN_ID}/cells`, () => HttpResponse.json({ items: mockCells, nextCursor: null })),
+      http.get(`${baseUrl}/runs/${RUN_ID}/events`, () => new Response('', { status: 200 })),
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}`, () => HttpResponse.json(mockTestCase)),
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs/latest`, () => HttpResponse.json(mockRun)),
+    );
+    render(
+      <RunResultsView runId={RUN_ID} testCaseId={TEST_CASE_ID} />,
+      { wrapper: makeWrapper() },
+    );
+
+    await user.click(await screen.findByRole('button', { name: /Retry/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Completed')).toBeTruthy();
+    });
+  });
+
+  it('renders an error card for a failed cells fetch and does NOT label tested models "Not yet tested"', async () => {
+    server.use(
+      http.get(`${baseUrl}/runs/${RUN_ID}`, () => HttpResponse.json(mockRun)),
+      http.get(`${baseUrl}/runs/${RUN_ID}/cells`, () =>
+        HttpResponse.json({ message: 'boom' }, { status: 500 }),
+      ),
+      http.get(`${baseUrl}/runs/${RUN_ID}/events`, () => new Response('', { status: 200 })),
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}`, () => HttpResponse.json(mockTestCase)),
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs/latest`, () => HttpResponse.json(mockRun)),
+    );
+    render(
+      <RunResultsView runId={RUN_ID} testCaseId={TEST_CASE_ID} />,
+      { wrapper: makeWrapper() },
+    );
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toMatch(/Failed to load the results/i);
+    // The run header still renders — only the row list failed.
+    expect(screen.getByText('Completed')).toBeTruthy();
+    // The bug: a failed cells fetch collapsed `cells` to [] and every configured
+    // model rendered as a placeholder, claiming an already-tested model was
+    // never tested. No placeholder may be built from a FAILED fetch.
+    expect(screen.queryByText(/Not yet tested/i)).toBeNull();
+    expect(screen.queryByText(/Waiting for cells/i)).toBeNull();
+  });
+
+  it('cells-fetch retry button refetches and recovers', async () => {
+    const user = userEvent.setup();
+    let attempts = 0;
+    server.use(
+      http.get(`${baseUrl}/runs/${RUN_ID}`, () => HttpResponse.json(mockRun)),
+      http.get(`${baseUrl}/runs/${RUN_ID}/cells`, () => {
+        attempts += 1;
+        return attempts === 1
+          ? HttpResponse.json({ message: 'boom' }, { status: 500 })
+          : HttpResponse.json({ items: mockCells, nextCursor: null });
+      }),
+      http.get(`${baseUrl}/runs/${RUN_ID}/events`, () => new Response('', { status: 200 })),
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}`, () => HttpResponse.json(mockTestCase)),
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs/latest`, () => HttpResponse.json(mockRun)),
+    );
+    render(
+      <RunResultsView runId={RUN_ID} testCaseId={TEST_CASE_ID} />,
+      { wrapper: makeWrapper() },
+    );
+
+    await user.click(await screen.findByRole('button', { name: /Retry/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('claude-3-5-sonnet')).toBeTruthy();
+    });
+  });
+
+  it('negative control: a healthy fetch renders neither error card nor retry', async () => {
+    server.use(
+      http.get(`${baseUrl}/runs/${RUN_ID}`, () => HttpResponse.json(mockRun)),
+      http.get(`${baseUrl}/runs/${RUN_ID}/cells`, () => HttpResponse.json({ items: mockCells, nextCursor: null })),
+      http.get(`${baseUrl}/runs/${RUN_ID}/events`, () => new Response('', { status: 200 })),
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}`, () => HttpResponse.json(mockTestCase)),
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs/latest`, () => HttpResponse.json(mockRun)),
+    );
+    render(
+      <RunResultsView runId={RUN_ID} testCaseId={TEST_CASE_ID} />,
+      { wrapper: makeWrapper() },
+    );
+
+    await screen.findByText('claude-3-5-sonnet');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Retry/i })).toBeNull();
+  });
+});
+
+describe('RunResultsView run-status pill', () => {
+  function stubRunWithStatus(status: string) {
+    server.use(
+      http.get(`${baseUrl}/runs/${RUN_ID}`, () => HttpResponse.json({ ...mockRun, status })),
+      http.get(`${baseUrl}/runs/${RUN_ID}/cells`, () => HttpResponse.json({ items: mockCells, nextCursor: null })),
+      http.get(`${baseUrl}/runs/${RUN_ID}/events`, () => new Response('', { status: 200 })),
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}`, () => HttpResponse.json(mockTestCase)),
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs/latest`, () => HttpResponse.json(mockRun)),
+    );
+  }
+
+  it('renders ABORTED with a localized label and its own (non-fallback) color', async () => {
+    stubRunWithStatus(EvalRunStatusENUM.ABORTED);
+    render(
+      <RunResultsView runId={RUN_ID} testCaseId={TEST_CASE_ID} />,
+      { wrapper: makeWrapper() },
+    );
+
+    const pill = await screen.findByText('Aborted');
+    // The raw enum key must not leak — ABORTED is a known terminal state.
+    expect(screen.queryByText('ABORTED')).toBeNull();
+    // …and it must not land in the unknown-status gray fallback.
+    expect(pill.className).not.toMatch(/bg-gray-100/);
+    expect(pill.className).toMatch(/orange/);
+  });
+
+  it('negative control: a genuinely unknown status still uses the gray drift fallback', async () => {
+    stubRunWithStatus('SOMETHING_NEW');
+    render(
+      <RunResultsView runId={RUN_ID} testCaseId={TEST_CASE_ID} />,
+      { wrapper: makeWrapper() },
+    );
+
+    const pill = await screen.findByText('SOMETHING_NEW');
+    expect(pill.className).toMatch(/bg-gray-100/);
+  });
+});
+
+describe('RunResultsView per-cell rerun', () => {
+  const RERUN_CELL_1 = `${baseUrl}/runs/${RUN_ID}/cells/cell-1/rerun`;
+
+  function stubHealthyReads() {
+    server.use(
+      http.get(`${baseUrl}/runs/${RUN_ID}`, () => HttpResponse.json(mockRun)),
+      http.get(`${baseUrl}/runs/${RUN_ID}/cells`, () => HttpResponse.json({ items: mockCells, nextCursor: null })),
+      http.get(`${baseUrl}/runs/${RUN_ID}/events`, () => new Response('', { status: 200 })),
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}`, () => HttpResponse.json(mockTestCase)),
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs/latest`, () => HttpResponse.json(mockRun)),
+    );
+  }
+
+  it('POSTs the rerun for the clicked cell', async () => {
+    const user = userEvent.setup();
+    stubHealthyReads();
+    let hit = 0;
+    server.use(
+      http.post(RERUN_CELL_1, () => {
+        hit += 1;
+        return HttpResponse.json({ ...mockCells[0], status: EvalRunCellStatusENUM.PENDING });
+      }),
+    );
+    render(
+      <RunResultsView runId={RUN_ID} testCaseId={TEST_CASE_ID} />,
+      { wrapper: makeWrapper() },
+    );
+
+    await user.click(await screen.findByRole('button', { name: /Re-run Anthropic\/claude-3-5-sonnet/i }));
+    await waitFor(() => expect(hit).toBe(1));
+    // Success path surfaces no error.
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('surfaces a 409 as "still running" copy, not silence', async () => {
+    const user = userEvent.setup();
+    stubHealthyReads();
+    server.use(
+      http.post(RERUN_CELL_1, () =>
+        HttpResponse.json({ message: 'cell cell-1 is not in a terminal status' }, { status: 409 }),
+      ),
+    );
+    render(
+      <RunResultsView runId={RUN_ID} testCaseId={TEST_CASE_ID} />,
+      { wrapper: makeWrapper() },
+    );
+
+    await user.click(await screen.findByRole('button', { name: /Re-run Anthropic\/claude-3-5-sonnet/i }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toMatch(/still running/i);
+    // The add-cell-specific 409 copy must NOT leak onto the rerun-cell path.
+    expect(alert.textContent).not.toMatch(/already has a cell/i);
+  });
+
+  it('surfaces a 5xx as the generic message', async () => {
+    const user = userEvent.setup();
+    stubHealthyReads();
+    server.use(
+      http.post(RERUN_CELL_1, () => HttpResponse.json({ message: 'boom' }, { status: 503 })),
+    );
+    render(
+      <RunResultsView runId={RUN_ID} testCaseId={TEST_CASE_ID} />,
+      { wrapper: makeWrapper() },
+    );
+
+    await user.click(await screen.findByRole('button', { name: /Re-run Anthropic\/claude-3-5-sonnet/i }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Could not start the run/i);
+  });
+
+  it('keeps pending + error state on the clicked row only (per-row mutation)', async () => {
+    const user = userEvent.setup();
+    stubHealthyReads();
+    server.use(
+      // Hang forever so the clicked row's mutation stays isPending.
+      http.post(RERUN_CELL_1, () => new Promise<Response>(() => {})),
+    );
+    render(
+      <RunResultsView runId={RUN_ID} testCaseId={TEST_CASE_ID} />,
+      { wrapper: makeWrapper() },
+    );
+
+    const first = await screen.findByRole('button', { name: /Re-run Anthropic\/claude-3-5-sonnet/i });
+    const second = await screen.findByRole('button', { name: /Re-run OpenAI\/gpt-4o/i });
+    await user.click(first);
+
+    await waitFor(() => expect((first as HTMLButtonElement).disabled).toBe(true));
+    // A shared mutation would disable this one too — the cross-contamination
+    // the PlaceholderModelRow comment already warns about.
+    expect((second as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe('RunResultsView row list semantics', () => {
+  it('exposes the merged rows as a named list of listitems', async () => {
+    server.use(
+      http.get(`${baseUrl}/runs/${RUN_ID}`, () => HttpResponse.json(mockRun)),
+      http.get(`${baseUrl}/runs/${RUN_ID}/cells`, () => HttpResponse.json({ items: mockCells, nextCursor: null })),
+      http.get(`${baseUrl}/runs/${RUN_ID}/events`, () => new Response('', { status: 200 })),
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}`, () => HttpResponse.json(mockTestCase)),
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs/latest`, () => HttpResponse.json(mockRun)),
+    );
+    render(
+      <RunResultsView runId={RUN_ID} testCaseId={TEST_CASE_ID} />,
+      { wrapper: makeWrapper() },
+    );
+
+    const list = await screen.findByRole('list', { name: /Model results/i });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
   });
 });

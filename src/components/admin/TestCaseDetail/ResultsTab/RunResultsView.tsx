@@ -15,6 +15,8 @@ import { ModelResultRow } from './ModelResultRow';
 import { EvalRunStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-status.enum';
 import { EvalRunCellStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-cell-status.enum';
 import type { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
+import type { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
+import type { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';
 import {
   parseTestCaseSnapshot,
   buildMergedRows,
@@ -25,12 +27,25 @@ import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 // Tailwind classes for run-status pills — visual styling, not translatable copy,
 // so these stay code-side rather than in the i18n bundle.
+// ABORTED is a real terminal state (see EvalRunStatusENUM), so it gets its own
+// label + color rather than falling into the unknown-status gray fallback —
+// same policy as ModelResultRow's StatusPill: never leak a raw enum key for a
+// value the UI does know about. The fallback below still covers genuine drift
+// (a status shipped server-side before this bundle catches up).
 const STATUS_COLORS: Record<string, string> = {
   PENDING: 'bg-gray-100 text-gray-600',
   RUNNING: 'bg-blue-100 text-blue-700',
   COMPLETED: 'bg-green-100 text-green-700',
+  ABORTED: 'bg-orange-100 text-orange-700',
   FAILED: 'bg-red-100 text-red-700',
 };
+
+// Whether the displayed run is the test case's newest one. Tri-state on
+// purpose: while useLatestRunForTestCase is in flight (or if it failed) we do
+// NOT know, and both affordances assert something — the per-row Run button
+// says "this run is still mutable", the historical hint says "it isn't". A
+// boolean forced one of those claims onto the loading window.
+type LatestRunState = 'unknown' | 'latest' | 'historical';
 
 function RunHeaderSkeleton() {
   return (
@@ -52,6 +67,28 @@ function CellSkeleton() {
   );
 }
 
+// Inline failure surface for a failed READ. Mirrors ModelsPicker's catalog
+// error: role="alert" copy plus a retry that re-runs the query, so a 403/5xx/
+// network blip is recoverable without a page reload.
+function QueryErrorCard({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
+  return (
+    <div
+      role="alert"
+      className="flex items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-4 py-3"
+    >
+      <span className="text-sm text-red-600">{message}</span>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="flex-shrink-0 cursor-pointer rounded border border-red-300 px-2 py-0.5 text-xs text-red-600 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-red-500"
+      >
+        {t('results.retry')}
+      </button>
+    </div>
+  );
+}
+
 export interface RunResultsViewProps {
   runId: string;
   testCaseId: string;
@@ -64,8 +101,18 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
   // The configured judge model produced every verdict on this run; surface it on
   // each JudgeVerdictView caption instead of the generic "default judge" fallback.
   const { data: settings } = useEvalSettings();
-  const { data: run, isLoading: runLoading } = useRun(runId);
-  const { data: cellsResp, isLoading: cellsLoading } = useRunCells(runId);
+  const {
+    data: run,
+    isLoading: runLoading,
+    isError: runFailed,
+    refetch: refetchRun,
+  } = useRun(runId);
+  const {
+    data: cellsResp,
+    isLoading: cellsLoading,
+    isError: cellsFailed,
+    refetch: refetchCells,
+  } = useRunCells(runId);
   // testCase.models is the source of truth for "which models should appear
   // in the Results list" so newly-added models surface immediately instead
   // of waiting for the next run. The run's cells fill in actual results
@@ -89,14 +136,18 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
     run?.status === EvalRunStatusENUM.PENDING;
   useRunEventsSse(runId, sseEnabled);
 
-  const rerunCellMutation = useRerunCell();
   const rerunRunMutation = useRerunRun();
 
-  const { data: latestRun } = useLatestRunForTestCase(testCaseId);
-  // While the latest-run query is loading (data === undefined), default to
-  // historical (no Run button) — prevents a transient flash of a mutable-looking
-  // button on a historical run during initial paint.
-  const isLatest = latestRun?.id === runId;
+  const { data: latestRun, isSuccess: latestRunResolved } =
+    useLatestRunForTestCase(testCaseId);
+  // isSuccess (not `data !== undefined`): a resolved "no runs yet" answer is
+  // `null`, which is a real verdict, while an in-flight OR failed query leaves
+  // data undefined and the question genuinely unanswered.
+  const latestState: LatestRunState = !latestRunResolved
+    ? 'unknown'
+    : latestRun?.id === runId
+      ? 'latest'
+      : 'historical';
 
   // Memoized so the `?? []` fallback doesn't hand a fresh array identity to the
   // buildMergedRows useMemo on every render (EVALUI-PERF-003).
@@ -148,6 +199,21 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
 
   if (runLoading) return <div data-testid="results-tab"><RunHeaderSkeleton /></div>;
 
+  // A FAILED run fetch is terminal: without this the view fell back to the
+  // "Loading results…" copy below and sat there forever, with no error and no
+  // way to retry.
+  if (runFailed) {
+    return (
+      <div data-testid="results-tab">
+        <QueryErrorCard
+          message={t('results.errorLoadingRun')}
+          onRetry={() => void refetchRun()}
+        />
+      </div>
+    );
+  }
+
+  // Not loading, not failed, still no run: the query is disabled (empty runId).
   if (!run) {
     return (
       <div data-testid="results-tab" className="flex items-center justify-center py-12 text-gray-400 text-sm">
@@ -233,23 +299,35 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
           <CellSkeleton />
           <CellSkeleton />
         </div>
+      ) : cellsFailed ? (
+        // Deliberately NOT the merged row list: on a failed cells fetch `cells`
+        // is empty, so every configured model would render as a "Not yet
+        // tested" placeholder — telling the operator an already-tested model
+        // was never run.
+        <QueryErrorCard
+          message={t('results.errorLoadingCells')}
+          onRetry={() => void refetchCells()}
+        />
       ) : mergedRows.length === 0 ? (
         <div className="flex items-center justify-center py-8 text-gray-400 text-sm">
           {t('results.waitingForCells')}
         </div>
       ) : (
-        <div className="space-y-2">
+        // Real list semantics: each row is a listitem, so a screen reader
+        // announces position ("2 of 3") and a placeholder row's accessible
+        // name is actually computed (an aria-label on a role-less div is not).
+        // The explicit role="list" survives the `list-style:none` that Tailwind
+        // preflight applies, which drops list semantics in Safari/VoiceOver.
+        <ul role="list" aria-label={t('results.modelListAria')} className="space-y-2">
           {mergedRows.map((row) =>
             row.kind === 'cell' ? (
-              <ModelResultRow
+              <CellResultRow
                 key={row.cell.id}
+                runId={runId}
                 cell={row.cell}
                 expectedJson={expectedJson}
                 evalType={evalType}
                 judgeModel={settings?.judgeModelId}
-                onRerun={() =>
-                  rerunCellMutation.mutate({ runId, cellId: row.cell.id })
-                }
               />
             ) : (
               <PlaceholderModelRow
@@ -257,13 +335,52 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
                 runId={runId}
                 provider={row.provider}
                 modelId={row.modelId}
-                isLatest={isLatest}
+                latestState={latestState}
               />
             ),
           )}
-        </div>
+        </ul>
       )}
     </div>
+  );
+}
+
+// ─── CellResultRow ─────────────────────────────────────────────────────────────
+
+interface CellResultRowProps {
+  runId: string;
+  cell: RunCellDTO;
+  expectedJson: unknown;
+  evalType: EvalTypeENUM;
+  judgeModel?: string;
+}
+
+// Owns ONE useRerunCell per row, for the same reason PlaceholderModelRow owns
+// one useAddCellAndRun per row: a single mutation hoisted into RunResultsView
+// put row A's isPending on row B's button and row A's error under row B. It
+// also gives the rerun POST an error surface at all — previously `mutate` was
+// called bare, so a 409/5xx/network failure was completely silent and the
+// operator was left clicking a button that appeared to do nothing.
+function CellResultRow({ runId, cell, expectedJson, evalType, judgeModel }: CellResultRowProps) {
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
+  const rerunMutation = useRerunCell();
+
+  return (
+    <li>
+      <ModelResultRow
+        cell={cell}
+        expectedJson={expectedJson}
+        evalType={evalType}
+        judgeModel={judgeModel}
+        onRerun={() => rerunMutation.mutate({ runId, cellId: cell.id })}
+        rerunPending={rerunMutation.isPending}
+        rerunError={
+          rerunMutation.isError
+            ? errorToMessage(rerunMutation.error, t, 'rerunCell')
+            : null
+        }
+      />
+    </li>
   );
 }
 
@@ -273,10 +390,10 @@ interface PlaceholderModelRowProps {
   runId: string;
   provider: EvalProviderENUM;
   modelId: string;
-  isLatest: boolean;
+  latestState: LatestRunState;
 }
 
-function PlaceholderModelRow({ runId, provider, modelId, isLatest }: PlaceholderModelRowProps) {
+function PlaceholderModelRow({ runId, provider, modelId, latestState }: PlaceholderModelRowProps) {
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
   // Per-row mutation: spawning one useAddCellAndRun per placeholder gives
   // each row its own isPending + error state. Without this, clicking Run on
@@ -284,16 +401,17 @@ function PlaceholderModelRow({ runId, provider, modelId, isLatest }: Placeholder
   // shared-mutation behaviour).
   const addCellMutation = useAddCellAndRun();
   const providerLabel = t(`results.providerLabels.${provider}`, { defaultValue: provider });
-  const onRun = isLatest
-    ? () => addCellMutation.mutate({ runId, provider, modelId })
-    : undefined;
+  const onRun =
+    latestState === 'latest'
+      ? () => addCellMutation.mutate({ runId, provider, modelId })
+      : undefined;
   const isRunning = addCellMutation.isPending;
   const errorText = addCellMutation.isError
     ? errorToMessage(addCellMutation.error, t, 'addCell')
     : null;
 
   return (
-    <div
+    <li
       className="rounded-md border border-dashed border-gray-200 px-4 py-3 bg-gray-50"
       aria-label={`${providerLabel}/${modelId} ${t('results.notYetTested')}`}
     >
@@ -317,7 +435,10 @@ function PlaceholderModelRow({ runId, provider, modelId, isLatest }: Placeholder
           </button>
         )}
       </div>
-      {!onRun && (
+      {/* Only on a RESOLVED historical run — 'unknown' renders neither this nor
+          the Run button, so the latest run no longer flashes the hint while the
+          latest-run query is still in flight. */}
+      {latestState === 'historical' && (
         <p className="mt-1 text-xs text-gray-400">{t('results.notYetTestedHistoricalHint')}</p>
       )}
       {errorText && (
@@ -325,31 +446,37 @@ function PlaceholderModelRow({ runId, provider, modelId, isLatest }: Placeholder
           {errorText}
         </p>
       )}
-    </div>
+    </li>
   );
 }
 
 // Map an axios mutation error to a localized, user-actionable message.
-// The 400/409 friendly copy ("Save the model first" / "duplicate cell") only
-// makes sense for the add-cell path: those statuses there mean a model isn't in
-// the config yet or already has a cell. On the rerun-all path a 400/409 means
-// something else entirely (validation/conflict on the whole-run start), so the
-// `context` discriminator suppresses that mapping and falls through to the
-// server-supplied message. For other 4xx client errors we surface the
-// server-supplied message (e.g. RUN_NOT_FOUND, validation detail) so it isn't
-// collapsed to the generic "Try again." 5xx / network / unknown errors stay
-// generic — a raw server stack message is not useful to the operator.
-// (parseEvalSvcError uses axios.isAxiosError for cross-realm safety since axios
-// is a peerDep.)
+// The same status means different things per path, so `context` selects the
+// mapping rather than one table guessing:
+//   addCell   — 400 "model isn't in the config yet", 409 "already has a cell"
+//   rerunCell — 409 "cell is not in a terminal status" (eval-svc's only
+//               conflict on this route); it is NOT a duplicate-cell conflict,
+//               so the add-cell copy must not leak here
+//   rerunAll  — 400/409 are validation/conflict on the whole-run start, which
+//               neither of the above describes, so fall through to the server
+//               message
+// For other 4xx client errors we surface the server-supplied message (e.g.
+// RUN_NOT_FOUND, validation detail) so it isn't collapsed to the generic "Try
+// again." 5xx / network / unknown errors stay generic — a raw server stack
+// message is not useful to the operator. (parseEvalSvcError uses
+// axios.isAxiosError for cross-realm safety since axios is a peerDep.)
 function errorToMessage(
   error: unknown,
   t: TFunction,
-  context: 'addCell' | 'rerunAll',
+  context: 'addCell' | 'rerunCell' | 'rerunAll',
 ): string {
   const parsed = parseEvalSvcError(error);
   if (context === 'addCell') {
     if (parsed.status === 400) return t('results.errorModelNotInConfig');
     if (parsed.status === 409) return t('results.errorDuplicateCell');
+  }
+  if (context === 'rerunCell' && parsed.status === 409) {
+    return t('results.errorCellNotTerminal');
   }
   if (parsed.status !== null && parsed.status >= 400 && parsed.status < 500) {
     return parsed.message || t('results.errorGeneric');
