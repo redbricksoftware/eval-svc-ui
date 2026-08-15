@@ -706,7 +706,7 @@ function ConfirmDiscardDialog({ open, onOpenChange, onConfirm }) {
 	});
 }
 //#endregion
-//#region node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-type.enum.js
+//#region ../../../node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-type.enum.js
 var EvalTypeENUM;
 (function(EvalTypeENUM) {
 	EvalTypeENUM["JSON_EXACT"] = "JSON_EXACT";
@@ -755,7 +755,7 @@ function ModelsChips({ models, maxVisible = 2 }) {
 	});
 }
 //#endregion
-//#region node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-run-status.enum.js
+//#region ../../../node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-run-status.enum.js
 /**
 * Lifecycle of an eval run. PENDING → RUNNING → (COMPLETED | ABORTED | FAILED).
 * FAILED is reached at runtime when erroredCells == totalCells (e.g. all auth-failed).
@@ -1105,7 +1105,7 @@ function TestCasesListPage({ onCreateNew }) {
 	});
 }
 //#endregion
-//#region node_modules/@hookform/resolvers/dist/resolvers.mjs
+//#region ../../../node_modules/@hookform/resolvers/dist/resolvers.mjs
 var r = (t, r, o) => {
 	if (t && "reportValidity" in t) {
 		const s = get(o, r);
@@ -1138,7 +1138,7 @@ function n(e) {
 	return e.replace(/[\[\]]/g, "");
 }
 //#endregion
-//#region node_modules/zod/v4/core/core.js
+//#region ../../../node_modules/zod/v4/core/core.js
 var _a;
 function $constructor(name, initializer, params) {
 	function init(inst, def) {
@@ -1191,7 +1191,7 @@ function config(newConfig) {
 	return globalConfig;
 }
 //#endregion
-//#region node_modules/zod/v4/core/util.js
+//#region ../../../node_modules/zod/v4/core/util.js
 function jsonStringifyReplacer(_, value) {
 	if (typeof value === "bigint") return value.toString();
 	return value;
@@ -1210,7 +1210,7 @@ function finalizeIssue(iss, ctx, config) {
 	return rest;
 }
 //#endregion
-//#region node_modules/zod/v4/core/errors.js
+//#region ../../../node_modules/zod/v4/core/errors.js
 var initializer = (inst, def) => {
 	inst.name = "$ZodError";
 	Object.defineProperty(inst, "_zod", {
@@ -1230,7 +1230,7 @@ var initializer = (inst, def) => {
 var $ZodError = $constructor("$ZodError", initializer);
 var $ZodRealError = $constructor("$ZodError", initializer, { Parent: Error });
 //#endregion
-//#region node_modules/zod/v4/core/parse.js
+//#region ../../../node_modules/zod/v4/core/parse.js
 var _parse = (_Err) => (schema, value, _ctx, _params) => {
 	const ctx = _ctx ? {
 		..._ctx,
@@ -1268,7 +1268,7 @@ var _parseAsync = (_Err) => async (schema, value, _ctx, params) => {
 };
 var parseAsync = /* @__PURE__*/ _parseAsync($ZodRealError);
 //#endregion
-//#region node_modules/@hookform/resolvers/zod/dist/zod.mjs
+//#region ../../../node_modules/@hookform/resolvers/zod/dist/zod.mjs
 function t() {
 	return t = Object.assign ? Object.assign.bind() : function(r) {
 		for (var e = 1; e < arguments.length; e++) {
@@ -1471,7 +1471,7 @@ function CloneDialogBody({ defaultName, pending, onConfirm }) {
 	});
 }
 //#endregion
-//#region node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-provider.enum.js
+//#region ../../../node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-provider.enum.js
 /**
 * LLM providers eval-svc supports for v1. Distinct from AssistProviderENUM
 * (which lists Assist-specific providers) and any token-svc provider tracking.
@@ -1522,13 +1522,7 @@ var testCaseEditObject = z.object({
 	tags: z.array(z.string()).default([]),
 	enabled: z.boolean().default(true)
 });
-/**
-* Every field name the form actually renders, derived from the schema so it
-* cannot drift. A server-reported field error naming anything outside this set
-* has no rendered FieldError to land on, so the editor routes it to the global
-* banner instead of setError()-ing it into a path nobody displays.
-*/
-var TEST_CASE_FORM_FIELD_NAMES = new Set(Object.keys(testCaseEditObject.shape));
+new Set(Object.keys(testCaseEditObject.shape));
 var testCaseEditSchema = testCaseEditObject.superRefine((data, ctx) => {
 	if (TEXT_EVAL_TYPES.has(data.evalType)) {
 		if (data.expectedJson !== null && data.expectedJson !== void 0) ctx.addIssue({
@@ -2114,9 +2108,27 @@ var DEFAULT_VALUES = {
 	tags: [],
 	enabled: true
 };
+/**
+* The form fields that render an inline error (a <FieldError>, or ModelsPicker's
+* inline error) — the ONLY paths a server field-error can visibly land on via
+* setError(). A server error naming anything else (description / inputData /
+* tags / enabled / evalType, or an unknown/nested key) has no inline surface, so
+* applyApiError routes it to the global banner instead of setError()-ing it into
+* a field nobody displays. Keep this in sync with the FieldError/error props
+* rendered in the form below.
+*/
+var FIELD_ERROR_RENDERED = /* @__PURE__ */ new Set([
+	"name",
+	"systemPrompt",
+	"userPrompt",
+	"expectedJson",
+	"expectedText",
+	"evalPrompt",
+	"models"
+]);
 function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSuccess, onDirtyChange }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
-	const [createdId, setCreatedId] = React.useState(null);
+	const [createdId, setCreatedId] = useState(null);
 	const effectiveId = testCaseId ?? createdId ?? void 0;
 	const isEdit = mode === "edit" && Boolean(testCaseId) || Boolean(createdId);
 	const { data: existing, isLoading, isError: existingLoadFailed, refetch: refetchExisting } = useTestCase(testCaseId ?? "");
@@ -2172,11 +2184,11 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 	const updateMutation = useUpdateTestCase();
 	const cloneMutation = useCloneTestCase();
 	const runMutation = useRerunRun();
-	const [tagsText, setTagsText] = React.useState("");
-	const [cloneDialogOpen, setCloneDialogOpen] = React.useState(false);
-	const [saveState, setSaveState] = React.useState("idle");
-	const [globalError, setGlobalError] = React.useState(null);
-	React.useEffect(() => {
+	const [tagsText, setTagsText] = useState("");
+	const [cloneDialogOpen, setCloneDialogOpen] = useState(false);
+	const [saveState, setSaveState] = useState("idle");
+	const [globalError, setGlobalError] = useState(null);
+	useEffect(() => {
 		if (!isDirty) return;
 		const handler = (e) => {
 			e.preventDefault();
@@ -2196,7 +2208,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 	useEffect(() => () => onDirtyChangeRef.current?.(false), []);
 	const applyApiError = (err, fallbackMsg) => {
 		const parsed = parseEvalSvcError(err);
-		if (parsed.field && TEST_CASE_FORM_FIELD_NAMES.has(parsed.field)) setError(parsed.field, { message: parsed.message });
+		if (parsed.field && FIELD_ERROR_RENDERED.has(parsed.field)) setError(parsed.field, { message: parsed.message });
 		else setGlobalError(parsed.message || fallbackMsg);
 	};
 	/** Convert form values (null for empty optionals) to DTO shape (undefined for empty optionals). */
@@ -2263,7 +2275,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 			reset(data);
 		} catch (err) {
 			setSaveState("idle");
-			applyApiError(err, t("editor.errors.saveFailed"));
+			applyApiError(err, t("editor.errors.saveAndRunFailed"));
 			return;
 		}
 		try {
@@ -2304,7 +2316,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 			children: t("editor.retry")
 		})]
 	});
-	const isBusy = isSubmitting || createMutation.isPending || updateMutation.isPending || runMutation.isPending;
+	const isBusy = isSubmitting || createMutation.isPending || updateMutation.isPending || cloneMutation.isPending || runMutation.isPending;
 	const hasBlockingFieldError = Boolean(errors.expectedJson);
 	return /* @__PURE__ */ jsxs("form", {
 		"data-testid": "editor-tab",
@@ -2590,7 +2602,7 @@ function SaveStatusPill({ saveState, isDirty }) {
 	});
 }
 //#endregion
-//#region node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-run-cell-status.enum.js
+//#region ../../../node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-run-cell-status.enum.js
 /**
 * Per-cell outcome. PASSED/FAILED are validation outcomes; ERRORED is a real
 * error in the provider/judge call; SKIPPED means CostGuard drained this cell.
@@ -2740,7 +2752,7 @@ function ProgrammaticDiffView({ expectedJson, capturedJson, diffSummary }) {
 	});
 }
 //#endregion
-//#region node_modules/@kineticflux/shared-dto/dist/eval/evalErrorCode.enum.js
+//#region ../../../node_modules/@kineticflux/shared-dto/dist/eval/evalErrorCode.enum.js
 /**
 * Structured error codes the eval-svc cell worker stamps onto a run cell when an
 * evaluation could not be completed for a reason OTHER than a normal pass/fail
@@ -3374,7 +3386,7 @@ function errorToMessage(error, t, context) {
 	return t("results.errorGeneric");
 }
 //#endregion
-//#region node_modules/date-fns/constants.js
+//#region ../../../node_modules/date-fns/constants.js
 /**
 * @constant
 * @name daysInYear
@@ -3423,7 +3435,7 @@ secondsInDay * daysInYear / 12 * 3;
 */
 var constructFromSymbol = Symbol.for("constructDateFrom");
 //#endregion
-//#region node_modules/date-fns/constructFrom.js
+//#region ../../../node_modules/date-fns/constructFrom.js
 /**
 * @name constructFrom
 * @category Generic Helpers
@@ -3466,7 +3478,7 @@ function constructFrom(date, value) {
 	return new Date(value);
 }
 //#endregion
-//#region node_modules/date-fns/toDate.js
+//#region ../../../node_modules/date-fns/toDate.js
 /**
 * @name toDate
 * @category Common Helpers
@@ -3509,13 +3521,13 @@ function toDate(argument, context) {
 	return constructFrom(context || argument, argument);
 }
 //#endregion
-//#region node_modules/date-fns/_lib/defaultOptions.js
+//#region ../../../node_modules/date-fns/_lib/defaultOptions.js
 var defaultOptions = {};
 function getDefaultOptions() {
 	return defaultOptions;
 }
 //#endregion
-//#region node_modules/date-fns/_lib/getTimezoneOffsetInMilliseconds.js
+//#region ../../../node_modules/date-fns/_lib/getTimezoneOffsetInMilliseconds.js
 /**
 * Google Chrome as of 67.0.3396.87 introduced timezones with offset that includes seconds.
 * They usually appear for dates that denote time before the timezones were introduced
@@ -3534,13 +3546,13 @@ function getTimezoneOffsetInMilliseconds(date) {
 	return +date - +utcDate;
 }
 //#endregion
-//#region node_modules/date-fns/_lib/normalizeDates.js
+//#region ../../../node_modules/date-fns/_lib/normalizeDates.js
 function normalizeDates(context, ...dates) {
 	const normalize = constructFrom.bind(null, context || dates.find((date) => typeof date === "object"));
 	return dates.map(normalize);
 }
 //#endregion
-//#region node_modules/date-fns/compareAsc.js
+//#region ../../../node_modules/date-fns/compareAsc.js
 /**
 * @name compareAsc
 * @category Common Helpers
@@ -3580,7 +3592,7 @@ function compareAsc(dateLeft, dateRight) {
 	return diff;
 }
 //#endregion
-//#region node_modules/date-fns/constructNow.js
+//#region ../../../node_modules/date-fns/constructNow.js
 /**
 * @name constructNow
 * @category Generic Helpers
@@ -3613,7 +3625,7 @@ function constructNow(date) {
 	return constructFrom(date, Date.now());
 }
 //#endregion
-//#region node_modules/date-fns/differenceInCalendarMonths.js
+//#region ../../../node_modules/date-fns/differenceInCalendarMonths.js
 /**
 * The {@link differenceInCalendarMonths} function options.
 */
@@ -3646,7 +3658,7 @@ function differenceInCalendarMonths(laterDate, earlierDate, options) {
 	return yearsDiff * 12 + monthsDiff;
 }
 //#endregion
-//#region node_modules/date-fns/_lib/getRoundingMethod.js
+//#region ../../../node_modules/date-fns/_lib/getRoundingMethod.js
 function getRoundingMethod(method) {
 	return (number) => {
 		const result = (method ? Math[method] : Math.trunc)(number);
@@ -3654,7 +3666,7 @@ function getRoundingMethod(method) {
 	};
 }
 //#endregion
-//#region node_modules/date-fns/differenceInMilliseconds.js
+//#region ../../../node_modules/date-fns/differenceInMilliseconds.js
 /**
 * @name differenceInMilliseconds
 * @category Millisecond Helpers
@@ -3681,7 +3693,7 @@ function differenceInMilliseconds(laterDate, earlierDate) {
 	return +toDate(laterDate) - +toDate(earlierDate);
 }
 //#endregion
-//#region node_modules/date-fns/endOfDay.js
+//#region ../../../node_modules/date-fns/endOfDay.js
 /**
 * The {@link endOfDay} function options.
 */
@@ -3713,7 +3725,7 @@ function endOfDay(date, options) {
 	return _date;
 }
 //#endregion
-//#region node_modules/date-fns/endOfMonth.js
+//#region ../../../node_modules/date-fns/endOfMonth.js
 /**
 * The {@link endOfMonth} function options.
 */
@@ -3747,7 +3759,7 @@ function endOfMonth(date, options) {
 	return _date;
 }
 //#endregion
-//#region node_modules/date-fns/isLastDayOfMonth.js
+//#region ../../../node_modules/date-fns/isLastDayOfMonth.js
 /**
 * @name isLastDayOfMonth
 * @category Month Helpers
@@ -3771,7 +3783,7 @@ function isLastDayOfMonth(date, options) {
 	return +endOfDay(_date, options) === +endOfMonth(_date, options);
 }
 //#endregion
-//#region node_modules/date-fns/differenceInMonths.js
+//#region ../../../node_modules/date-fns/differenceInMonths.js
 /**
 * The {@link differenceInMonths} function options.
 */
@@ -3804,7 +3816,7 @@ function differenceInMonths(laterDate, earlierDate, options) {
 	return result === 0 ? 0 : result;
 }
 //#endregion
-//#region node_modules/date-fns/differenceInSeconds.js
+//#region ../../../node_modules/date-fns/differenceInSeconds.js
 /**
 * The {@link differenceInSeconds} function options.
 */
@@ -3836,7 +3848,7 @@ function differenceInSeconds(laterDate, earlierDate, options) {
 	return getRoundingMethod(options?.roundingMethod)(diff);
 }
 //#endregion
-//#region node_modules/date-fns/locale/en-US/_lib/formatDistance.js
+//#region ../../../node_modules/date-fns/locale/en-US/_lib/formatDistance.js
 var formatDistanceLocale = {
 	lessThanXSeconds: {
 		one: "less than a second",
@@ -3911,7 +3923,7 @@ var formatDistance$1 = (token, count, options) => {
 	return result;
 };
 //#endregion
-//#region node_modules/date-fns/locale/_lib/buildFormatLongFn.js
+//#region ../../../node_modules/date-fns/locale/_lib/buildFormatLongFn.js
 function buildFormatLongFn(args) {
 	return (options = {}) => {
 		const width = options.width ? String(options.width) : args.defaultWidth;
@@ -3948,7 +3960,7 @@ var formatLong = {
 	})
 };
 //#endregion
-//#region node_modules/date-fns/locale/en-US/_lib/formatRelative.js
+//#region ../../../node_modules/date-fns/locale/en-US/_lib/formatRelative.js
 var formatRelativeLocale = {
 	lastWeek: "'last' eeee 'at' p",
 	yesterday: "'yesterday at' p",
@@ -3959,7 +3971,7 @@ var formatRelativeLocale = {
 };
 var formatRelative = (token, _date, _baseDate, _options) => formatRelativeLocale[token];
 //#endregion
-//#region node_modules/date-fns/locale/_lib/buildLocalizeFn.js
+//#region ../../../node_modules/date-fns/locale/_lib/buildLocalizeFn.js
 /**
 * The localize function argument callback which allows to convert raw value to
 * the actual type.
@@ -4009,7 +4021,7 @@ function buildLocalizeFn(args) {
 	};
 }
 //#endregion
-//#region node_modules/date-fns/locale/en-US/_lib/localize.js
+//#region ../../../node_modules/date-fns/locale/en-US/_lib/localize.js
 var eraValues = {
 	narrow: ["B", "A"],
 	abbreviated: ["BC", "AD"],
@@ -4218,7 +4230,7 @@ var localize = {
 	})
 };
 //#endregion
-//#region node_modules/date-fns/locale/_lib/buildMatchFn.js
+//#region ../../../node_modules/date-fns/locale/_lib/buildMatchFn.js
 function buildMatchFn(args) {
 	return (string, options = {}) => {
 		const width = options.width;
@@ -4245,7 +4257,7 @@ function findIndex(array, predicate) {
 	for (let key = 0; key < array.length; key++) if (predicate(array[key])) return key;
 }
 //#endregion
-//#region node_modules/date-fns/locale/_lib/buildMatchPatternFn.js
+//#region ../../../node_modules/date-fns/locale/_lib/buildMatchPatternFn.js
 function buildMatchPatternFn(args) {
 	return (string, options = {}) => {
 		const matchResult = string.match(args.matchPattern);
@@ -4263,7 +4275,7 @@ function buildMatchPatternFn(args) {
 	};
 }
 //#endregion
-//#region node_modules/date-fns/locale/en-US.js
+//#region ../../../node_modules/date-fns/locale/en-US.js
 /**
 * @category Locales
 * @summary English locale (United States).
@@ -4404,7 +4416,7 @@ var enUS = {
 	}
 };
 //#endregion
-//#region node_modules/date-fns/formatDistance.js
+//#region ../../../node_modules/date-fns/formatDistance.js
 /**
 * The {@link formatDistance} function options.
 */
@@ -4535,7 +4547,7 @@ function formatDistance(laterDate, earlierDate, options) {
 	}
 }
 //#endregion
-//#region node_modules/date-fns/formatDistanceToNow.js
+//#region ../../../node_modules/date-fns/formatDistanceToNow.js
 /**
 * The {@link formatDistanceToNow} function options.
 */
@@ -5398,7 +5410,7 @@ function EvalAdminConsole(props) {
 }
 //#endregion
 //#region src/index.ts
-var evalSvcUiVersion = "0.1.82";
+var evalSvcUiVersion = "0.1.83";
 //#endregion
 export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useTestCase, useTestCases, useUpdateEvalSettings, useUpdateTestCase };
 
