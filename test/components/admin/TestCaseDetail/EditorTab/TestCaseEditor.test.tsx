@@ -1109,4 +1109,99 @@ describe('TestCaseEditor', () => {
       expect(onSaveAndRun).not.toHaveBeenCalled();
     });
   });
+
+  // ─── Roulette 2026-08-15 findings testcaseedit-1-2 / 1-4 / 1-5 ─────────────
+
+  // testcaseedit-1-2: the applyApiError whitelist must be the fields that render
+  // an INLINE error, not merely valid schema keys. A schema key with no inline
+  // surface (description/inputData/tags/enabled/evalType) must still route to the
+  // global banner, or the message is swallowed exactly as before the whitelist.
+  it('routes a server error for a schema field with no inline surface to the global banner (testcaseedit-1-2)', async () => {
+    server.use(
+      http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+      http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existingTestCase)),
+      http.patch(`${baseUrl}/test-cases/tc-1`, () =>
+        HttpResponse.json(
+          { message: 'Description is too long', field: 'description' },
+          { status: 422 },
+        ),
+      ),
+    );
+    render(
+      <TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={vi.fn()} />,
+      { wrapper: makeWrapper() },
+    );
+
+    const nameInput = await screen.findByDisplayValue('existing');
+    await userEvent.type(nameInput, '-edited');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    // 'description' is a valid schema key but renders no <FieldError>, so a
+    // schema-key whitelist would swallow this. It must reach the global banner.
+    const banner = await screen.findByTestId('global-error');
+    expect(banner).toHaveTextContent('Description is too long');
+  });
+
+  // testcaseedit-1-4: the create branch of Save & Run reported the plain
+  // "Save failed" copy while the edit branch reported "Save & Run failed" for the
+  // SAME action. Both branches must report the Save & Run failure copy.
+  it('reports the Save & Run failure copy when create fails during Save & Run (testcaseedit-1-4)', async () => {
+    // An empty server message forces the i18n FALLBACK copy to surface, which is
+    // exactly the argument the create branch passes to applyApiError.
+    server.use(
+      http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+      http.post(`${baseUrl}/test-cases`, () => HttpResponse.json({ message: '' }, { status: 500 })),
+    );
+    render(
+      <TestCaseEditor testCaseId={undefined} mode="create" onSaveAndRun={vi.fn()} />,
+      { wrapper: makeWrapper() },
+    );
+
+    await fillValidRubricForm('created-name');
+    fireEvent.click(screen.getByRole('button', { name: 'Save & Run' }));
+
+    await screen.findByText('Save & Run failed. Please try again.');
+    expect(screen.queryByText('Save failed. Please try again.')).toBeNull();
+  });
+
+  // testcaseedit-1-5: isBusy omitted cloneMutation.isPending, so Save and
+  // Save & Run stayed enabled while a clone was in flight (and the Radix modal
+  // can be dismissed mid-clone). isBusy must include the clone pending state.
+  it('disables Save and Save & Run while a clone is pending (testcaseedit-1-5)', async () => {
+    let resolveClone: ((value: Response) => void) | null = null;
+    server.use(
+      http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+      http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existingTestCase)),
+      http.post(
+        `${baseUrl}/test-cases/tc-1/clone`,
+        () => new Promise<Response>((resolve) => { resolveClone = resolve; }),
+      ),
+    );
+    render(
+      <TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={vi.fn()} />,
+      { wrapper: makeWrapper() },
+    );
+
+    await screen.findByDisplayValue('existing');
+    // Hold references BEFORE the modal opens (Radix marks the backdrop
+    // aria-hidden); React keeps the same DOM nodes across re-renders.
+    const saveBtn = screen.getByRole('button', { name: 'Save' });
+    const saveRunBtn = screen.getByRole('button', { name: 'Save & Run' });
+    expect(saveBtn).not.toBeDisabled();
+    expect(saveRunBtn).not.toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clone' }));
+    const dialogInput = await screen.findByTestId('clone-name-input');
+    fireEvent.change(dialogInput, { target: { value: 'My Clone' } });
+    fireEvent.click(screen.getByTestId('clone-confirm'));
+
+    await waitFor(() => expect(saveBtn).toBeDisabled());
+    expect(saveRunBtn).toBeDisabled();
+
+    // Resolve to avoid a dangling request; the actions re-enable afterwards.
+    act(() => {
+      resolveClone!(HttpResponse.json({ ...existingTestCase, id: 'tc-2', name: 'My Clone' }));
+    });
+    await waitFor(() => expect(saveBtn).not.toBeDisabled());
+  });
 });

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm, Controller, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
@@ -14,7 +14,6 @@ import {
   testCaseEditSchema,
   evalTypeIsTextEval,
   evalTypeShowsEvalPrompt,
-  TEST_CASE_FORM_FIELD_NAMES,
   type TestCaseEditForm,
 } from './test-case-zod-schema';
 import { EvalTypePicker } from './EvalTypePicker';
@@ -41,6 +40,25 @@ const DEFAULT_VALUES: Partial<TestCaseEditForm> = {
   tags: [],
   enabled: true,
 };
+
+/**
+ * The form fields that render an inline error (a <FieldError>, or ModelsPicker's
+ * inline error) — the ONLY paths a server field-error can visibly land on via
+ * setError(). A server error naming anything else (description / inputData /
+ * tags / enabled / evalType, or an unknown/nested key) has no inline surface, so
+ * applyApiError routes it to the global banner instead of setError()-ing it into
+ * a field nobody displays. Keep this in sync with the FieldError/error props
+ * rendered in the form below.
+ */
+const FIELD_ERROR_RENDERED: ReadonlySet<string> = new Set<keyof TestCaseEditForm>([
+  'name',
+  'systemPrompt',
+  'userPrompt',
+  'expectedJson',
+  'expectedText',
+  'evalPrompt',
+  'models',
+]);
 
 export interface TestCaseEditorProps {
   testCaseId: string | undefined;
@@ -72,7 +90,7 @@ export function TestCaseEditor({
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
   // After a successful create, subsequent saves target the created id (edit
   // semantics) so re-clicking Save can't trigger a duplicate-name conflict.
-  const [createdId, setCreatedId] = React.useState<string | null>(null);
+  const [createdId, setCreatedId] = useState<string | null>(null);
   const effectiveId = testCaseId ?? createdId ?? undefined;
   const isEdit = (mode === 'edit' && Boolean(testCaseId)) || Boolean(createdId);
 
@@ -173,16 +191,16 @@ export function TestCaseEditor({
   // Tags input is uncontrolled-against-RHF: a local raw string preserves the
   // exact text (trailing comma, whitespace, cursor position) while we project
   // the parsed string[] into the form on each change.
-  const [tagsText, setTagsText] = React.useState<string>('');
+  const [tagsText, setTagsText] = useState<string>('');
 
   // Inline clone dialog (replaces window.prompt — blocking + untranslatable).
-  const [cloneDialogOpen, setCloneDialogOpen] = React.useState(false);
+  const [cloneDialogOpen, setCloneDialogOpen] = useState(false);
 
   // Save lifecycle for the status pill. `idle` covers both a pristine form
   // and a recently-saved-then-faded state; `dirty` is derived from RHF's
   // isDirty and overrides idle. `saving` and `saved` are explicit transitions.
-  const [saveState, setSaveState] = React.useState<'idle' | 'saving' | 'saved'>('idle');
-  const [globalError, setGlobalError] = React.useState<string | null>(null);
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [globalError, setGlobalError] = useState<string | null>(null);
 
   // Warn before unload if the form has unsaved changes. Mirrors the web/ flow-editor
   // convention (CLAUDE.md): explicit Save button + beforeunload guard tied to dirty.
@@ -192,7 +210,7 @@ export function TestCaseEditor({
   // then is exactly when the warning earns its keep. Once the save succeeds
   // the submit handler resets the form, isDirty goes false and this effect
   // detaches on its own.
-  React.useEffect(() => {
+  useEffect(() => {
     if (!isDirty) return;
     const handler = (e: BeforeUnloadEvent) => {
       e.preventDefault();
@@ -219,10 +237,10 @@ export function TestCaseEditor({
 
   const applyApiError = (err: unknown, fallbackMsg: string) => {
     const parsed = parseEvalSvcError(err);
-    // A field name the form doesn't render has no FieldError to land on, so
-    // setError() there would swallow the message entirely. Fall back to the
-    // global banner: a failed save must never be silent.
-    if (parsed.field && TEST_CASE_FORM_FIELD_NAMES.has(parsed.field)) {
+    // A field with no inline error surface (see FIELD_ERROR_RENDERED) would
+    // swallow the message on setError(). Route anything the form doesn't display
+    // inline to the global banner: a failed save must never be silent.
+    if (parsed.field && FIELD_ERROR_RENDERED.has(parsed.field)) {
       setError(parsed.field as keyof TestCaseEditForm, { message: parsed.message });
     } else {
       setGlobalError(parsed.message || fallbackMsg);
@@ -322,7 +340,9 @@ export function TestCaseEditor({
       reset(data);
     } catch (err) {
       setSaveState('idle');
-      applyApiError(err, t('editor.errors.saveFailed'));
+      // This is the Save & Run action; report the Save & Run failure copy, the
+      // same as the edit branch above — the create failed, so nothing ran.
+      applyApiError(err, t('editor.errors.saveAndRunFailed'));
       return;
     }
     // Create succeeded. If the run fails now, surface partial-success messaging
@@ -385,6 +405,7 @@ export function TestCaseEditor({
     isSubmitting ||
     createMutation.isPending ||
     updateMutation.isPending ||
+    cloneMutation.isPending ||
     runMutation.isPending;
 
   // The zod schema types expectedJson as z.unknown(), so an invalid-JSON

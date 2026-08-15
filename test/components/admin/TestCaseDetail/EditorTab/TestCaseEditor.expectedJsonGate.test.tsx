@@ -1,0 +1,95 @@
+import React from 'react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { server } from '../../../../setup';
+import { makeWrapper } from '../../../../test-utils';
+import { TestCaseEditor } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/TestCaseEditor';
+import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
+import { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
+import { baseUrl } from '../../../../msw-handlers';
+
+// CodeMirror's contenteditable is not reliably editable under jsdom (its
+// measurement APIs throw), so swap the leaf JsonEditor for a plain textarea —
+// the same seam ExpectedJsonField.test.tsx uses. This drives the REAL
+// ExpectedJsonEditor.onChange → JSON.parse → setError('expectedJson') path and
+// lets us assert TestCaseEditor's hasBlockingFieldError Save gate deterministically.
+// Isolated in its own file so the mock doesn't perturb the many TestCaseEditor
+// tests that render the real editor.
+vi.mock('../../../../../src/components/shared/JsonEditor', () => ({
+  JsonEditor: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
+    <textarea data-testid="json-editor" value={value} onChange={(e) => onChange(e.target.value)} />
+  ),
+}));
+
+const catalogResponse = {
+  providers: [
+    {
+      provider: EvalProviderENUM.ANTHROPIC,
+      configured: true,
+      models: [{ modelId: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet' }],
+    },
+  ],
+};
+
+// A hydrated JSON_EXACT case: a JSON eval type (so the Expected JSON editor is
+// visible) that is otherwise valid, so both actions start ENABLED.
+const existingJsonCase = {
+  id: 'tc-1',
+  name: 'existing',
+  description: null,
+  systemPrompt: 'sys',
+  userPrompt: 'usr',
+  inputData: '',
+  evalType: EvalTypeENUM.JSON_EXACT,
+  expectedJson: { foo: 'bar' },
+  expectedText: null,
+  evalPrompt: null,
+  models: [{ provider: EvalProviderENUM.ANTHROPIC, modelId: 'claude-3-5-sonnet' }],
+  fieldOverrides: null,
+  tags: [],
+  enabled: true,
+  createdBy: null,
+  updatedBy: null,
+  createdAt: '2026-05-22T00:00:00Z',
+  updatedAt: '2026-05-22T00:00:00Z',
+};
+
+// testcaseedit-1-3: hasBlockingFieldError disables BOTH submit buttons whenever
+// errors.expectedJson is set — the sole client-side defense against submitting
+// unparseable expectedJson (z.unknown() passes the resolver). This behavior had
+// no test.
+describe('TestCaseEditor — invalid-JSON Save gate (testcaseedit-1-3)', () => {
+  it('disables Save and Save & Run when expectedJson is unparseable, and re-enables when valid', async () => {
+    server.use(
+      http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+      http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existingJsonCase)),
+    );
+    render(
+      <TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={vi.fn()} />,
+      { wrapper: makeWrapper() },
+    );
+
+    await screen.findByDisplayValue('existing');
+    const editor = screen.getByTestId('json-editor');
+    const saveBtn = screen.getByRole('button', { name: 'Save' });
+    const saveRunBtn = screen.getByRole('button', { name: 'Save & Run' });
+
+    // Control: valid hydrated JSON → both actions enabled.
+    expect(saveBtn).not.toBeDisabled();
+    expect(saveRunBtn).not.toBeDisabled();
+
+    // Type unparseable JSON → the editor sets a manual expectedJson error →
+    // hasBlockingFieldError gates BOTH primary actions.
+    fireEvent.change(editor, { target: { value: '{ not json' } });
+    await waitFor(() => expect(saveBtn).toBeDisabled());
+    expect(saveRunBtn).toBeDisabled();
+    // The blocking error is the invalid-JSON one, surfaced to the user.
+    expect(screen.getByText('Invalid JSON — fix before saving')).toBeTruthy();
+
+    // Fix it → the error clears → both actions enabled again.
+    fireEvent.change(editor, { target: { value: '{"ok":true}' } });
+    await waitFor(() => expect(saveBtn).not.toBeDisabled());
+    expect(saveRunBtn).not.toBeDisabled();
+  });
+});
