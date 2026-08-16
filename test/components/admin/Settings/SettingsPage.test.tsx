@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../../setup';
-import { makeWrapper } from '../../../test-utils';
+import { makeWrapper, makeQueryClient } from '../../../test-utils';
 import { SettingsPage } from '../../../../src/components/admin/Settings/SettingsPage';
 import { baseUrl } from '../../../msw-handlers';
 import { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
@@ -25,19 +25,112 @@ describe('SettingsPage', () => {
   });
 
   // quality: judgeModelId could be PATCHed empty, breaking the next eval run.
+  // (Save also requires a change now — see the dirty-gating test below — so a
+  // valid, changed model id is what enables the button.)
   it('disables Save when the judge model id is cleared', async () => {
     server.use(http.get(`${baseUrl}/settings`, () => HttpResponse.json(settings)));
     render(<SettingsPage />, { wrapper: makeWrapper() });
 
     const modelInput = (await screen.findByDisplayValue('claude-sonnet-4-6')) as HTMLInputElement;
     const saveBtn = screen.getByRole('button', { name: /save changes/i });
+
+    // A valid, changed model id enables Save…
+    fireEvent.change(modelInput, { target: { value: 'gpt-4o' } });
     expect(saveBtn).not.toBeDisabled();
 
+    // …whitespace-only clears it back to invalid → disabled.
     fireEvent.change(modelInput, { target: { value: '   ' } });
     expect(saveBtn).toBeDisabled();
 
+    // …a real value re-enables.
+    fireEvent.change(modelInput, { target: { value: 'gpt-4o-mini' } });
+    expect(saveBtn).not.toBeDisabled();
+  });
+
+  // settingspage-1-2 (LOW): Save must be disabled with no changes, so it can
+  // never fire an empty no-op PATCH; a real change enables it.
+  it('disables Save until a field changes, then enables it (no empty PATCH)', async () => {
+    let patchCount = 0;
+    server.use(
+      http.get(`${baseUrl}/settings`, () => HttpResponse.json(settings)),
+      http.patch(`${baseUrl}/settings`, async ({ request }) => {
+        patchCount += 1;
+        const body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...settings, ...body });
+      }),
+    );
+    render(<SettingsPage />, { wrapper: makeWrapper() });
+    await screen.findByDisplayValue('claude-sonnet-4-6');
+
+    const saveBtn = screen.getByRole('button', { name: /save changes/i });
+    // Fresh load, form matches server → not dirty → disabled.
+    expect(saveBtn).toBeDisabled();
+
+    // A change makes it dirty → enabled.
+    const modelInput = screen.getByDisplayValue('claude-sonnet-4-6');
     fireEvent.change(modelInput, { target: { value: 'gpt-4o' } });
     expect(saveBtn).not.toBeDisabled();
+
+    // Reverting to the exact server value goes back to clean → disabled (no PATCH).
+    fireEvent.change(modelInput, { target: { value: 'claude-sonnet-4-6' } });
+    expect(saveBtn).toBeDisabled();
+    expect(patchCount).toBe(0);
+  });
+
+  // settingspage-1-1 (MED): react-query keeps mutation.isSuccess true until the
+  // next mutate, so the green "Saved" text must be gated on cleanliness — it
+  // shows after a save and disappears the moment the user edits again.
+  it('shows "Saved" after a save and hides it once the form is edited again', async () => {
+    server.use(
+      http.get(`${baseUrl}/settings`, () => HttpResponse.json(settings)),
+      http.patch(`${baseUrl}/settings`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...settings, ...body });
+      }),
+    );
+    render(<SettingsPage />, { wrapper: makeWrapper() });
+
+    const modelInput = (await screen.findByDisplayValue('claude-sonnet-4-6')) as HTMLInputElement;
+    fireEvent.change(modelInput, { target: { value: 'gpt-4o' } });
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+
+    // Save succeeds → "Saved" appears (form is now clean vs the saved data).
+    await screen.findByText('Saved');
+
+    // Resuming editing makes the form dirty again → "Saved" must disappear.
+    fireEvent.change(modelInput, { target: { value: 'gpt-4o-mini' } });
+    await waitFor(() => expect(screen.queryByText('Saved')).toBeNull());
+  });
+
+  // settingspage-1-3 (LOW): a background refetch (window-focus) delivers a new
+  // `data` reference; the adjust-during-render re-seed must NOT clobber a field
+  // the user has edited but not yet saved.
+  it('preserves an unsaved judge-model edit across a background settings refetch', async () => {
+    let hits = 0;
+    server.use(
+      http.get(`${baseUrl}/settings`, () => {
+        hits += 1;
+        // The background reload reports a DIFFERENT server value for the field
+        // the user is editing — the classic clobber scenario.
+        return HttpResponse.json(
+          hits === 1 ? settings : { ...settings, judgeModelId: 'server-changed-model' },
+        );
+      }),
+    );
+    const qc = makeQueryClient();
+    render(<SettingsPage />, { wrapper: makeWrapper({ queryClient: qc }) });
+
+    const modelInput = (await screen.findByDisplayValue('claude-sonnet-4-6')) as HTMLInputElement;
+    fireEvent.change(modelInput, { target: { value: 'my-unsaved-edit' } });
+    expect(modelInput.value).toBe('my-unsaved-edit');
+
+    // Force a refetch — mimics react-query's refetch-on-window-focus.
+    await qc.refetchQueries();
+
+    // The unsaved edit survives; the incoming server value does NOT overwrite it.
+    await waitFor(() => expect(hits).toBeGreaterThan(1));
+    expect(screen.getByDisplayValue('my-unsaved-edit')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('server-changed-model')).toBeNull();
   });
 
   // quality (E17): Clear must be distinct from Replace/Set. Clear marks the key
@@ -74,7 +167,7 @@ describe('SettingsPage', () => {
       }),
     );
     render(<SettingsPage />, { wrapper: makeWrapper() });
-    await screen.findByDisplayValue('claude-sonnet-4-6');
+    const modelInput = (await screen.findByDisplayValue('claude-sonnet-4-6')) as HTMLInputElement;
 
     // Replace opens the password editor (no clear notice). Anthropic is the
     // only stored key so it's the only Replace button.
@@ -82,10 +175,67 @@ describe('SettingsPage', () => {
     expect(screen.queryByText(/will be removed when you click save/i)).toBeNull();
     expect(screen.getByPlaceholderText(/enter new key/i)).toBeInTheDocument();
 
-    // Saving with an empty editor must NOT send anthropicApiKey at all.
+    // An empty editor is not a change on its own, so make an unrelated dirty
+    // edit to enable Save (settingspage-1-2). Saving with the empty editor must
+    // still NOT send anthropicApiKey at all…
+    fireEvent.change(modelInput, { target: { value: 'gpt-4o' } });
     fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
     await waitFor(() => expect(patched).not.toBeNull());
     expect('anthropicApiKey' in patched!).toBe(false);
+    // …while the real change is present.
+    expect(patched!.judgeModelId).toBe('gpt-4o');
+  });
+
+  // settingspage-1-4 (a): changing the judge-provider <select> must land in the
+  // PATCH body as judgeModelProvider (a primary write path with no prior test).
+  it('sends the selected judge provider in the PATCH body', async () => {
+    let patched: Record<string, unknown> | null = null;
+    server.use(
+      http.get(`${baseUrl}/settings`, () => HttpResponse.json(settings)),
+      http.patch(`${baseUrl}/settings`, async ({ request }) => {
+        patched = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...settings, ...patched });
+      }),
+    );
+    render(<SettingsPage />, { wrapper: makeWrapper() });
+    await screen.findByDisplayValue('claude-sonnet-4-6');
+
+    // The judge provider is the only <select> on the page.
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: EvalProviderENUM.OPENAI },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => expect(patched).not.toBeNull());
+    expect(patched!.judgeModelProvider).toBe(EvalProviderENUM.OPENAI);
+  });
+
+  // settingspage-1-4 (b): the "Set" flow on a provider with NO stored key must
+  // send the entered key string (hasOpenaiKey=false in the fixture).
+  it('sends a newly entered key via the Set flow for an unstored provider', async () => {
+    let patched: Record<string, unknown> | null = null;
+    server.use(
+      http.get(`${baseUrl}/settings`, () => HttpResponse.json(settings)),
+      http.patch(`${baseUrl}/settings`, async ({ request }) => {
+        patched = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...settings, ...patched });
+      }),
+    );
+    render(<SettingsPage />, { wrapper: makeWrapper() });
+    await screen.findByDisplayValue('claude-sonnet-4-6');
+
+    // Anthropic is stored (renders "Replace"); OpenAI + Gemini are unstored
+    // (render "Set"). OpenAI is the first "Set" in DOM order.
+    const setButtons = screen.getAllByRole('button', { name: /^set$/i });
+    expect(setButtons).toHaveLength(2);
+    fireEvent.click(setButtons[0]);
+
+    const keyInput = screen.getByPlaceholderText(/enter new key/i);
+    fireEvent.change(keyInput, { target: { value: 'sk-openai-secret' } });
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => expect(patched).not.toBeNull());
+    expect(patched!.openaiApiKey).toBe('sk-openai-secret');
   });
 
   // M7: a failed save must show the PARSED server message ({code,message}),
