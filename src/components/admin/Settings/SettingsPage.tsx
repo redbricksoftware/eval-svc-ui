@@ -52,18 +52,35 @@ export function SettingsPage() {
 
   // Sync the editable judge fields from server data when it (re)loads. This is
   // React's "adjusting state when data changes" pattern (set state during render,
-  // not in an effect): it re-syncs on every new `data` reference — matching the
-  // prior [data]-keyed effect — and converges because `syncedFrom` then equals
-  // `data`, so the branch is skipped on the immediate re-render.
+  // not in an effect): it runs on every new `data` reference — initial load, a
+  // window-focus refetch, or the mutation writing its response back to the cache
+  // — and converges because we ALWAYS advance `syncedFrom` to `data`, so the
+  // branch is skipped on the immediate re-render (no infinite loop).
   //
   // The sentinel starts at undefined (NOT `data`): a react-query cache hit makes
   // `data` present on the very first render, and we still need to sync from it.
+  //
+  // Dirty-guard (settingspage-1-3): a background refetch must NOT clobber a
+  // field the user has edited since the last seed. We detect an unsaved edit by
+  // comparing the current field value against `prev` — the server baseline we
+  // last seeded from — and skip re-seeding any field that diverges. On the very
+  // first load (`prev === undefined`) there are no edits to preserve, so every
+  // field seeds unconditionally. `syncedFrom` still advances every time, so an
+  // edited field survives repeated refetches (it keeps diverging from each
+  // successive baseline) without ever looping.
   const [syncedFrom, setSyncedFrom] = useState<typeof data>(undefined);
   if (data && data !== syncedFrom) {
+    const prev = syncedFrom;
     setSyncedFrom(data);
-    setJudgeProvider(data.judgeModelProvider);
-    setJudgeModelId(data.judgeModelId);
-    setOllamaBaseUrl(data.ollamaBaseUrl ?? '');
+    if (!prev || judgeProvider === prev.judgeModelProvider) {
+      setJudgeProvider(data.judgeModelProvider);
+    }
+    if (!prev || judgeModelId === prev.judgeModelId) {
+      setJudgeModelId(data.judgeModelId);
+    }
+    if (!prev || ollamaBaseUrl === (prev.ollamaBaseUrl ?? '')) {
+      setOllamaBaseUrl(data.ollamaBaseUrl ?? '');
+    }
   }
 
   if (isLoading) {
@@ -94,14 +111,17 @@ export function SettingsPage() {
   // on a non-empty, trimmed value.
   const judgeModelValid = judgeModelId.trim().length > 0;
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!judgeModelValid) return;
+  // Build the minimal PATCH: only fields that differ from the server baseline
+  // (`data`). This is the single source of truth for BOTH the request body and
+  // the dirty check below, so `isDirty` is true exactly when a Save would send a
+  // non-empty body — no empty no-op PATCH (settingspage-1-2).
+  const buildPatch = (): UpdateEvalSettingsDTO => {
     const patch: UpdateEvalSettingsDTO = {};
     if (judgeProvider !== data.judgeModelProvider)
       patch.judgeModelProvider = judgeProvider;
     const trimmedJudgeModelId = judgeModelId.trim();
-    if (trimmedJudgeModelId !== data.judgeModelId) patch.judgeModelId = trimmedJudgeModelId;
+    if (trimmedJudgeModelId !== data.judgeModelId)
+      patch.judgeModelId = trimmedJudgeModelId;
     const currentOllama = data.ollamaBaseUrl ?? '';
     if (ollamaBaseUrl !== currentOllama)
       patch.ollamaBaseUrl = ollamaBaseUrl || null;
@@ -118,7 +138,19 @@ export function SettingsPage() {
     if (openaiPatch !== undefined) patch.openaiApiKey = openaiPatch;
     const geminiPatch = keyPatchValue(geminiKey);
     if (geminiPatch !== undefined) patch.geminiApiKey = geminiPatch;
+    return patch;
+  };
 
+  const patch = buildPatch();
+  // "Dirty" = at least one editable field diverges from the server baseline.
+  // Drives Save-enablement (settingspage-1-2) and the "Saved" indicator
+  // (settingspage-1-1) so both track actual cleanliness, not stale mutation flags.
+  const isDirty = Object.keys(patch).length > 0;
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    // Guard the submit path: no invalid model, and never fire an empty PATCH.
+    if (!judgeModelValid || !isDirty) return;
     mutation.mutate(patch, {
       onSuccess: () => {
         // Reset the API-key field editing state — the next render reflects
@@ -240,12 +272,17 @@ export function SettingsPage() {
         <div className="flex items-center gap-3">
           <button
             type="submit"
-            disabled={mutation.isPending || !judgeModelValid}
+            disabled={mutation.isPending || !judgeModelValid || !isDirty}
             className="cursor-pointer rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-blue-500"
           >
             {mutation.isPending ? t('settings.saving') : t('settings.saveButton')}
           </button>
-          {mutation.isSuccess && !mutation.isPending && (
+          {/* Gate "Saved" on cleanliness: react-query keeps `isSuccess` true until
+              the next mutate, so without `!isDirty` the green text would linger
+              (falsely signaling clean) once the user resumes editing (1-1). The
+              error text stays ungated — a failed save leaves the form dirty, and
+              the message must persist to explain why. */}
+          {mutation.isSuccess && !mutation.isPending && !isDirty && (
             <span className="text-sm text-green-600">{t('settings.saved')}</span>
           )}
           {mutation.isError && (
