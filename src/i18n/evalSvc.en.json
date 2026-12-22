@@ -296,7 +296,7 @@
     "judgeProviderLabel": "Provider",
     "judgeModelLabel": "Model ID",
     "judgeModelRequired": "A judge model ID is required.",
-    "judgeModelPlaceholder": "claude-sonnet-4-6",
+    "judgeModelPlaceholder": "claude-sonnet-5-6",
     "ollamaUrlLabel": "Base URL",
     "ollamaUrlPlaceholder": "http://localhost:11434",
     "anthropicKeyLabel": "Anthropic API key",
