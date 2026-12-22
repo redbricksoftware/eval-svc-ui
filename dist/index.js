@@ -1091,35 +1091,43 @@ function TestCasesListPage({ onCreateNew }) {
 	});
 }
 // node_modules/@hookform/resolvers/dist/resolvers.mjs
-var t$1 = (r, t, s) => {
+var s$1 = (r, s, t) => {
 	if (r && "reportValidity" in r) {
-		const o = get(s, t);
-		r.setCustomValidity(o && o.message || ""), r.reportValidity();
+		var o;
+		const n = null != (o = get(t, s)) ? o : t[s.replace(/\.(\d+)(?=\.|$)/g, "[$1]")];
+		r.setCustomValidity(n && n.message || ""), r.reportValidity();
 	}
 };
-var s$1 = (e, r) => {
-	for (const s in r.fields) {
-		const o = r.fields[s];
-		o && o.ref && "reportValidity" in o.ref ? t$1(o.ref, s, e) : o && o.refs && o.refs.forEach((r) => t$1(r, s, e));
+var t$1 = (r, t) => {
+	(t.names || Object.keys(t.fields)).forEach((o) => {
+		const n = t.names ? get(t.fields, o) : t.fields[o];
+		n && n.ref && "reportValidity" in n.ref ? s$1(n.ref, o, r) : n && n.refs && n.refs.forEach((e) => s$1(e, o, r));
+	});
+};
+var o$1 = (s, o) => {
+	o.shouldUseNativeValidation && t$1(s, o);
+	const f = {}, c = n(o.names || Object.keys(s));
+	for (const t in s) {
+		const n = get(o.fields, t), a = Object.assign(s[t] || {}, { ref: n && n.refs ? n.refs[0] : n && n.ref });
+		if (c.has(i$1(t))) {
+			const s = Object.assign({}, get(f, t));
+			set(s, "root", a), set(f, t, s);
+		} else set(f, t, a);
 	}
+	return f;
 };
-var o$1 = (t, o) => {
-	o.shouldUseNativeValidation && s$1(t, o);
-	const n = {};
-	for (const s in t) {
-		const f = get(o.fields, s), c = Object.assign(t[s] || {}, { ref: f && f.refs ? f.refs[0] : f && f.ref });
-		if (i$1(o.names || Object.keys(t), s)) {
-			const t = Object.assign({}, get(n, s));
-			set(t, "root", c), set(n, s, t);
-		} else set(n, s, c);
+var n = (e) => {
+	const r = /* @__PURE__ */ new Set();
+	for (const s of e) {
+		const e = i$1(s);
+		for (let s = e.indexOf("."); -1 !== s; s = e.indexOf(".", s + 1)) {
+			const t = e.charCodeAt(s + 1);
+			t >= 48 && t <= 57 && r.add(e.slice(0, s));
+		}
 	}
-	return n;
+	return r;
 };
-var i$1 = (e, r) => {
-	const t = n(r).replace(/[.*+?^${}()|\\]/g, "\\$&");
-	return e.some((e) => n(e).match(`^${t}\\.\\d+`));
-};
-function n(e) {
+function i$1(e) {
 	return e.replace(/\[(\d+)]/g, ".$1").replace(/[[\]]/g, "");
 }
 // node_modules/@hookform/resolvers/zod/dist/zod.mjs
@@ -1141,57 +1149,55 @@ function t(r, e) {
 	return n && n.then ? n.then(void 0, e) : n;
 }
 function s(r, e) {
-	for (var o = Object.create(null); r.length;) {
-		var t = r[0], s = t.code, i = t.message, u = t.path.join(".");
-		if (!o[u]) if ("unionErrors" in t) {
-			var a, c, l = t.unionErrors.reduce(function(r, e) {
+	for (var o = Object.create(null), t = r.slice(), s = 0; s < t.length; s++) {
+		var i = t[s], u = i.code, a = i.message, c = i.path.join(".");
+		if (!o[c]) if ("unionErrors" in i) {
+			var l, f, d = i.unionErrors.reduce(function(r, e) {
 				return e.errors.length < r.errors.length ? e : r;
 			}).errors[0];
-			o[u] = {
-				message: null != (a = null == l ? void 0 : l.message) ? a : i,
-				type: null != (c = null == l ? void 0 : l.code) ? c : s
+			o[c] = {
+				message: null != (l = null == d ? void 0 : d.message) ? l : a,
+				type: null != (f = null == d ? void 0 : d.code) ? f : u
 			};
-		} else o[u] = {
-			message: i,
-			type: s
+		} else o[c] = {
+			message: a,
+			type: u
 		};
-		if ("unionErrors" in t && t.unionErrors.forEach(function(e) {
-			return e.errors.forEach(function(e) {
-				return r.push(e);
+		if ("unionErrors" in i && i.unionErrors.forEach(function(r) {
+			return r.errors.forEach(function(r) {
+				return t.push(r);
 			});
 		}), e) {
-			var f = o[u].types, d = f && f[t.code];
-			o[u] = appendErrors(u, e, o, s, d ? [].concat(d, t.message) : t.message);
+			var h = o[c].types, v = h && h[i.code];
+			o[c] = appendErrors(c, e, o, u, v ? [].concat(v, i.message) : i.message);
 		}
-		r.shift();
 	}
 	return o;
 }
 function i(r, e) {
-	for (var t = Object.create(null), s = function() {
-		var s = r[0], i = s.code, u = s.message, a = s.path.join(".");
-		if (!t[a]) if ("invalid_union" === s.code && s.errors.length > 0) {
-			var c, l, f = s.errors.reduce(function(r, e) {
+	for (var t = Object.create(null), s = r.slice(), i = function() {
+		var r = s[u], i = r.code, a = r.message, c = r.path.join(".");
+		if (!t[c]) if ("invalid_union" === r.code && r.errors.length > 0) {
+			var l, f, d = r.errors.reduce(function(r, e) {
 				return e.length < r.length ? e : r;
 			})[0];
-			t[a] = {
-				message: null != (c = null == f ? void 0 : f.message) ? c : u,
-				type: null != (l = null == f ? void 0 : f.code) ? l : i
+			t[c] = {
+				message: null != (l = null == d ? void 0 : d.message) ? l : a,
+				type: null != (f = null == d ? void 0 : d.code) ? f : i
 			};
-		} else t[a] = {
-			message: u,
+		} else t[c] = {
+			message: a,
 			type: i
 		};
-		if ("invalid_union" === s.code && s.errors.forEach(function(e) {
+		if ("invalid_union" === r.code && r.errors.forEach(function(e) {
 			return e.forEach(function(e) {
-				return r.push(o({}, e, { path: [].concat(s.path, e.path) }));
+				return s.push(o({}, e, { path: [].concat(r.path, e.path) }));
 			});
 		}), e) {
-			var d = t[a].types, h = d && d[s.code];
-			t[a] = appendErrors(a, e, t, i, h ? [].concat(h, s.message) : s.message);
+			var h = t[c].types, v = h && h[r.code];
+			t[c] = appendErrors(c, e, t, i, v ? [].concat(v, r.message) : r.message);
 		}
-		r.shift();
-	}; r.length;) s();
+	}, u = 0; u < s.length; u++) i();
 	return t;
 }
 function u(n, o, u) {
@@ -1201,7 +1207,7 @@ function u(n, o, u) {
 		try {
 			return Promise.resolve(t(function() {
 				function e(e) {
-					return c.shouldUseNativeValidation && s$1({}, c), {
+					return c.shouldUseNativeValidation && t$1({}, c), {
 						errors: {},
 						values: u.raw ? Object.assign({}, s) : e
 					};
@@ -1228,7 +1234,7 @@ function u(n, o, u) {
 		try {
 			return Promise.resolve(t(function() {
 				return Promise.resolve(n["sync" === u.mode ? "parse" : "parseAsync"](i, o)).then(function(e) {
-					return c.shouldUseNativeValidation && s$1({}, c), {
+					return c.shouldUseNativeValidation && t$1({}, c), {
 						errors: {},
 						values: u.raw ? Object.assign({}, i) : e
 					};
@@ -5212,7 +5218,7 @@ function EvalAdminConsole(props) {
 	});
 }
 // src/index.ts
-var evalSvcUiVersion = "0.1.85";
+var evalSvcUiVersion = "0.1.86";
 export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useTestCase, useTestCases, useUpdateEvalSettings, useUpdateTestCase };
 
 //# sourceMappingURL=index.js.map
