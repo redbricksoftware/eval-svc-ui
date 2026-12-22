@@ -620,6 +620,35 @@ describe('TestCaseEditor', () => {
       expect(screen.getByRole('button', { name: 'Save' })).not.toBeDisabled();
     });
 
+    it('clears an emptied eval prompt, which eval-svc refuses as a blank string', async () => {
+      let patchedBody: Record<string, unknown> | null = null;
+      const stored = {
+        ...existingTestCase,
+        evalType: EvalTypeENUM.TEXT_CLOSE,
+        expectedJson: null,
+        expectedText: 'gold answer',
+        evalPrompt: 'Be lenient.',
+      };
+      server.use(
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+        http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(stored)),
+        http.patch(`${baseUrl}/test-cases/tc-1`, async ({ request }) => {
+          patchedBody = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json({ ...stored, ...patchedBody }, { status: 200 });
+        }),
+      );
+      render(
+        <TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={vi.fn()} />,
+        { wrapper: makeWrapper() },
+      );
+      await screen.findByDisplayValue('existing');
+      fireEvent.change(screen.getByRole('textbox', { name: /eval prompt/i }), { target: { value: '' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(patchedBody).not.toBeNull());
+      expect(patchedBody).toMatchObject({ evalPrompt: null, expectedText: 'gold answer' });
+    });
+
     // Symmetric direction: switching a text eval back to a JSON type. Unlike
     // expectedJson, the schema has NO "expectedText must be null" rule for JSON
     // modes (a deliberate design choice — see test-case-zod-schema.ts) because

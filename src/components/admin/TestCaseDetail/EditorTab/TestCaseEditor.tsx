@@ -254,7 +254,9 @@ export function TestCaseEditor({
    */
   const toUpdateDto = (data: TestCaseEditForm) => ({
     ...data,
-    evalPrompt: evalTypeShowsEvalPrompt(data.evalType) ? data.evalPrompt : null,
+    // An emptied text field holds '', which eval-svc refuses as a prompt.
+    description: data.description?.trim() ? data.description : null,
+    evalPrompt: evalTypeShowsEvalPrompt(data.evalType) && data.evalPrompt?.trim() ? data.evalPrompt : null,
     expectedJson: evalTypeIsTextEval(data.evalType) ? null : data.expectedJson,
     expectedText: data.evalType === EvalTypeENUM.TEXT_CLOSE ? data.expectedText : null,
   });
