@@ -13,5 +13,5 @@ export interface ModelResultRowProps {
      *  / was never attempted. */
     rerunError?: string | null;
 }
-export declare function ModelResultRow({ cell, expectedJson, evalType, judgeModel, onRerun, rerunPending, rerunError, }: ModelResultRowProps): import("react").JSX.Element;
+export declare function ModelResultRow({ cell, expectedJson, evalType, judgeModel, onRerun, rerunPending, rerunError, }: ModelResultRowProps): import('react').JSX.Element;
 //# sourceMappingURL=ModelResultRow.d.ts.map

@@ -1,16 +1,15 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import axios from "axios";
 import { EventStreamContentType, fetchEventSource } from "@microsoft/fetch-event-source";
-//#region src/provider/evalSvcContext.ts
+// src/provider/evalSvcContext.ts
 var EvalSvcContext = createContext(null);
 function useEvalSvc() {
 	const ctx = useContext(EvalSvcContext);
 	if (!ctx) throw new Error("useEvalSvc must be used inside <EvalSvcProvider>");
 	return ctx;
 }
-//#endregion
-//#region src/hooks/cacheKeys.ts
+// src/hooks/cacheKeys.ts
 var cacheKeys = {
 	testCases: {
 		all: ["evalSvc", "testCases"],
@@ -67,8 +66,7 @@ var cacheKeys = {
 	] },
 	settings: { one: ["evalSvc", "settings"] }
 };
-//#endregion
-//#region src/hooks/useTestCases.ts
+// src/hooks/useTestCases.ts
 function useTestCases(args = {}) {
 	const { http } = useEvalSvc();
 	const params = {};
@@ -85,8 +83,7 @@ function useTestCases(args = {}) {
 		}
 	});
 }
-//#endregion
-//#region src/hooks/useTestCase.ts
+// src/hooks/useTestCase.ts
 function useTestCase(id) {
 	const { http } = useEvalSvc();
 	return useQuery({
@@ -97,8 +94,7 @@ function useTestCase(id) {
 		enabled: Boolean(id)
 	});
 }
-//#endregion
-//#region src/hooks/useCreateTestCase.ts
+// src/hooks/useCreateTestCase.ts
 function useCreateTestCase() {
 	const { http } = useEvalSvc();
 	const qc = useQueryClient();
@@ -111,8 +107,7 @@ function useCreateTestCase() {
 		}
 	});
 }
-//#endregion
-//#region src/hooks/useUpdateTestCase.ts
+// src/hooks/useUpdateTestCase.ts
 function useUpdateTestCase() {
 	const { http } = useEvalSvc();
 	const qc = useQueryClient();
@@ -126,8 +121,7 @@ function useUpdateTestCase() {
 		}
 	});
 }
-//#endregion
-//#region src/hooks/useDeleteTestCase.ts
+// src/hooks/useDeleteTestCase.ts
 /**
 * Permanently deletes a test case.
 *
@@ -148,8 +142,7 @@ function useDeleteTestCase() {
 		}
 	});
 }
-//#endregion
-//#region src/hooks/useCloneTestCase.ts
+// src/hooks/useCloneTestCase.ts
 function useCloneTestCase() {
 	const { http } = useEvalSvc();
 	const qc = useQueryClient();
@@ -162,8 +155,7 @@ function useCloneTestCase() {
 		}
 	});
 }
-//#endregion
-//#region src/hooks/useRun.ts
+// src/hooks/useRun.ts
 function useRun(id) {
 	const { http } = useEvalSvc();
 	return useQuery({
@@ -174,8 +166,7 @@ function useRun(id) {
 		enabled: Boolean(id)
 	});
 }
-//#endregion
-//#region src/hooks/useRunCells.ts
+// src/hooks/useRunCells.ts
 function useRunCells(runId, args = {}) {
 	const { http } = useEvalSvc();
 	const params = {};
@@ -190,8 +181,7 @@ function useRunCells(runId, args = {}) {
 		enabled: Boolean(runId)
 	});
 }
-//#endregion
-//#region src/hooks/useRunHistory.ts
+// src/hooks/useRunHistory.ts
 function useRunHistory(testCaseId) {
 	const { http } = useEvalSvc();
 	return useInfiniteQuery({
@@ -206,8 +196,7 @@ function useRunHistory(testCaseId) {
 		enabled: Boolean(testCaseId)
 	});
 }
-//#endregion
-//#region src/hooks/useLatestRunForTestCase.ts
+// src/hooks/useLatestRunForTestCase.ts
 var LATEST_RUN_STALE_MS = 15e3;
 function useLatestRunForTestCase(testCaseId) {
 	const { http } = useEvalSvc();
@@ -226,8 +215,7 @@ function useLatestRunForTestCase(testCaseId) {
 		refetchOnWindowFocus: false
 	});
 }
-//#endregion
-//#region src/hooks/useLatestRunsForTestCases.ts
+// src/hooks/useLatestRunsForTestCases.ts
 var LATEST_RUNS_STALE_MS = 15e3;
 function useLatestRunsForTestCases(testCaseIds) {
 	const { http } = useEvalSvc();
@@ -250,8 +238,7 @@ function useLatestRunsForTestCases(testCaseIds) {
 		isLoading: ids.length > 0 && query.isLoading
 	};
 }
-//#endregion
-//#region src/hooks/useRerunCell.ts
+// src/hooks/useRerunCell.ts
 function useRerunCell() {
 	const { http } = useEvalSvc();
 	const qc = useQueryClient();
@@ -265,8 +252,7 @@ function useRerunCell() {
 		}
 	});
 }
-//#endregion
-//#region src/hooks/useRerunRun.ts
+// src/hooks/useRerunRun.ts
 function useRerunRun() {
 	const { http } = useEvalSvc();
 	const qc = useQueryClient();
@@ -288,8 +274,7 @@ function useRerunRun() {
 		}
 	});
 }
-//#endregion
-//#region src/hooks/useAddCellAndRun.ts
+// src/hooks/useAddCellAndRun.ts
 function useAddCellAndRun() {
 	const { http } = useEvalSvc();
 	const qc = useQueryClient();
@@ -306,8 +291,7 @@ function useAddCellAndRun() {
 		}
 	});
 }
-//#endregion
-//#region src/hooks/useCatalogModels.ts
+// src/hooks/useCatalogModels.ts
 function useCatalogModels() {
 	const { http } = useEvalSvc();
 	return useQuery({
@@ -315,11 +299,10 @@ function useCatalogModels() {
 		queryFn: async () => {
 			return (await http.get("/catalog/models")).data;
 		},
-		staleTime: 600 * 1e3
+		staleTime: 6e5
 	});
 }
-//#endregion
-//#region src/hooks/useRunEventsSse.ts
+// src/hooks/useRunEventsSse.ts
 /**
 * Thrown to tell fetchEventSource to STOP retrying. The library retries on any
 * onerror that returns (or throws a non-FatalError); throwing this signals a
@@ -503,8 +486,7 @@ function patchRunSnapshot(qc, runId, snapshot) {
 		};
 	});
 }
-//#endregion
-//#region src/hooks/useEvalSettings.ts
+// src/hooks/useEvalSettings.ts
 function useEvalSettings() {
 	const { http } = useEvalSvc();
 	return useQuery({
@@ -526,7 +508,6 @@ function useUpdateEvalSettings() {
 		}
 	});
 }
-//#endregion
 export { useTestCase as _, useAddCellAndRun as a, EvalSvcContext as b, useLatestRunsForTestCases as c, useRunCells as d, useRun as f, useCreateTestCase as g, useUpdateTestCase as h, useCatalogModels as i, useLatestRunForTestCase as l, useDeleteTestCase as m, useUpdateEvalSettings as n, useRerunRun as o, useCloneTestCase as p, useRunEventsSse as r, useRerunCell as s, useEvalSettings as t, useRunHistory as u, useTestCases as v, useEvalSvc as x, cacheKeys as y };
 
-//# sourceMappingURL=hooks-Do9CrGTV.js.map
+//# sourceMappingURL=hooks-BkcThV8L.js.map

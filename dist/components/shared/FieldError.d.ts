@@ -5,5 +5,5 @@ export interface FieldErrorProps {
 /** Inline field error. Renders nothing when message is empty, so call sites
  *  can stop casting `errors.x?.message as string` and stop hand-rolling the
  *  conditional + role="alert" markup. */
-export declare function FieldError({ message, id }: FieldErrorProps): import("react").JSX.Element | null;
+export declare function FieldError({ message, id }: FieldErrorProps): import('react').JSX.Element | null;
 //# sourceMappingURL=FieldError.d.ts.map

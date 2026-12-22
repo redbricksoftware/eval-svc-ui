@@ -5,5 +5,5 @@ export interface NotAuthorizedProps {
 /**
  * Rendered when the user lacks the required PLATFORM_ADMIN permission to view the eval admin console.
  */
-export declare function NotAuthorized({ missingPermission, className }: NotAuthorizedProps): import("react").JSX.Element;
+export declare function NotAuthorized({ missingPermission, className }: NotAuthorizedProps): import('react').JSX.Element;
 //# sourceMappingURL=NotAuthorized.d.ts.map

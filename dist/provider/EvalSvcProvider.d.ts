@@ -6,5 +6,5 @@ export interface EvalSvcProviderProps {
     queryClient?: QueryClient;
     children: ReactNode;
 }
-export declare function EvalSvcProvider({ config, queryClient, children }: EvalSvcProviderProps): import("react").JSX.Element;
+export declare function EvalSvcProvider({ config, queryClient, children }: EvalSvcProviderProps): import('react').JSX.Element;
 //# sourceMappingURL=EvalSvcProvider.d.ts.map

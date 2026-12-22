@@ -4,5 +4,5 @@ export interface TestCasesTableProps {
     onRowClick: (id: string) => void;
     onRunClick: (id: string) => void;
 }
-export declare function TestCasesTable({ items, onRowClick, onRunClick }: TestCasesTableProps): import("react").JSX.Element;
+export declare function TestCasesTable({ items, onRowClick, onRunClick }: TestCasesTableProps): import('react').JSX.Element;
 //# sourceMappingURL=TestCasesTable.d.ts.map

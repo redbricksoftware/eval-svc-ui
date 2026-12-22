@@ -13,5 +13,5 @@ export interface ExpectedTextFieldProps {
  * RUBRIC grades against the eval prompt (no gold) and JSON modes use the Expected
  * JSON editor.
  */
-export declare function ExpectedTextField({ register, errors, evalType, disabled, }: ExpectedTextFieldProps): import("react").JSX.Element | null;
+export declare function ExpectedTextField({ register, errors, evalType, disabled, }: ExpectedTextFieldProps): import('react').JSX.Element | null;
 //# sourceMappingURL=ExpectedTextField.d.ts.map
