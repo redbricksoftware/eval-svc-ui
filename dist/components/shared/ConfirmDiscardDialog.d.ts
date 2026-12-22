@@ -11,5 +11,5 @@ export interface ConfirmDiscardDialogProps {
  * `window.confirm` — the native prompt is blocking, untranslatable and
  * unstylable, the same reasons the clone flow moved off `window.prompt`.
  */
-export declare function ConfirmDiscardDialog({ open, onOpenChange, onConfirm, }: ConfirmDiscardDialogProps): import("react").JSX.Element;
+export declare function ConfirmDiscardDialog({ open, onOpenChange, onConfirm, }: ConfirmDiscardDialogProps): import('react').JSX.Element;
 //# sourceMappingURL=ConfirmDiscardDialog.d.ts.map

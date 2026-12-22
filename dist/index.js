@@ -1,7 +1,7 @@
-import { _ as useTestCase, a as useAddCellAndRun, b as EvalSvcContext, c as useLatestRunsForTestCases, d as useRunCells, f as useRun, g as useCreateTestCase, h as useUpdateTestCase, i as useCatalogModels, l as useLatestRunForTestCase, m as useDeleteTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useCloneTestCase, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunHistory, v as useTestCases, x as useEvalSvc, y as cacheKeys } from "./hooks-Do9CrGTV.js";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import axios from "axios";
+import { _ as useTestCase, a as useAddCellAndRun, b as EvalSvcContext, c as useLatestRunsForTestCases, d as useRunCells, f as useRun, g as useCreateTestCase, h as useUpdateTestCase, i as useCatalogModels, l as useLatestRunForTestCase, m as useDeleteTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useCloneTestCase, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunHistory, v as useTestCases, x as useEvalSvc, y as cacheKeys } from "./hooks-BkcThV8L.js";
 import i18next from "i18next";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import CodeMirror from "@uiw/react-codemirror";
@@ -12,7 +12,7 @@ import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchPara
 import * as Dialog from "@radix-ui/react-dialog";
 import { Controller, appendErrors, get, set, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
-//#region src/provider/config.ts
+// src/provider/config.ts
 /**
 * Validate an EvalSvcConfig at provider mount so a malformed config fails
 * loudly up-front instead of lazily on the first request. Throws an Error with
@@ -31,8 +31,7 @@ function validateEvalSvcConfig(config) {
 	if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error(`EvalSvcConfig.baseURL must use http or https, got protocol: ${parsed.protocol}`);
 	if (config.auth?.mode === "header" && typeof config.auth.getHeaders !== "function") throw new Error("EvalSvcConfig.auth.mode 'header' requires a getHeaders function");
 }
-//#endregion
-//#region src/errors/scrubError.ts
+// src/errors/scrubError.ts
 var REDACTED = "[redacted]";
 /**
 * Header names whose values may carry the caller's credentials. In `header` auth
@@ -88,8 +87,7 @@ function scrubError(err) {
 	scrubbed.request = void 0;
 	return scrubbed;
 }
-//#endregion
-//#region src/provider/http.ts
+// src/provider/http.ts
 function createHttpClient(getConfig) {
 	const initial = getConfig();
 	const client = axios.create({
@@ -462,8 +460,7 @@ var evalSvc_en_default = {
 		"reset": "Reset"
 	}
 };
-//#endregion
-//#region src/i18n/index.ts
+// src/i18n/index.ts
 /**
 * The i18next namespace this component library registers its strings under.
 * Components call `useTranslation(EVAL_SVC_I18N_NS)` and key into this bundle.
@@ -495,8 +492,7 @@ var evalSvcEnResources = evalSvc_en_default;
 function registerEvalSvcI18n(instance = i18next) {
 	instance.addResourceBundle("en", EVAL_SVC_I18N_NS, evalSvcEnResources, true, false);
 }
-//#endregion
-//#region src/provider/EvalSvcProvider.tsx
+// src/provider/EvalSvcProvider.tsx
 function createDefaultQueryClient() {
 	return new QueryClient({ defaultOptions: {
 		queries: {
@@ -527,8 +523,7 @@ function EvalSvcProvider({ config, queryClient, children }) {
 		})
 	});
 }
-//#endregion
-//#region src/errors/parseEvalSvcError.ts
+// src/errors/parseEvalSvcError.ts
 function parseEvalSvcError(err) {
 	if (axios.isAxiosError(err)) {
 		const status = err.response?.status ?? null;
@@ -562,28 +557,28 @@ function parseEvalSvcError(err) {
 		message: "Unknown error"
 	};
 }
-//#endregion
-//#region src/components/shared/JsonEditor.tsx
+// src/components/shared/JsonEditor.tsx
 var extensions = [json(), linter(jsonParseLinter())];
-var MAX_EAGER_PARSE_BYTES = 256 * 1024;
+var MAX_EAGER_PARSE_BYTES = 262144;
 /**
 * A CodeMirror-based JSON editor with syntax highlighting and live lint diagnostics.
 * `onValidJsonChange` is called only when the current value is valid JSON.
 */
 function JsonEditor({ value, onChange, onValidJsonChange, height = "200px", readOnly = false, className }) {
+	const handleChange = useCallback((v) => {
+		onChange(v);
+		if (onValidJsonChange) {
+			if (v.length > MAX_EAGER_PARSE_BYTES) return;
+			try {
+				onValidJsonChange(JSON.parse(v));
+			} catch {}
+		}
+	}, [onChange, onValidJsonChange]);
 	return /* @__PURE__ */ jsx(CodeMirror, {
 		value,
 		height,
 		extensions,
-		onChange: useCallback((v) => {
-			onChange(v);
-			if (onValidJsonChange) {
-				if (v.length > MAX_EAGER_PARSE_BYTES) return;
-				try {
-					onValidJsonChange(JSON.parse(v));
-				} catch {}
-			}
-		}, [onChange, onValidJsonChange]),
+		onChange: handleChange,
 		readOnly,
 		className,
 		basicSetup: {
@@ -594,8 +589,7 @@ function JsonEditor({ value, onChange, onValidJsonChange, height = "200px", read
 		}
 	});
 }
-//#endregion
-//#region src/components/shared/EvalSvcErrorBoundary.tsx
+// src/components/shared/EvalSvcErrorBoundary.tsx
 var DEFAULT_STRINGS = {
 	heading: "Eval admin failed to render — refresh to try again.",
 	reset: "Reset"
@@ -640,8 +634,7 @@ var EvalSvcErrorBoundary = class extends React.Component {
 		return this.props.children;
 	}
 };
-//#endregion
-//#region src/components/shared/NotAuthorized.tsx
+// src/components/shared/NotAuthorized.tsx
 /**
 * Rendered when the user lacks the required PLATFORM_ADMIN permission to view the eval admin console.
 */
@@ -656,8 +649,7 @@ function NotAuthorized({ missingPermission, className }) {
 		})]
 	});
 }
-//#endregion
-//#region src/components/shared/ConfirmDiscardDialog.tsx
+// src/components/shared/ConfirmDiscardDialog.tsx
 /**
 * "You have unsaved changes" confirmation for IN-APP navigation, which
 * `beforeunload` never sees (it only fires on a real document unload).
@@ -705,8 +697,7 @@ function ConfirmDiscardDialog({ open, onOpenChange, onConfirm }) {
 		})] })
 	});
 }
-//#endregion
-//#region node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-type.enum.js
+// node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-type.enum.js
 var EvalTypeENUM;
 (function(EvalTypeENUM) {
 	EvalTypeENUM["JSON_EXACT"] = "JSON_EXACT";
@@ -717,8 +708,7 @@ var EvalTypeENUM;
 	EvalTypeENUM["RUBRIC"] = "RUBRIC";
 	EvalTypeENUM["TEXT_CLOSE"] = "TEXT_CLOSE";
 })(EvalTypeENUM || (EvalTypeENUM = {}));
-//#endregion
-//#region src/hooks/useDebounce.ts
+// src/hooks/useDebounce.ts
 /**
 * Returns a debounced version of `value` that only updates after `delay` ms
 * have elapsed without `value` changing. Useful for deferring filter queries
@@ -732,8 +722,7 @@ function useDebounce(value, delay) {
 	}, [value, delay]);
 	return debounced;
 }
-//#endregion
-//#region src/components/admin/TestCases/ModelsChips.tsx
+// src/components/admin/TestCases/ModelsChips.tsx
 function ModelsChips({ models, maxVisible = 2 }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	const visible = models.slice(0, maxVisible);
@@ -754,8 +743,7 @@ function ModelsChips({ models, maxVisible = 2 }) {
 		})]
 	});
 }
-//#endregion
-//#region node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-run-status.enum.js
+// node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-run-status.enum.js
 /**
 * Lifecycle of an eval run. PENDING → RUNNING → (COMPLETED | ABORTED | FAILED).
 * FAILED is reached at runtime when erroredCells == totalCells (e.g. all auth-failed).
@@ -768,8 +756,7 @@ var EvalRunStatusENUM;
 	EvalRunStatusENUM["ABORTED"] = "ABORTED";
 	EvalRunStatusENUM["FAILED"] = "FAILED";
 })(EvalRunStatusENUM || (EvalRunStatusENUM = {}));
-//#endregion
-//#region src/components/admin/TestCases/LastResultBadge.tsx
+// src/components/admin/TestCases/LastResultBadge.tsx
 function LastResultBadge({ run, isLoading }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	if (isLoading) return /* @__PURE__ */ jsx("span", {
@@ -805,8 +792,7 @@ function LastResultBadge({ run, isLoading }) {
 		]
 	});
 }
-//#endregion
-//#region src/components/admin/TestCases/TestCasesTable.tsx
+// src/components/admin/TestCases/TestCasesTable.tsx
 function TestCasesTable({ items, onRowClick, onRunClick }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	const { byTestCaseId, isLoading: lastRunsLoading } = useLatestRunsForTestCases(items.map((item) => item.id));
@@ -927,8 +913,7 @@ function TestCasesTable({ items, onRowClick, onRunClick }) {
 		})
 	});
 }
-//#endregion
-//#region src/components/admin/TestCases/TestCasesListPage.tsx
+// src/components/admin/TestCases/TestCasesListPage.tsx
 var EVAL_TYPE_OPTIONS = Object.values(EvalTypeENUM);
 function paginationReducer(state, action) {
 	switch (action.type) {
@@ -977,14 +962,15 @@ function TestCasesListPage({ onCreateNew }) {
 			filterKey
 		});
 	}, [filterKey]);
-	const { data, isLoading, isError } = useTestCases({
+	const queryArgs = {
 		search: debouncedSearch || void 0,
 		evalType: evalType || void 0,
 		tags: tags.length ? tags : void 0,
 		enabledOnly: enabledOnly || void 0,
 		limit: 20,
 		cursor: pagination.cursor
-	});
+	};
+	const { data, isLoading, isError } = useTestCases(queryArgs);
 	useEffect(() => {
 		if (data?.items) dispatch({
 			type: "PAGE_RECEIVED",
@@ -1104,181 +1090,49 @@ function TestCasesListPage({ onCreateNew }) {
 		]
 	});
 }
-//#endregion
-//#region node_modules/@hookform/resolvers/dist/resolvers.mjs
-var r = (t, r, o) => {
-	if (t && "reportValidity" in t) {
-		const s = get(o, r);
-		t.setCustomValidity(s && s.message || ""), t.reportValidity();
+// node_modules/@hookform/resolvers/dist/resolvers.mjs
+var t$1 = (r, t, s) => {
+	if (r && "reportValidity" in r) {
+		const o = get(s, t);
+		r.setCustomValidity(o && o.message || ""), r.reportValidity();
 	}
 };
-var o = (e, t) => {
-	for (const o in t.fields) {
-		const s = t.fields[o];
-		s && s.ref && "reportValidity" in s.ref ? r(s.ref, o, e) : s && s.refs && s.refs.forEach((t) => r(t, o, e));
+var s$1 = (e, r) => {
+	for (const s in r.fields) {
+		const o = r.fields[s];
+		o && o.ref && "reportValidity" in o.ref ? t$1(o.ref, s, e) : o && o.refs && o.refs.forEach((r) => t$1(r, s, e));
 	}
 };
-var s$1 = (r, s) => {
-	s.shouldUseNativeValidation && o(r, s);
+var o$1 = (t, o) => {
+	o.shouldUseNativeValidation && s$1(t, o);
 	const n = {};
-	for (const o in r) {
-		const c = get(s.fields, o), f = Object.assign(r[o] || {}, { ref: c && c.ref });
-		if (i$1(s.names || Object.keys(r), o)) {
-			const r = Object.assign({}, get(n, o));
-			set(r, "root", f), set(n, o, r);
-		} else set(n, o, f);
+	for (const s in t) {
+		const f = get(o.fields, s), c = Object.assign(t[s] || {}, { ref: f && f.refs ? f.refs[0] : f && f.ref });
+		if (i$1(o.names || Object.keys(t), s)) {
+			const t = Object.assign({}, get(n, s));
+			set(t, "root", c), set(n, s, t);
+		} else set(n, s, c);
 	}
 	return n;
 };
-var i$1 = (e, t) => {
-	const r = n(t).replace(/[.*+?^${}()|\\]/g, "\\$&");
-	return e.some((e) => n(e).match(`^${r}\\.\\d+`));
+var i$1 = (e, r) => {
+	const t = n(r).replace(/[.*+?^${}()|\\]/g, "\\$&");
+	return e.some((e) => n(e).match(`^${t}\\.\\d+`));
 };
 function n(e) {
-	return e.replace(/[\[\]]/g, "");
+	return e.replace(/\[(\d+)]/g, ".$1").replace(/[[\]]/g, "");
 }
-//#endregion
-//#region node_modules/zod/v4/core/core.js
-var _a;
-function $constructor(name, initializer, params) {
-	function init(inst, def) {
-		if (!inst._zod) Object.defineProperty(inst, "_zod", {
-			value: {
-				def,
-				constr: _,
-				traits: /* @__PURE__ */ new Set()
-			},
-			enumerable: false
-		});
-		if (inst._zod.traits.has(name)) return;
-		inst._zod.traits.add(name);
-		initializer(inst, def);
-		const proto = _.prototype;
-		const keys = Object.keys(proto);
-		for (let i = 0; i < keys.length; i++) {
-			const k = keys[i];
-			if (!(k in inst)) inst[k] = proto[k].bind(inst);
-		}
-	}
-	const Parent = params?.Parent ?? Object;
-	class Definition extends Parent {}
-	Object.defineProperty(Definition, "name", { value: name });
-	function _(def) {
-		var _a;
-		const inst = params?.Parent ? new Definition() : this;
-		init(inst, def);
-		(_a = inst._zod).deferred ?? (_a.deferred = []);
-		for (const fn of inst._zod.deferred) fn();
-		return inst;
-	}
-	Object.defineProperty(_, "init", { value: init });
-	Object.defineProperty(_, Symbol.hasInstance, { value: (inst) => {
-		if (params?.Parent && inst instanceof params.Parent) return true;
-		return inst?._zod?.traits?.has(name);
-	} });
-	Object.defineProperty(_, "name", { value: name });
-	return _;
-}
-var $ZodAsyncError = class extends Error {
-	constructor() {
-		super(`Encountered Promise during synchronous parse. Use .parseAsync() instead.`);
-	}
-};
-(_a = globalThis).__zod_globalConfig ?? (_a.__zod_globalConfig = {});
-var globalConfig = globalThis.__zod_globalConfig;
-function config(newConfig) {
-	if (newConfig) Object.assign(globalConfig, newConfig);
-	return globalConfig;
-}
-//#endregion
-//#region node_modules/zod/v4/core/util.js
-function jsonStringifyReplacer(_, value) {
-	if (typeof value === "bigint") return value.toString();
-	return value;
-}
-var captureStackTrace = "captureStackTrace" in Error ? Error.captureStackTrace : (..._args) => {};
-Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, -Number.MAX_VALUE, Number.MAX_VALUE;
-function unwrapMessage(message) {
-	return typeof message === "string" ? message : message?.message;
-}
-function finalizeIssue(iss, ctx, config) {
-	const message = iss.message ? iss.message : unwrapMessage(iss.inst?._zod.def?.error?.(iss)) ?? unwrapMessage(ctx?.error?.(iss)) ?? unwrapMessage(config.customError?.(iss)) ?? unwrapMessage(config.localeError?.(iss)) ?? "Invalid input";
-	const { inst: _inst, continue: _continue, input: _input, ...rest } = iss;
-	rest.path ?? (rest.path = []);
-	rest.message = message;
-	if (ctx?.reportInput) rest.input = _input;
-	return rest;
-}
-//#endregion
-//#region node_modules/zod/v4/core/errors.js
-var initializer = (inst, def) => {
-	inst.name = "$ZodError";
-	Object.defineProperty(inst, "_zod", {
-		value: inst._zod,
-		enumerable: false
-	});
-	Object.defineProperty(inst, "issues", {
-		value: def,
-		enumerable: false
-	});
-	inst.message = JSON.stringify(def, jsonStringifyReplacer, 2);
-	Object.defineProperty(inst, "toString", {
-		value: () => inst.message,
-		enumerable: false
-	});
-};
-var $ZodError = $constructor("$ZodError", initializer);
-var $ZodRealError = $constructor("$ZodError", initializer, { Parent: Error });
-//#endregion
-//#region node_modules/zod/v4/core/parse.js
-var _parse = (_Err) => (schema, value, _ctx, _params) => {
-	const ctx = _ctx ? {
-		..._ctx,
-		async: false
-	} : { async: false };
-	const result = schema._zod.run({
-		value,
-		issues: []
-	}, ctx);
-	if (result instanceof Promise) throw new $ZodAsyncError();
-	if (result.issues.length) {
-		const e = new ((_params?.Err) ?? _Err)(result.issues.map((iss) => finalizeIssue(iss, ctx, config())));
-		captureStackTrace(e, _params?.callee);
-		throw e;
-	}
-	return result.value;
-};
-var parse = /* @__PURE__*/ _parse($ZodRealError);
-var _parseAsync = (_Err) => async (schema, value, _ctx, params) => {
-	const ctx = _ctx ? {
-		..._ctx,
-		async: true
-	} : { async: true };
-	let result = schema._zod.run({
-		value,
-		issues: []
-	}, ctx);
-	if (result instanceof Promise) result = await result;
-	if (result.issues.length) {
-		const e = new ((params?.Err) ?? _Err)(result.issues.map((iss) => finalizeIssue(iss, ctx, config())));
-		captureStackTrace(e, params?.callee);
-		throw e;
-	}
-	return result.value;
-};
-var parseAsync = /* @__PURE__*/ _parseAsync($ZodRealError);
-//#endregion
-//#region node_modules/@hookform/resolvers/zod/dist/zod.mjs
-function t() {
-	return t = Object.assign ? Object.assign.bind() : function(r) {
+// node_modules/@hookform/resolvers/zod/dist/zod.mjs
+function o() {
+	return o = Object.assign ? Object.assign.bind() : function(r) {
 		for (var e = 1; e < arguments.length; e++) {
 			var n = arguments[e];
 			for (var o in n) ({}).hasOwnProperty.call(n, o) && (r[o] = n[o]);
 		}
 		return r;
-	}, t.apply(null, arguments);
+	}, o.apply(null, arguments);
 }
-function s(r, e) {
+function t(r, e) {
 	try {
 		var n = r();
 	} catch (r) {
@@ -1286,16 +1140,18 @@ function s(r, e) {
 	}
 	return n && n.then ? n.then(void 0, e) : n;
 }
-function i(r, e) {
-	for (var o = {}; r.length;) {
-		var t = r[0], s = t.code, i = t.message, a = t.path.join(".");
-		if (!o[a]) if ("unionErrors" in t) {
-			var u = t.unionErrors[0].errors[0];
-			o[a] = {
-				message: u.message,
-				type: u.code
+function s(r, e) {
+	for (var o = Object.create(null); r.length;) {
+		var t = r[0], s = t.code, i = t.message, u = t.path.join(".");
+		if (!o[u]) if ("unionErrors" in t) {
+			var a, c, l = t.unionErrors.reduce(function(r, e) {
+				return e.errors.length < r.errors.length ? e : r;
+			}).errors[0];
+			o[u] = {
+				message: null != (a = null == l ? void 0 : l.message) ? a : i,
+				type: null != (c = null == l ? void 0 : l.code) ? c : s
 			};
-		} else o[a] = {
+		} else o[u] = {
 			message: i,
 			type: s
 		};
@@ -1304,56 +1160,61 @@ function i(r, e) {
 				return r.push(e);
 			});
 		}), e) {
-			var c = o[a].types, f = c && c[t.code];
-			o[a] = appendErrors(a, e, o, s, f ? [].concat(f, t.message) : t.message);
+			var f = o[u].types, d = f && f[t.code];
+			o[u] = appendErrors(u, e, o, s, d ? [].concat(d, t.message) : t.message);
 		}
 		r.shift();
 	}
 	return o;
 }
-function a(r, e) {
-	for (var o = {}, s = function() {
-		var s = r[0], i = s.code, a = s.message, u = s.path.join(".");
-		if (!o[u]) if ("invalid_union" === s.code && s.errors.length > 0) {
-			var c = s.errors[0][0];
-			o[u] = {
-				message: c.message,
-				type: c.code
+function i(r, e) {
+	for (var t = Object.create(null), s = function() {
+		var s = r[0], i = s.code, u = s.message, a = s.path.join(".");
+		if (!t[a]) if ("invalid_union" === s.code && s.errors.length > 0) {
+			var c, l, f = s.errors.reduce(function(r, e) {
+				return e.length < r.length ? e : r;
+			})[0];
+			t[a] = {
+				message: null != (c = null == f ? void 0 : f.message) ? c : u,
+				type: null != (l = null == f ? void 0 : f.code) ? l : i
 			};
-		} else o[u] = {
-			message: a,
+		} else t[a] = {
+			message: u,
 			type: i
 		};
 		if ("invalid_union" === s.code && s.errors.forEach(function(e) {
 			return e.forEach(function(e) {
-				return r.push(t({}, e, { path: [].concat(s.path, e.path) }));
+				return r.push(o({}, e, { path: [].concat(s.path, e.path) }));
 			});
 		}), e) {
-			var f = o[u].types, l = f && f[s.code];
-			o[u] = appendErrors(u, e, o, i, l ? [].concat(l, s.message) : s.message);
+			var d = t[a].types, h = d && d[s.code];
+			t[a] = appendErrors(a, e, t, i, h ? [].concat(h, s.message) : s.message);
 		}
 		r.shift();
 	}; r.length;) s();
-	return o;
+	return t;
 }
-function u(n, t, u) {
+function u(n, o, u) {
 	if (void 0 === u && (u = {}), function(r) {
-		return "_def" in r && "object" == typeof r._def && "typeName" in r._def;
-	}(n)) return function(o$1, a, c) {
+		return "_zod" in r && "object" == typeof r._zod;
+	}(n)) return function(s, a, c) {
 		try {
-			return Promise.resolve(s(function() {
-				return Promise.resolve(n["sync" === u.mode ? "parse" : "parseAsync"](o$1, t)).then(function(e) {
-					return c.shouldUseNativeValidation && o({}, c), {
+			return Promise.resolve(t(function() {
+				function e(e) {
+					return c.shouldUseNativeValidation && s$1({}, c), {
 						errors: {},
-						values: u.raw ? Object.assign({}, o$1) : e
+						values: u.raw ? Object.assign({}, s) : e
 					};
-				});
+				}
+				var t = n;
+				return "sync" === u.mode ? e(t.parse(s, o)) : Promise.resolve(t.parseAsync(s, o)).then(e);
 			}, function(r) {
 				if (function(r) {
-					return Array.isArray(null == r ? void 0 : r.issues);
+					var e;
+					return !(null == r || null == (e = r._zod) || null == (e = e.traits) || !e.has("$ZodError"));
 				}(r)) return {
 					values: {},
-					errors: s$1(i(r.errors, !c.shouldUseNativeValidation && "all" === c.criteriaMode), c)
+					errors: o$1(i(r.issues, !c.shouldUseNativeValidation && "all" === c.criteriaMode), c)
 				};
 				throw r;
 			}));
@@ -1362,22 +1223,22 @@ function u(n, t, u) {
 		}
 	};
 	if (function(r) {
-		return "_zod" in r && "object" == typeof r._zod;
-	}(n)) return function(i, c, f) {
+		return "_def" in r && "object" == typeof r._def;
+	}(n)) return function(i, a, c) {
 		try {
-			return Promise.resolve(s(function() {
-				return Promise.resolve(("sync" === u.mode ? parse : parseAsync)(n, i, t)).then(function(e) {
-					return f.shouldUseNativeValidation && o({}, f), {
+			return Promise.resolve(t(function() {
+				return Promise.resolve(n["sync" === u.mode ? "parse" : "parseAsync"](i, o)).then(function(e) {
+					return c.shouldUseNativeValidation && s$1({}, c), {
 						errors: {},
 						values: u.raw ? Object.assign({}, i) : e
 					};
 				});
 			}, function(r) {
 				if (function(r) {
-					return r instanceof $ZodError;
+					return Array.isArray(null == r ? void 0 : r.issues);
 				}(r)) return {
 					values: {},
-					errors: s$1(a(r.issues, !f.shouldUseNativeValidation && "all" === f.criteriaMode), f)
+					errors: o$1(s(r.errors, !c.shouldUseNativeValidation && "all" === c.criteriaMode), c)
 				};
 				throw r;
 			}));
@@ -1387,8 +1248,7 @@ function u(n, t, u) {
 	};
 	throw new Error("Invalid input: not a Zod schema");
 }
-//#endregion
-//#region src/components/admin/TestCaseDetail/EditorTab/CloneDialog.tsx
+// src/components/admin/TestCaseDetail/EditorTab/CloneDialog.tsx
 /**
 * Inline rename dialog for cloning a test case. Replaces the blocking,
 * untranslatable, unstylable `window.prompt()` previously used. Built on the
@@ -1470,8 +1330,7 @@ function CloneDialogBody({ defaultName, pending, onConfirm }) {
 		]
 	});
 }
-//#endregion
-//#region node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-provider.enum.js
+// node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-provider.enum.js
 /**
 * LLM providers eval-svc supports for v1. Distinct from AssistProviderENUM
 * (which lists Assist-specific providers) and any token-svc provider tracking.
@@ -1483,8 +1342,7 @@ var EvalProviderENUM;
 	EvalProviderENUM["GEMINI"] = "GEMINI";
 	EvalProviderENUM["OLLAMA"] = "OLLAMA";
 })(EvalProviderENUM || (EvalProviderENUM = {}));
-//#endregion
-//#region src/components/admin/TestCaseDetail/EditorTab/test-case-zod-schema.ts
+// src/components/admin/TestCaseDetail/EditorTab/test-case-zod-schema.ts
 var modelSelection = z.object({
 	provider: z.enum(EvalProviderENUM),
 	modelId: z.string().min(1).max(200)
@@ -1585,8 +1443,7 @@ function evalTypeRequiresExpectedText(evalType) {
 function evalTypeIsProgrammaticOnly(evalType) {
 	return PROGRAMMATIC_ONLY.has(evalType);
 }
-//#endregion
-//#region src/components/admin/TestCaseDetail/EditorTab/EvalTypePicker.tsx
+// src/components/admin/TestCaseDetail/EditorTab/EvalTypePicker.tsx
 var EVAL_TYPES = [
 	EvalTypeENUM.JSON_EXACT,
 	EvalTypeENUM.JSON_SCHEMA_ONLY,
@@ -1650,8 +1507,7 @@ function EvalTypePicker({ value, onChange, disabled = false }) {
 		})
 	});
 }
-//#endregion
-//#region src/components/shared/FieldError.tsx
+// src/components/shared/FieldError.tsx
 /** Inline field error. Renders nothing when message is empty, so call sites
 *  can stop casting `errors.x?.message as string` and stop hand-rolling the
 *  conditional + role="alert" markup. */
@@ -1664,8 +1520,7 @@ function FieldError({ message, id }) {
 		children: message
 	});
 }
-//#endregion
-//#region src/components/shared/translateFieldError.ts
+// src/components/shared/translateFieldError.ts
 /** Translate an RHF error message (which may be an i18n key OR a raw server
 *  string) for display; returns undefined when there's no message. Lives in its
 *  own module (not FieldError.tsx) so the react-refresh component-file rule
@@ -1673,8 +1528,7 @@ function FieldError({ message, id }) {
 function translateFieldError(t, message) {
 	return message ? t(message, { defaultValue: message }) : void 0;
 }
-//#endregion
-//#region src/components/admin/TestCaseDetail/EditorTab/ExpectedJsonField.tsx
+// src/components/admin/TestCaseDetail/EditorTab/ExpectedJsonField.tsx
 function ExpectedJsonField({ control, errors, evalType, disabled, setError, clearErrors }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	const isTextEval = evalTypeIsTextEval(evalType);
@@ -1767,8 +1621,7 @@ function ExpectedJsonEditor({ value, onChange, disabled, setError, clearErrors }
 		readOnly: disabled
 	});
 }
-//#endregion
-//#region src/components/admin/TestCaseDetail/EditorTab/ExpectedTextField.tsx
+// src/components/admin/TestCaseDetail/EditorTab/ExpectedTextField.tsx
 /**
 * Gold-reference editor for TEXT_CLOSE (H15). The judge compares the model's
 * free-form text output against this expected answer. Shown ONLY for TEXT_CLOSE:
@@ -1821,8 +1674,7 @@ function ExpectedTextField({ register, errors, evalType, disabled }) {
 		]
 	});
 }
-//#endregion
-//#region src/components/admin/TestCaseDetail/EditorTab/EvalPromptField.tsx
+// src/components/admin/TestCaseDetail/EditorTab/EvalPromptField.tsx
 function EvalPromptField({ register, errors, evalType, disabled }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	const isVisible = evalTypeShowsEvalPrompt(evalType);
@@ -1870,8 +1722,7 @@ function EvalPromptField({ register, errors, evalType, disabled }) {
 		]
 	});
 }
-//#endregion
-//#region src/components/admin/TestCaseDetail/EditorTab/ModelsPicker.tsx
+// src/components/admin/TestCaseDetail/EditorTab/ModelsPicker.tsx
 function isModelSelected(models, provider, modelId) {
 	return models.some((m) => m.provider === provider && m.modelId === modelId);
 }
@@ -2037,8 +1888,7 @@ function ModelsPicker({ value, onChange, error, disabled }) {
 		]
 	});
 }
-//#endregion
-//#region src/components/admin/TestCaseDetail/EditorTab/InputDataField.tsx
+// src/components/admin/TestCaseDetail/EditorTab/InputDataField.tsx
 function InputDataField({ value, onChange, disabled }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	const [mode, setMode] = useState("text");
@@ -2092,8 +1942,7 @@ function InputDataField({ value, onChange, disabled }) {
 		})]
 	});
 }
-//#endregion
-//#region src/components/admin/TestCaseDetail/EditorTab/TestCaseEditor.tsx
+// src/components/admin/TestCaseDetail/EditorTab/TestCaseEditor.tsx
 var DEFAULT_VALUES = {
 	name: "",
 	description: null,
@@ -2601,8 +2450,7 @@ function SaveStatusPill({ saveState, isDirty }) {
 		children: text
 	});
 }
-//#endregion
-//#region node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-run-cell-status.enum.js
+// node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-run-cell-status.enum.js
 /**
 * Per-cell outcome. PASSED/FAILED are validation outcomes; ERRORED is a real
 * error in the provider/judge call; SKIPPED means CostGuard drained this cell.
@@ -2616,8 +2464,7 @@ var EvalRunCellStatusENUM;
 	EvalRunCellStatusENUM["ERRORED"] = "ERRORED";
 	EvalRunCellStatusENUM["SKIPPED"] = "SKIPPED";
 })(EvalRunCellStatusENUM || (EvalRunCellStatusENUM = {}));
-//#endregion
-//#region src/components/admin/TestCaseDetail/ResultsTab/ProgrammaticDiffView.tsx
+// src/components/admin/TestCaseDetail/ResultsTab/ProgrammaticDiffView.tsx
 function prettyPrint(value) {
 	if (value === null || value === void 0) return "(empty)";
 	try {
@@ -2669,7 +2516,8 @@ function highlightDiffPaths(json, diffPaths) {
 	const lines = json.split("\n");
 	const linePaths = buildLinePaths(json);
 	return /* @__PURE__ */ jsx(Fragment, { children: lines.map((line, i) => {
-		return /* @__PURE__ */ jsxs("span", { children: [lineMatchesDiff(linePaths[i], diffPaths) ? /* @__PURE__ */ jsx("span", {
+		const isDiff = lineMatchesDiff(linePaths[i], diffPaths);
+		return /* @__PURE__ */ jsxs("span", { children: [isDiff ? /* @__PURE__ */ jsx("span", {
 			className: "bg-red-100 text-red-800",
 			children: line
 		}) : line, i < lines.length - 1 ? "\n" : ""] }, i);
@@ -2751,8 +2599,7 @@ function ProgrammaticDiffView({ expectedJson, capturedJson, diffSummary }) {
 		}) : null]
 	});
 }
-//#endregion
-//#region node_modules/@kineticflux/shared-dto/dist/eval/evalErrorCode.enum.js
+// node_modules/@kineticflux/shared-dto/dist/eval/evalErrorCode.enum.js
 /**
 * Structured error codes the eval-svc cell worker stamps onto a run cell when an
 * evaluation could not be completed for a reason OTHER than a normal pass/fail
@@ -2772,17 +2619,19 @@ var EvalErrorCodeENUM;
 	*/
 	EvalErrorCodeENUM["JUDGE_UNAVAILABLE"] = "JUDGE_UNAVAILABLE";
 })(EvalErrorCodeENUM || (EvalErrorCodeENUM = {}));
-//#endregion
-//#region src/components/admin/TestCaseDetail/ResultsTab/JudgeVerdictView.tsx
+// src/components/admin/TestCaseDetail/ResultsTab/JudgeVerdictView.tsx
 function JudgeVerdictView({ verdict, judgeModel, errorCode }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
-	if (verdict === null || verdict === void 0) return /* @__PURE__ */ jsx("div", {
-		className: "rounded-md border border-gray-200 bg-gray-50 px-4 py-3",
-		children: /* @__PURE__ */ jsx("p", {
-			className: "text-sm text-gray-400",
-			children: errorCode === EvalErrorCodeENUM.JUDGE_UNAVAILABLE ? t("judgeVerdict.judgeUnavailable") : t("judgeVerdict.nullVerdict")
-		})
-	});
+	if (verdict === null || verdict === void 0) {
+		const isUnavailable = errorCode === EvalErrorCodeENUM.JUDGE_UNAVAILABLE;
+		return /* @__PURE__ */ jsx("div", {
+			className: "rounded-md border border-gray-200 bg-gray-50 px-4 py-3",
+			children: /* @__PURE__ */ jsx("p", {
+				className: "text-sm text-gray-400",
+				children: isUnavailable ? t("judgeVerdict.judgeUnavailable") : t("judgeVerdict.nullVerdict")
+			})
+		});
+	}
 	return /* @__PURE__ */ jsxs("div", {
 		className: ["rounded-md border px-4 py-3 space-y-2", verdict.equivalent ? "border-green-200 bg-green-50" : "border-red-200 bg-red-50"].join(" "),
 		role: "region",
@@ -2811,8 +2660,7 @@ function JudgeVerdictView({ verdict, judgeModel, errorCode }) {
 		]
 	});
 }
-//#endregion
-//#region src/components/admin/TestCaseDetail/ResultsTab/runResultsView.helpers.ts
+// src/components/admin/TestCaseDetail/ResultsTab/runResultsView.helpers.ts
 var snapshotSchema = z.object({
 	expectedJson: z.unknown().nullish(),
 	evalType: z.enum(EvalTypeENUM).catch(EvalTypeENUM.JSON_EXACT)
@@ -2874,8 +2722,7 @@ function buildMergedRows(configuredModels, cells) {
 	}
 	return rows;
 }
-//#endregion
-//#region src/format.ts
+// src/format.ts
 var costFormatters = /* @__PURE__ */ new Map();
 function getCostFormatter(intlLocale) {
 	const key = intlLocale ?? "";
@@ -2909,8 +2756,7 @@ function formatAbsoluteDate(dateStr, intlLocale) {
 		return dateStr;
 	}
 }
-//#endregion
-//#region src/components/admin/TestCaseDetail/ResultsTab/ModelResultRow.tsx
+// src/components/admin/TestCaseDetail/ResultsTab/ModelResultRow.tsx
 var warnedUnknownStatuses = /* @__PURE__ */ new Set();
 function StatusPill({ status }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
@@ -3114,8 +2960,7 @@ function ModelResultRow({ cell, expectedJson, evalType, judgeModel, onRerun, rer
 		]
 	});
 }
-//#endregion
-//#region src/components/admin/TestCaseDetail/ResultsTab/RunResultsView.tsx
+// src/components/admin/TestCaseDetail/ResultsTab/RunResultsView.tsx
 var STATUS_COLORS$1 = {
 	PENDING: "bg-gray-100 text-gray-600",
 	RUNNING: "bg-blue-100 text-blue-700",
@@ -3161,7 +3006,8 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 	const { data: run, isLoading: runLoading, isError: runFailed, refetch: refetchRun } = useRun(runId);
 	const { data: cellsResp, isLoading: cellsLoading, isError: cellsFailed, refetch: refetchCells } = useRunCells(runId);
 	const { data: testCase } = useTestCase(testCaseId);
-	useRunEventsSse(runId, runLoading || run?.status === EvalRunStatusENUM.RUNNING || run?.status === EvalRunStatusENUM.PENDING);
+	const sseEnabled = runLoading || run?.status === EvalRunStatusENUM.RUNNING || run?.status === EvalRunStatusENUM.PENDING;
+	useRunEventsSse(runId, sseEnabled);
 	const rerunRunMutation = useRerunRun();
 	const { data: latestRun, isSuccess: latestRunResolved } = useLatestRunForTestCase(testCaseId);
 	const latestState = !latestRunResolved ? "unknown" : latestRun?.id === runId ? "latest" : "historical";
@@ -3385,22 +3231,6 @@ function errorToMessage(error, t, context) {
 	if (parsed.status !== null && parsed.status >= 400 && parsed.status < 500) return parsed.message || t("results.errorGeneric");
 	return t("results.errorGeneric");
 }
-//#endregion
-//#region node_modules/date-fns/constants.js
-/**
-* @constant
-* @name daysInYear
-* @summary Days in 1 year.
-*
-* @description
-* How many days in a year.
-*
-* One years equals 365.2425 days according to the formula:
-*
-* > Leap year occurs every 4 years, except for years that are divisible by 100 and not divisible by 400.
-* > 1 mean year = (365+1/4-1/100+1/400) days = 365.2425 days
-*/
-var daysInYear = 365.2425;
 -(Math.pow(10, 8) * 24 * 60 * 60 * 1e3);
 /**
 * @constant
@@ -3416,14 +3246,6 @@ var minutesInMonth = 43200;
 var minutesInDay = 1440;
 /**
 * @constant
-* @name secondsInDay
-* @summary Seconds in 1 day.
-*/
-var secondsInDay = 3600 * 24;
-secondsInDay * 7;
-secondsInDay * daysInYear / 12 * 3;
-/**
-* @constant
 * @name constructFromSymbol
 * @summary Symbol enabling Date extensions to inherit properties from the reference date.
 *
@@ -3434,8 +3256,7 @@ secondsInDay * daysInYear / 12 * 3;
 * a constructor argument.
 */
 var constructFromSymbol = Symbol.for("constructDateFrom");
-//#endregion
-//#region node_modules/date-fns/constructFrom.js
+// node_modules/date-fns/constructFrom.js
 /**
 * @name constructFrom
 * @category Generic Helpers
@@ -3477,8 +3298,7 @@ function constructFrom(date, value) {
 	if (date instanceof Date) return new date.constructor(value);
 	return new Date(value);
 }
-//#endregion
-//#region node_modules/date-fns/toDate.js
+// node_modules/date-fns/toDate.js
 /**
 * @name toDate
 * @category Common Helpers
@@ -3520,14 +3340,12 @@ function constructFrom(date, value) {
 function toDate(argument, context) {
 	return constructFrom(context || argument, argument);
 }
-//#endregion
-//#region node_modules/date-fns/_lib/defaultOptions.js
+// node_modules/date-fns/_lib/defaultOptions.js
 var defaultOptions = {};
 function getDefaultOptions() {
 	return defaultOptions;
 }
-//#endregion
-//#region node_modules/date-fns/_lib/getTimezoneOffsetInMilliseconds.js
+// node_modules/date-fns/_lib/getTimezoneOffsetInMilliseconds.js
 /**
 * Google Chrome as of 67.0.3396.87 introduced timezones with offset that includes seconds.
 * They usually appear for dates that denote time before the timezones were introduced
@@ -3545,14 +3363,12 @@ function getTimezoneOffsetInMilliseconds(date) {
 	utcDate.setUTCFullYear(_date.getFullYear());
 	return +date - +utcDate;
 }
-//#endregion
-//#region node_modules/date-fns/_lib/normalizeDates.js
+// node_modules/date-fns/_lib/normalizeDates.js
 function normalizeDates(context, ...dates) {
 	const normalize = constructFrom.bind(null, context || dates.find((date) => typeof date === "object"));
 	return dates.map(normalize);
 }
-//#endregion
-//#region node_modules/date-fns/compareAsc.js
+// node_modules/date-fns/compareAsc.js
 /**
 * @name compareAsc
 * @category Common Helpers
@@ -3591,8 +3407,7 @@ function compareAsc(dateLeft, dateRight) {
 	else if (diff > 0) return 1;
 	return diff;
 }
-//#endregion
-//#region node_modules/date-fns/constructNow.js
+// node_modules/date-fns/constructNow.js
 /**
 * @name constructNow
 * @category Generic Helpers
@@ -3624,8 +3439,7 @@ function compareAsc(dateLeft, dateRight) {
 function constructNow(date) {
 	return constructFrom(date, Date.now());
 }
-//#endregion
-//#region node_modules/date-fns/differenceInCalendarMonths.js
+// node_modules/date-fns/differenceInCalendarMonths.js
 /**
 * The {@link differenceInCalendarMonths} function options.
 */
@@ -3657,16 +3471,14 @@ function differenceInCalendarMonths(laterDate, earlierDate, options) {
 	const monthsDiff = laterDate_.getMonth() - earlierDate_.getMonth();
 	return yearsDiff * 12 + monthsDiff;
 }
-//#endregion
-//#region node_modules/date-fns/_lib/getRoundingMethod.js
+// node_modules/date-fns/_lib/getRoundingMethod.js
 function getRoundingMethod(method) {
 	return (number) => {
 		const result = (method ? Math[method] : Math.trunc)(number);
 		return result === 0 ? 0 : result;
 	};
 }
-//#endregion
-//#region node_modules/date-fns/differenceInMilliseconds.js
+// node_modules/date-fns/differenceInMilliseconds.js
 /**
 * @name differenceInMilliseconds
 * @category Millisecond Helpers
@@ -3692,8 +3504,7 @@ function getRoundingMethod(method) {
 function differenceInMilliseconds(laterDate, earlierDate) {
 	return +toDate(laterDate) - +toDate(earlierDate);
 }
-//#endregion
-//#region node_modules/date-fns/endOfDay.js
+// node_modules/date-fns/endOfDay.js
 /**
 * The {@link endOfDay} function options.
 */
@@ -3724,8 +3535,7 @@ function endOfDay(date, options) {
 	_date.setHours(23, 59, 59, 999);
 	return _date;
 }
-//#endregion
-//#region node_modules/date-fns/endOfMonth.js
+// node_modules/date-fns/endOfMonth.js
 /**
 * The {@link endOfMonth} function options.
 */
@@ -3758,8 +3568,7 @@ function endOfMonth(date, options) {
 	_date.setHours(23, 59, 59, 999);
 	return _date;
 }
-//#endregion
-//#region node_modules/date-fns/isLastDayOfMonth.js
+// node_modules/date-fns/isLastDayOfMonth.js
 /**
 * @name isLastDayOfMonth
 * @category Month Helpers
@@ -3782,8 +3591,7 @@ function isLastDayOfMonth(date, options) {
 	const _date = toDate(date, options?.in);
 	return +endOfDay(_date, options) === +endOfMonth(_date, options);
 }
-//#endregion
-//#region node_modules/date-fns/differenceInMonths.js
+// node_modules/date-fns/differenceInMonths.js
 /**
 * The {@link differenceInMonths} function options.
 */
@@ -3815,8 +3623,7 @@ function differenceInMonths(laterDate, earlierDate, options) {
 	const result = sign * (difference - +isLastMonthNotFull);
 	return result === 0 ? 0 : result;
 }
-//#endregion
-//#region node_modules/date-fns/differenceInSeconds.js
+// node_modules/date-fns/differenceInSeconds.js
 /**
 * The {@link differenceInSeconds} function options.
 */
@@ -3847,8 +3654,7 @@ function differenceInSeconds(laterDate, earlierDate, options) {
 	const diff = differenceInMilliseconds(laterDate, earlierDate) / 1e3;
 	return getRoundingMethod(options?.roundingMethod)(diff);
 }
-//#endregion
-//#region node_modules/date-fns/locale/en-US/_lib/formatDistance.js
+// node_modules/date-fns/locale/en-US/_lib/formatDistance.js
 var formatDistanceLocale = {
 	lessThanXSeconds: {
 		one: "less than a second",
@@ -3918,12 +3724,13 @@ var formatDistance$1 = (token, count, options) => {
 	if (typeof tokenValue === "string") result = tokenValue;
 	else if (count === 1) result = tokenValue.one;
 	else result = tokenValue.other.replace("{{count}}", count.toString());
-	if (options?.addSuffix) if (options.comparison && options.comparison > 0) return "in " + result;
-	else return result + " ago";
+	if (options?.addSuffix) {
+		if (options.comparison && options.comparison > 0) return "in " + result;
+		else return result + " ago";
+	}
 	return result;
 };
-//#endregion
-//#region node_modules/date-fns/locale/_lib/buildFormatLongFn.js
+// node_modules/date-fns/locale/_lib/buildFormatLongFn.js
 function buildFormatLongFn(args) {
 	return (options = {}) => {
 		const width = options.width ? String(options.width) : args.defaultWidth;
@@ -3959,8 +3766,7 @@ var formatLong = {
 		defaultWidth: "full"
 	})
 };
-//#endregion
-//#region node_modules/date-fns/locale/en-US/_lib/formatRelative.js
+// node_modules/date-fns/locale/en-US/_lib/formatRelative.js
 var formatRelativeLocale = {
 	lastWeek: "'last' eeee 'at' p",
 	yesterday: "'yesterday at' p",
@@ -3970,8 +3776,7 @@ var formatRelativeLocale = {
 	other: "P"
 };
 var formatRelative = (token, _date, _baseDate, _options) => formatRelativeLocale[token];
-//#endregion
-//#region node_modules/date-fns/locale/_lib/buildLocalizeFn.js
+// node_modules/date-fns/locale/_lib/buildLocalizeFn.js
 /**
 * The localize function argument callback which allows to convert raw value to
 * the actual type.
@@ -4020,8 +3825,7 @@ function buildLocalizeFn(args) {
 		return valuesArray[index];
 	};
 }
-//#endregion
-//#region node_modules/date-fns/locale/en-US/_lib/localize.js
+// node_modules/date-fns/locale/en-US/_lib/localize.js
 var eraValues = {
 	narrow: ["B", "A"],
 	abbreviated: ["BC", "AD"],
@@ -4229,8 +4033,7 @@ var localize = {
 		defaultFormattingWidth: "wide"
 	})
 };
-//#endregion
-//#region node_modules/date-fns/locale/_lib/buildMatchFn.js
+// node_modules/date-fns/locale/_lib/buildMatchFn.js
 function buildMatchFn(args) {
 	return (string, options = {}) => {
 		const width = options.width;
@@ -4256,8 +4059,7 @@ function findKey(object, predicate) {
 function findIndex(array, predicate) {
 	for (let key = 0; key < array.length; key++) if (predicate(array[key])) return key;
 }
-//#endregion
-//#region node_modules/date-fns/locale/_lib/buildMatchPatternFn.js
+// node_modules/date-fns/locale/_lib/buildMatchPatternFn.js
 function buildMatchPatternFn(args) {
 	return (string, options = {}) => {
 		const matchResult = string.match(args.matchPattern);
@@ -4274,8 +4076,7 @@ function buildMatchPatternFn(args) {
 		};
 	};
 }
-//#endregion
-//#region node_modules/date-fns/locale/en-US.js
+// node_modules/date-fns/locale/en-US.js
 /**
 * @category Locales
 * @summary English locale (United States).
@@ -4415,8 +4216,7 @@ var enUS = {
 		firstWeekContainsDate: 1
 	}
 };
-//#endregion
-//#region node_modules/date-fns/formatDistance.js
+// node_modules/date-fns/formatDistance.js
 /**
 * The {@link formatDistance} function options.
 */
@@ -4513,15 +4313,17 @@ function formatDistance(laterDate, earlierDate, options) {
 	const offsetInSeconds = (getTimezoneOffsetInMilliseconds(earlierDate_) - getTimezoneOffsetInMilliseconds(laterDate_)) / 1e3;
 	const minutes = Math.round((seconds - offsetInSeconds) / 60);
 	let months;
-	if (minutes < 2) if (options?.includeSeconds) if (seconds < 5) return locale.formatDistance("lessThanXSeconds", 5, localizeOptions);
-	else if (seconds < 10) return locale.formatDistance("lessThanXSeconds", 10, localizeOptions);
-	else if (seconds < 20) return locale.formatDistance("lessThanXSeconds", 20, localizeOptions);
-	else if (seconds < 40) return locale.formatDistance("halfAMinute", 0, localizeOptions);
-	else if (seconds < 60) return locale.formatDistance("lessThanXMinutes", 1, localizeOptions);
-	else return locale.formatDistance("xMinutes", 1, localizeOptions);
-	else if (minutes === 0) return locale.formatDistance("lessThanXMinutes", 1, localizeOptions);
-	else return locale.formatDistance("xMinutes", minutes, localizeOptions);
-	else if (minutes < 45) return locale.formatDistance("xMinutes", minutes, localizeOptions);
+	if (minutes < 2) {
+		if (options?.includeSeconds) {
+			if (seconds < 5) return locale.formatDistance("lessThanXSeconds", 5, localizeOptions);
+			else if (seconds < 10) return locale.formatDistance("lessThanXSeconds", 10, localizeOptions);
+			else if (seconds < 20) return locale.formatDistance("lessThanXSeconds", 20, localizeOptions);
+			else if (seconds < 40) return locale.formatDistance("halfAMinute", 0, localizeOptions);
+			else if (seconds < 60) return locale.formatDistance("lessThanXMinutes", 1, localizeOptions);
+			else return locale.formatDistance("xMinutes", 1, localizeOptions);
+		} else if (minutes === 0) return locale.formatDistance("lessThanXMinutes", 1, localizeOptions);
+		else return locale.formatDistance("xMinutes", minutes, localizeOptions);
+	} else if (minutes < 45) return locale.formatDistance("xMinutes", minutes, localizeOptions);
 	else if (minutes < 90) return locale.formatDistance("aboutXHours", 1, localizeOptions);
 	else if (minutes < 1440) {
 		const hours = Math.round(minutes / 60);
@@ -4530,7 +4332,7 @@ function formatDistance(laterDate, earlierDate, options) {
 	else if (minutes < 43200) {
 		const days = Math.round(minutes / minutesInDay);
 		return locale.formatDistance("xDays", days, localizeOptions);
-	} else if (minutes < 43200 * 2) {
+	} else if (minutes < 86400) {
 		months = Math.round(minutes / minutesInMonth);
 		return locale.formatDistance("aboutXMonths", months, localizeOptions);
 	}
@@ -4546,8 +4348,7 @@ function formatDistance(laterDate, earlierDate, options) {
 		else return locale.formatDistance("almostXYears", years + 1, localizeOptions);
 	}
 }
-//#endregion
-//#region node_modules/date-fns/formatDistanceToNow.js
+// node_modules/date-fns/formatDistanceToNow.js
 /**
 * The {@link formatDistanceToNow} function options.
 */
@@ -4635,8 +4436,7 @@ function formatDistance(laterDate, earlierDate, options) {
 function formatDistanceToNow(date, options) {
 	return formatDistance(date, constructNow(date), options);
 }
-//#endregion
-//#region src/components/admin/TestCaseDetail/HistoryTab/RunHistoryTable.tsx
+// src/components/admin/TestCaseDetail/HistoryTab/RunHistoryTable.tsx
 var STATUS_COLORS = {
 	[EvalRunStatusENUM.PENDING]: "bg-gray-100 text-gray-600",
 	[EvalRunStatusENUM.RUNNING]: "bg-blue-100 text-blue-700",
@@ -4809,8 +4609,7 @@ function RunHistoryTable({ testCaseId, onSelectRun }) {
 		})]
 	});
 }
-//#endregion
-//#region src/components/admin/TestCaseDetail/TestCaseDetailPage.tsx
+// src/components/admin/TestCaseDetail/TestCaseDetailPage.tsx
 var TAB_IDS = [
 	"results",
 	"editor",
@@ -5016,8 +4815,7 @@ var TabButton = React.forwardRef(function TabButton({ id, controls, active, disa
 		})]
 	});
 });
-//#endregion
-//#region src/components/admin/Settings/SettingsPage.tsx
+// src/components/admin/Settings/SettingsPage.tsx
 var PROVIDERS = [
 	{
 		value: EvalProviderENUM.ANTHROPIC,
@@ -5311,8 +5109,7 @@ function ApiKeyField({ label, isStored, state, setState, t }) {
 		]
 	});
 }
-//#endregion
-//#region src/components/admin/EvalAdminConsole/index.tsx
+// src/components/admin/EvalAdminConsole/index.tsx
 function DetailPageWrapper({ onDirtyChange }) {
 	const { id } = useParams();
 	return /* @__PURE__ */ jsx(TestCaseDetailPage, {
@@ -5414,10 +5211,8 @@ function EvalAdminConsole(props) {
 		children: /* @__PURE__ */ jsx(EvalAdminConsoleInner, { ...props })
 	});
 }
-//#endregion
-//#region src/index.ts
-var evalSvcUiVersion = "0.1.84";
-//#endregion
+// src/index.ts
+var evalSvcUiVersion = "0.1.85";
 export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useTestCase, useTestCases, useUpdateEvalSettings, useUpdateTestCase };
 
 //# sourceMappingURL=index.js.map

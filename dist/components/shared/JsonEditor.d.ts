@@ -10,5 +10,5 @@ export interface JsonEditorProps {
  * A CodeMirror-based JSON editor with syntax highlighting and live lint diagnostics.
  * `onValidJsonChange` is called only when the current value is valid JSON.
  */
-export declare function JsonEditor({ value, onChange, onValidJsonChange, height, readOnly, className, }: JsonEditorProps): import("react").JSX.Element;
+export declare function JsonEditor({ value, onChange, onValidJsonChange, height, readOnly, className, }: JsonEditorProps): import('react').JSX.Element;
 //# sourceMappingURL=JsonEditor.d.ts.map

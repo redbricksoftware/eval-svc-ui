@@ -16,5 +16,5 @@ export interface TestCaseEditorProps {
      */
     onDirtyChange?: (isDirty: boolean) => void;
 }
-export declare function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSuccess, onDirtyChange, }: TestCaseEditorProps): import("react").JSX.Element;
+export declare function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSuccess, onDirtyChange, }: TestCaseEditorProps): import('react').JSX.Element;
 //# sourceMappingURL=TestCaseEditor.d.ts.map

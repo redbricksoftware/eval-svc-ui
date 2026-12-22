@@ -11,5 +11,5 @@ export interface TestCasesListResponse {
     items: TestCaseDTO[];
     nextCursor: string | null;
 }
-export declare function useTestCases(args?: TestCasesListArgs): import('@tanstack/react-query').UseQueryResult<NoInfer<TestCasesListResponse>, Error>;
+export declare function useTestCases(args?: TestCasesListArgs): import('@tanstack/react-query').UseQueryResult<TestCasesListResponse, Error>;
 //# sourceMappingURL=useTestCases.d.ts.map
