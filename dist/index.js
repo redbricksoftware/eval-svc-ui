@@ -2076,7 +2076,8 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 	*/
 	const toUpdateDto = (data) => ({
 		...data,
-		evalPrompt: evalTypeShowsEvalPrompt(data.evalType) ? data.evalPrompt : null,
+		description: data.description?.trim() ? data.description : null,
+		evalPrompt: evalTypeShowsEvalPrompt(data.evalType) && data.evalPrompt?.trim() ? data.evalPrompt : null,
 		expectedJson: evalTypeIsTextEval(data.evalType) ? null : data.expectedJson,
 		expectedText: data.evalType === EvalTypeENUM.TEXT_CLOSE ? data.expectedText : null
 	});
@@ -5235,7 +5236,7 @@ function EvalAdminConsole(props) {
 	});
 }
 // src/index.ts
-var evalSvcUiVersion = "0.1.88";
+var evalSvcUiVersion = "0.1.90";
 export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useTestCase, useTestCases, useUpdateEvalSettings, useUpdateTestCase };
 
 //# sourceMappingURL=index.js.map
