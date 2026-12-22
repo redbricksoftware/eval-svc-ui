@@ -406,7 +406,7 @@ var evalSvc_en_default = {
 		"judgeProviderLabel": "Provider",
 		"judgeModelLabel": "Model ID",
 		"judgeModelRequired": "A judge model ID is required.",
-		"judgeModelPlaceholder": "claude-sonnet-4-6",
+		"judgeModelPlaceholder": "claude-sonnet-5-6",
 		"ollamaUrlLabel": "Base URL",
 		"ollamaUrlPlaceholder": "http://localhost:11434",
 		"anthropicKeyLabel": "Anthropic API key",
@@ -5220,7 +5220,7 @@ function EvalAdminConsole(props) {
 	});
 }
 // src/index.ts
-var evalSvcUiVersion = "0.1.87";
+var evalSvcUiVersion = "0.1.88";
 export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useTestCase, useTestCases, useUpdateEvalSettings, useUpdateTestCase };
 
 //# sourceMappingURL=index.js.map
