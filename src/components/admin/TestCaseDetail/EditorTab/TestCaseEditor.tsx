@@ -174,8 +174,8 @@ export function TestCaseEditor({
   // back to a JSON type) is not symmetric — the schema has no "must be null"
   // rule for expectedText/evalPrompt in JSON modes by design (see
   // test-case-zod-schema.ts), so a stale value there never blocks Save and
-  // is intentionally left alone; toDto already drops expectedText for
-  // non-TEXT_CLOSE types at submit time.
+  // is intentionally left alone; toUpdateDto already clears expectedText
+  // for non-TEXT_CLOSE types at submit time.
   useEffect(() => {
     if (evalTypeIsTextEval(evalType)) {
       setValue('expectedJson', null, { shouldValidate: false });
@@ -247,40 +247,38 @@ export function TestCaseEditor({
     }
   };
 
-  /** Convert form values (null for empty optionals) to DTO shape (undefined for empty optionals). */
-  const toDto = (data: TestCaseEditForm) => ({
+  /**
+   * Form values as an update. null clears a field that is empty, or that the eval
+   * type does not use and the form hides: eval-svc leaves an absent field as it
+   * is, and then refuses the old value for the new eval type.
+   */
+  const toUpdateDto = (data: TestCaseEditForm) => ({
     ...data,
-    description: data.description ?? undefined,
-    // EvalPromptField hides itself for programmatic-only JSON modes
-    // (evalTypeShowsEvalPrompt === false). A value retained from an earlier
-    // judge/RUBRIC/TEXT_CLOSE selection would otherwise be shipped for a test
-    // case that doesn't use it — the same hidden-field-retention class as
-    // expectedJson (EVALUI-BUG-001) / expectedText, but the schema has no
-    // "must be null" rule for evalPrompt in programmatic modes, so nothing
-    // blocks the stale value at submit time. Drop it unless the current eval
-    // type surfaces the field, mirroring the expectedText treatment below
-    // (EVALUI-BUG-003).
-    evalPrompt: evalTypeShowsEvalPrompt(data.evalType)
-      ? data.evalPrompt ?? undefined
-      : undefined,
-    expectedJson: data.expectedJson ?? undefined,
-    // Only TEXT_CLOSE carries a gold reference; for every other eval type drop
-    // any stale value so a type-switch can't ship an expectedText the backend
-    // invariant rejects ("expectedText must be null when evalType is X").
-    expectedText:
-      data.evalType === EvalTypeENUM.TEXT_CLOSE
-        ? data.expectedText ?? undefined
-        : undefined,
+    evalPrompt: evalTypeShowsEvalPrompt(data.evalType) ? data.evalPrompt : null,
+    expectedJson: evalTypeIsTextEval(data.evalType) ? null : data.expectedJson,
+    expectedText: data.evalType === EvalTypeENUM.TEXT_CLOSE ? data.expectedText : null,
   });
+
+  /** Form values as a new test case, where an empty field is absent. */
+  const toCreateDto = (data: TestCaseEditForm) => {
+    const dto = toUpdateDto(data);
+    return {
+      ...dto,
+      description: dto.description ?? undefined,
+      evalPrompt: dto.evalPrompt ?? undefined,
+      expectedJson: dto.expectedJson ?? undefined,
+      expectedText: dto.expectedText ?? undefined,
+    };
+  };
 
   const onSave = handleSubmit(async (data) => {
     setGlobalError(null);
     setSaveState('saving');
     try {
       if (isEdit && effectiveId) {
-        await updateMutation.mutateAsync({ id: effectiveId, dto: toDto(data) });
+        await updateMutation.mutateAsync({ id: effectiveId, dto: toUpdateDto(data) });
       } else {
-        const created = await createMutation.mutateAsync(toDto(data));
+        const created = await createMutation.mutateAsync(toCreateDto(data));
         // Subsequent saves target the created id (edit semantics) so a repeat
         // Save can't conflict on the unique name.
         setCreatedId(created.id);
@@ -310,7 +308,7 @@ export function TestCaseEditor({
       // successful save surfaces partial-success messaging instead of the
       // generic "Save & Run failed" (mirrors the create branch below — L14).
       try {
-        await updateMutation.mutateAsync({ id: effectiveId, dto: toDto(data) });
+        await updateMutation.mutateAsync({ id: effectiveId, dto: toUpdateDto(data) });
       } catch (err) {
         setSaveState('idle');
         applyApiError(err, t('editor.errors.saveAndRunFailed'));
@@ -335,7 +333,7 @@ export function TestCaseEditor({
     // the just-created resource (the old path called saveAndRun = PATCH+run).
     let created: { id: string } | undefined;
     try {
-      created = await createMutation.mutateAsync(toDto(data));
+      created = await createMutation.mutateAsync(toCreateDto(data));
       setCreatedId(created.id);
       reset(data);
     } catch (err) {

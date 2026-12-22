@@ -3,9 +3,12 @@ import type { TestCaseDTO, UpdateTestCaseDTO } from '@kineticflux/shared-dto/eva
 import { useEvalSvc } from '../provider/evalSvcContext';
 import { cacheKeys } from './cacheKeys';
 
+type ClearableField = 'description' | 'expectedText' | 'evalPrompt';
+
 export interface UpdateTestCaseMutationArgs {
   id: string;
-  dto: UpdateTestCaseDTO;
+  /** null clears a field; an absent field stays as it is. */
+  dto: Omit<UpdateTestCaseDTO, ClearableField> & { [K in ClearableField]?: string | null };
 }
 
 export function useUpdateTestCase() {

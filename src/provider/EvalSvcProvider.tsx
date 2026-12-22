@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { QueryClient, QueryClientContext, QueryClientProvider } from '@tanstack/react-query';
 import type { EvalSvcConfig } from './config';
 import { validateEvalSvcConfig } from './config';
 import { createHttpClient } from './http';
@@ -18,6 +18,7 @@ function createDefaultQueryClient(): QueryClient {
 
 export interface EvalSvcProviderProps {
   config: EvalSvcConfig;
+  /** Default: the host's client, or an own one where the host has none. */
   queryClient?: QueryClient;
   children: ReactNode;
 }
@@ -73,12 +74,15 @@ export function EvalSvcProvider({ config, queryClient, children }: EvalSvcProvid
   // updates) while http identity is stable across baseURL/mode-preserving changes.
   const value = useMemo<EvalSvcContextValue>(() => ({ config, http }), [config, http]);
 
-  // Each provider owns its own QueryClient by default so two independently
+  // Never shadow the client of the host: `children` can be the whole app, which
+  // would then lose the host's query defaults and its global error handling.
+  // Without a host client, each provider owns one, so two independently
   // mounted providers do not share (and cross-contaminate) one cache. A
   // singleton module-level client leaked one consumer's data into another's.
   // Lazy-init so a host-supplied queryClient doesn't also spin up a throwaway.
-  const [ownQueryClient] = useState(() => queryClient ?? createDefaultQueryClient());
-  const qc = queryClient ?? ownQueryClient;
+  const hostQueryClient = useContext(QueryClientContext);
+  const [ownQueryClient] = useState(() => queryClient ?? hostQueryClient ?? createDefaultQueryClient());
+  const qc = queryClient ?? hostQueryClient ?? ownQueryClient;
 
   return (
     <QueryClientProvider client={qc}>
