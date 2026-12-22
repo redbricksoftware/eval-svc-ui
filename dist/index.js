@@ -1149,55 +1149,57 @@ function t(r, e) {
 	return n && n.then ? n.then(void 0, e) : n;
 }
 function s(r, e) {
-	for (var o = Object.create(null), t = r.slice(), s = 0; s < t.length; s++) {
-		var i = t[s], u = i.code, a = i.message, c = i.path.join(".");
-		if (!o[c]) if ("unionErrors" in i) {
-			var l, f, d = i.unionErrors.reduce(function(r, e) {
+	for (var o = Object.create(null); r.length;) {
+		var t = r[0], s = t.code, i = t.message, u = t.path.join(".");
+		if (!o[u]) if ("unionErrors" in t) {
+			var a, c, l = t.unionErrors.reduce(function(r, e) {
 				return e.errors.length < r.errors.length ? e : r;
 			}).errors[0];
-			o[c] = {
-				message: null != (l = null == d ? void 0 : d.message) ? l : a,
-				type: null != (f = null == d ? void 0 : d.code) ? f : u
+			o[u] = {
+				message: null != (a = null == l ? void 0 : l.message) ? a : i,
+				type: null != (c = null == l ? void 0 : l.code) ? c : s
 			};
-		} else o[c] = {
-			message: a,
-			type: u
+		} else o[u] = {
+			message: i,
+			type: s
 		};
-		if ("unionErrors" in i && i.unionErrors.forEach(function(r) {
-			return r.errors.forEach(function(r) {
-				return t.push(r);
+		if ("unionErrors" in t && t.unionErrors.forEach(function(e) {
+			return e.errors.forEach(function(e) {
+				return r.push(e);
 			});
 		}), e) {
-			var h = o[c].types, v = h && h[i.code];
-			o[c] = appendErrors(c, e, o, u, v ? [].concat(v, i.message) : i.message);
+			var f = o[u].types, d = f && f[t.code];
+			o[u] = appendErrors(u, e, o, s, d ? [].concat(d, t.message) : t.message);
 		}
+		r.shift();
 	}
 	return o;
 }
 function i(r, e) {
-	for (var t = Object.create(null), s = r.slice(), i = function() {
-		var r = s[u], i = r.code, a = r.message, c = r.path.join(".");
-		if (!t[c]) if ("invalid_union" === r.code && r.errors.length > 0) {
-			var l, f, d = r.errors.reduce(function(r, e) {
+	for (var t = Object.create(null), s = function() {
+		var s = r[0], i = s.code, u = s.message, a = s.path.join(".");
+		if (!t[a]) if ("invalid_union" === s.code && s.errors.length > 0) {
+			var c, l, f = s.errors.reduce(function(r, e) {
 				return e.length < r.length ? e : r;
 			})[0];
-			t[c] = {
-				message: null != (l = null == d ? void 0 : d.message) ? l : a,
-				type: null != (f = null == d ? void 0 : d.code) ? f : i
+			t[a] = {
+				message: null != (c = null == f ? void 0 : f.message) ? c : u,
+				type: null != (l = null == f ? void 0 : f.code) ? l : i
 			};
-		} else t[c] = {
-			message: a,
+		} else t[a] = {
+			message: u,
 			type: i
 		};
-		if ("invalid_union" === r.code && r.errors.forEach(function(e) {
+		if ("invalid_union" === s.code && s.errors.forEach(function(e) {
 			return e.forEach(function(e) {
-				return s.push(o({}, e, { path: [].concat(r.path, e.path) }));
+				return r.push(o({}, e, { path: [].concat(s.path, e.path) }));
 			});
 		}), e) {
-			var h = t[c].types, v = h && h[r.code];
-			t[c] = appendErrors(c, e, t, i, v ? [].concat(v, r.message) : r.message);
+			var d = t[a].types, h = d && d[s.code];
+			t[a] = appendErrors(a, e, t, i, h ? [].concat(h, s.message) : s.message);
 		}
-	}, u = 0; u < s.length; u++) i();
+		r.shift();
+	}; r.length;) s();
 	return t;
 }
 function u(n, o, u) {
@@ -5218,7 +5220,7 @@ function EvalAdminConsole(props) {
 	});
 }
 // src/index.ts
-var evalSvcUiVersion = "0.1.86";
+var evalSvcUiVersion = "0.1.87";
 export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useTestCase, useTestCases, useUpdateEvalSettings, useUpdateTestCase };
 
 //# sourceMappingURL=index.js.map
