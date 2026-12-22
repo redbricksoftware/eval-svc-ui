@@ -578,9 +578,10 @@ describe('TestCaseEditor', () => {
 
       // Pre-fix: errors.expectedJson would be set and Save would stay disabled
       // forever with no field to fix it. Post-fix: the PATCH genuinely fires,
-      // and its body carries no expectedJson at all.
+      // and its body clears the stored expectedJson.
       await waitFor(() => expect(patchedBody).not.toBeNull());
-      expect(patchedBody).not.toHaveProperty('expectedJson');
+      // An absent field means "leave as it is" to eval-svc, so it must be null.
+      expect(patchedBody).toHaveProperty('expectedJson', null);
       expect(screen.queryByText('Expected JSON must be empty for text eval modes')).toBeNull();
       expect(screen.getByRole('button', { name: 'Save' })).not.toBeDisabled();
     });
@@ -613,7 +614,8 @@ describe('TestCaseEditor', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
       await waitFor(() => expect(patchedBody).not.toBeNull());
-      expect(patchedBody).not.toHaveProperty('expectedJson');
+      // An absent field means "leave as it is" to eval-svc, so it must be null.
+      expect(patchedBody).toHaveProperty('expectedJson', null);
       expect(screen.queryByText('Expected JSON must be empty for text eval modes')).toBeNull();
       expect(screen.getByRole('button', { name: 'Save' })).not.toBeDisabled();
     });
@@ -626,7 +628,7 @@ describe('TestCaseEditor', () => {
     // schema flags a retained value as invalid. So this direction was never a
     // dead end and is intentionally left untouched by this fix: the stale
     // Gold Reference is silently retained in form state (hidden) and dropped by
-    // toDto at submit time, while the newly-required, newly-VISIBLE Expected
+    // toUpdateDto at submit time, while the newly-required, newly-VISIBLE Expected
     // JSON field surfaces its own — fixable — required error instead.
     it('does not dead-end on a stale hidden expectedText when switching a text eval back to a JSON eval', async () => {
       const existingTextCloseCase = {
@@ -664,12 +666,12 @@ describe('TestCaseEditor', () => {
   });
 
   // EVALUI-BUG-003: the EvalPrompt field hides itself for programmatic-only
-  // JSON modes (evalTypeShowsEvalPrompt === false), but toDto used to forward
+  // JSON modes (evalTypeShowsEvalPrompt === false), but the save used to forward
   // `evalPrompt` unconditionally. So switching a hydrated judge/RUBRIC/TEXT_CLOSE
   // eval to a programmatic-only type left the now-hidden evalPrompt value in
   // form state and shipped it to the server for a test case that doesn't use it
   // (a stale/misleading persist, or a server rejection if the backend enforces
-  // evalPrompt-must-be-null). toDto must drop evalPrompt for eval types that do
+  // evalPrompt-must-be-null). toUpdateDto must clear evalPrompt for eval types that do
   // not surface the field, mirroring the expectedText treatment.
   describe('eval-type switch drops a stale hidden evalPrompt (EVALUI-BUG-003)', () => {
     it('does not submit a retained evalPrompt after switching a judge eval to a programmatic-only JSON type', async () => {
@@ -710,10 +712,10 @@ describe('TestCaseEditor', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
       // Pre-fix: the retained 'Grade the closeness strictly.' would ship in the
-      // PATCH body. Post-fix: toDto drops evalPrompt for a type that doesn't use
+      // PATCH body. Post-fix: toUpdateDto clears evalPrompt for a type that doesn't use
       // it, while the still-applicable expectedJson is retained.
       await waitFor(() => expect(patchedBody).not.toBeNull());
-      expect(patchedBody).not.toHaveProperty('evalPrompt');
+      expect(patchedBody).toHaveProperty('evalPrompt', null);
       expect(patchedBody).toHaveProperty('expectedJson');
     });
 

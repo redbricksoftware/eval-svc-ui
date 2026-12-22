@@ -106,6 +106,26 @@ describe('EvalSvcProvider', () => {
     expect(seen).toBe(injected);
   });
 
+  it('uses the QueryClient of the host when it gets none', () => {
+    const cfg: EvalSvcConfig = { baseURL: 'https://example.com/api', auth: { mode: 'cookie' } };
+    const host = new QueryClient();
+
+    let seen: QueryClient | null = null;
+    function Probe() {
+      seen = useQueryClient();
+      return null;
+    }
+
+    render(
+      <QueryClientProvider client={host}>
+        <EvalSvcProvider config={cfg}>
+          <Probe />
+        </EvalSvcProvider>
+      </QueryClientProvider>,
+    );
+    expect(seen).toBe(host);
+  });
+
   // L10: the axios client reads live config via a getter. A host swapping
   // onError at the SAME baseURL/mode must take effect WITHOUT rebuilding the
   // client (http identity stays stable, but the fresh onError fires on a 5xx).

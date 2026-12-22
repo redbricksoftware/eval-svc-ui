@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { QueryClient, QueryClientContext, QueryClientProvider } from "@tanstack/react-query";
 import axios from "axios";
 import { _ as useTestCase, a as useAddCellAndRun, b as EvalSvcContext, c as useLatestRunsForTestCases, d as useRunCells, f as useRun, g as useCreateTestCase, h as useUpdateTestCase, i as useCatalogModels, l as useLatestRunForTestCase, m as useDeleteTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useCloneTestCase, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunHistory, v as useTestCases, x as useEvalSvc, y as cacheKeys } from "./hooks-BkcThV8L.js";
 import i18next from "i18next";
@@ -514,9 +514,10 @@ function EvalSvcProvider({ config, queryClient, children }) {
 		config,
 		http
 	}), [config, http]);
-	const [ownQueryClient] = useState(() => queryClient ?? createDefaultQueryClient());
+	const hostQueryClient = useContext(QueryClientContext);
+	const [ownQueryClient] = useState(() => queryClient ?? hostQueryClient ?? createDefaultQueryClient());
 	return /* @__PURE__ */ jsx(QueryClientProvider, {
-		client: queryClient ?? ownQueryClient,
+		client: queryClient ?? hostQueryClient ?? ownQueryClient,
 		children: /* @__PURE__ */ jsx(EvalSvcContext.Provider, {
 			value,
 			children
@@ -2068,24 +2069,38 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 		if (parsed.field && FIELD_ERROR_RENDERED.has(parsed.field)) setError(parsed.field, { message: parsed.message });
 		else setGlobalError(parsed.message || fallbackMsg);
 	};
-	/** Convert form values (null for empty optionals) to DTO shape (undefined for empty optionals). */
-	const toDto = (data) => ({
+	/**
+	* Form values as an update. null clears a field that is empty, or that the eval
+	* type does not use and the form hides: eval-svc leaves an absent field as it
+	* is, and then refuses the old value for the new eval type.
+	*/
+	const toUpdateDto = (data) => ({
 		...data,
-		description: data.description ?? void 0,
-		evalPrompt: evalTypeShowsEvalPrompt(data.evalType) ? data.evalPrompt ?? void 0 : void 0,
-		expectedJson: data.expectedJson ?? void 0,
-		expectedText: data.evalType === EvalTypeENUM.TEXT_CLOSE ? data.expectedText ?? void 0 : void 0
+		evalPrompt: evalTypeShowsEvalPrompt(data.evalType) ? data.evalPrompt : null,
+		expectedJson: evalTypeIsTextEval(data.evalType) ? null : data.expectedJson,
+		expectedText: data.evalType === EvalTypeENUM.TEXT_CLOSE ? data.expectedText : null
 	});
+	/** Form values as a new test case, where an empty field is absent. */
+	const toCreateDto = (data) => {
+		const dto = toUpdateDto(data);
+		return {
+			...dto,
+			description: dto.description ?? void 0,
+			evalPrompt: dto.evalPrompt ?? void 0,
+			expectedJson: dto.expectedJson ?? void 0,
+			expectedText: dto.expectedText ?? void 0
+		};
+	};
 	const onSave = handleSubmit(async (data) => {
 		setGlobalError(null);
 		setSaveState("saving");
 		try {
 			if (isEdit && effectiveId) await updateMutation.mutateAsync({
 				id: effectiveId,
-				dto: toDto(data)
+				dto: toUpdateDto(data)
 			});
 			else {
-				const created = await createMutation.mutateAsync(toDto(data));
+				const created = await createMutation.mutateAsync(toCreateDto(data));
 				setCreatedId(created.id);
 			}
 			reset(data);
@@ -2107,7 +2122,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 			try {
 				await updateMutation.mutateAsync({
 					id: effectiveId,
-					dto: toDto(data)
+					dto: toUpdateDto(data)
 				});
 			} catch (err) {
 				setSaveState("idle");
@@ -2127,7 +2142,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 		}
 		let created;
 		try {
-			created = await createMutation.mutateAsync(toDto(data));
+			created = await createMutation.mutateAsync(toCreateDto(data));
 			setCreatedId(created.id);
 			reset(data);
 		} catch (err) {

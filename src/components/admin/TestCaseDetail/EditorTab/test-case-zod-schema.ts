@@ -73,7 +73,7 @@ export const testCaseEditSchema = testCaseEditObject
       // TEXT_CLOSE judges the output against a gold reference, so expectedText
       // is required. RUBRIC has no gold (it grades against the eval prompt), so
       // expectedText stays empty there — the editor only ever sets it for
-      // TEXT_CLOSE, and toDto drops it for every other type, so no "must be null"
+      // TEXT_CLOSE, and the save drops it for every other type, so no "must be null"
       // rule is needed (that would trap the user behind a hidden field).
       if (
         data.evalType === EvalTypeENUM.TEXT_CLOSE &&
