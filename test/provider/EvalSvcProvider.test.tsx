@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, renderHook, waitFor } from '@testing-library/react';
+import { render, renderHook, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { http as mswHttp, HttpResponse } from 'msw';
 import axios from 'axios';
@@ -347,11 +347,14 @@ describe('EvalSvcProvider', () => {
         </EvalSvcProvider>,
       );
 
-    it('throws on a non-absolute baseURL', () => {
+    it.each(['/api', '/', '/eval/api/'])('takes %s, a path of the host itself (eval-svc-ui-005-02)', (baseURL) => {
+      renderWith({ baseURL, auth: { mode: 'cookie' } });
+      expect(screen.getByText('ok')).toBeInTheDocument();
+    });
+
+    it.each(['api', '//other.host/api', '/\\\\other.host/api', 'http:other', 'ftp://host/api', ''])('refuses %s as baseURL', (baseURL) => {
       const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      expect(() => renderWith({ baseURL: '/api', auth: { mode: 'cookie' } })).toThrow(
-        /baseURL/i,
-      );
+      expect(() => renderWith({ baseURL, auth: { mode: 'cookie' } })).toThrow(/baseURL/i);
       spy.mockRestore();
     });
 

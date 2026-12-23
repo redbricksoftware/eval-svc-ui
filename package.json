@@ -14,8 +14,13 @@
     "./hooks": {
       "types": "./dist/hooks.d.ts",
       "default": "./dist/hooks.js"
+    },
+    "./provider": {
+      "types": "./dist/provider/index.d.ts",
+      "default": "./dist/provider.js"
     }
   },
+  "sideEffects": false,
   "files": [
     "dist"
   ],
