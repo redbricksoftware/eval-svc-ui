@@ -766,6 +766,13 @@ describe('useRunEventsSse', () => {
       last().onclose();
       await wait(2000);
       expect(connections()).toBe(4);
+
+      // That time counts once: when the next connections do not even open, the waits grow again.
+      last().onclose();
+      await wait(3999);
+      expect(connections()).toBe(4);
+      await wait(1);
+      expect(connections()).toBe(5);
     });
 
     it.each<[string, () => Promise<Response>]>([
