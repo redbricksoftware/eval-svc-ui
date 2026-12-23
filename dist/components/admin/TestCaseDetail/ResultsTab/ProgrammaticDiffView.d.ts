@@ -3,6 +3,8 @@ export interface DiffSummary {
     missingKeys: string[];
     extraKeys: string[];
     diffPaths: string[];
+    /** A long list was compared with a part of the expected elements only. */
+    truncated?: boolean;
 }
 export interface ProgrammaticDiffViewProps {
     expectedJson: unknown;
