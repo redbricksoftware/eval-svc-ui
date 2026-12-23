@@ -2,6 +2,7 @@ import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { JudgeVerdictView } from '../../../../../src/components/admin/TestCaseDetail/ResultsTab/JudgeVerdictView';
+import { judgeVerdictSchema } from '../../../../../src/components/admin/TestCaseDetail/ResultsTab/runResultsView.helpers';
 
 describe('JudgeVerdictView', () => {
   it('renders equivalent verdict with green indicator', () => {
@@ -51,5 +52,12 @@ describe('JudgeVerdictView', () => {
   it('renders JUDGE_UNAVAILABLE message when errorCode is set', () => {
     render(<JudgeVerdictView verdict={null} errorCode="JUDGE_UNAVAILABLE" />);
     expect(screen.getByText(/Judge unavailable/i)).toBeTruthy();
+  });
+
+  it('does not call an answer "Not Equivalent" that the judge never saw (eval-svc-ui-002-03)', () => {
+    const verdict = judgeVerdictSchema.parse({ equivalent: false, unavailable: true, reasoning: 'JUDGE_UNAVAILABLE (timeout)' });
+    render(<JudgeVerdictView verdict={verdict} />);
+    expect(screen.getByText(/Judge unavailable/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Not Equivalent/i)).toBeNull();
   });
 });

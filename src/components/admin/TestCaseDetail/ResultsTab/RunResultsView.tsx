@@ -199,10 +199,10 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
 
   if (runLoading) return <div data-testid="results-tab"><RunHeaderSkeleton /></div>;
 
-  // A FAILED run fetch is terminal: without this the view fell back to the
+  // A FAILED first run fetch is terminal: without this the view fell back to the
   // "Loading results…" copy below and sat there forever, with no error and no
   // way to retry.
-  if (runFailed) {
+  if (runFailed && !run) {
     return (
       <div data-testid="results-tab">
         <QueryErrorCard
@@ -228,6 +228,16 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
 
   return (
     <div data-testid="results-tab" className="space-y-4">
+      {/* A later fetch failed: what is loaded stays. */}
+      {(runFailed || (cellsFailed && cellsResp)) && (
+        <QueryErrorCard
+          message={t('results.errorRefreshing')}
+          onRetry={() => {
+            void refetchRun();
+            void refetchCells();
+          }}
+        />
+      )}
       {/* Run header card */}
       <div className="rounded-md border border-gray-200 bg-white px-4 py-4">
         <div className="flex items-start justify-between gap-4">
@@ -299,7 +309,7 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
           <CellSkeleton />
           <CellSkeleton />
         </div>
-      ) : cellsFailed ? (
+      ) : cellsFailed && !cellsResp ? (
         // Deliberately NOT the merged row list: on a failed cells fetch `cells`
         // is empty, so every configured model would render as a "Not yet
         // tested" placeholder — telling the operator an already-tested model

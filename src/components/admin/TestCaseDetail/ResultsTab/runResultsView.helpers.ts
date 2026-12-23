@@ -54,6 +54,8 @@ export const diffSummarySchema = z.object({
 export const judgeVerdictSchema = z.object({
   equivalent: z.boolean(),
   reasoning: z.string().default(''),
+  // The judge could not be asked. eval-svc then says equivalent: false, which is no verdict.
+  unavailable: z.boolean().optional(),
 });
 
 interface ConfiguredModel {
