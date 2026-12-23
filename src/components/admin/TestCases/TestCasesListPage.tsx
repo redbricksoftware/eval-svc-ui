@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { parseEvalSvcError } from '../../../errors/parseEvalSvcError';
+import { useOneAtATime } from '../../../hooks/useOneAtATime';
 import { useRerunRun } from '../../../hooks/useRerunRun';
 import { useTestCasePages } from '../../../hooks/useTestCases';
 import { useDebounce } from '../../../hooks/useDebounce';
@@ -42,6 +43,7 @@ export function TestCasesListPage({ onCreateNew }: TestCasesListPageProps) {
   const allItems = data?.pages.flatMap((page) => page.items) ?? [];
 
   const run = useRerunRun();
+  const oneAtATime = useOneAtATime();
   const runError = run.isError ? parseEvalSvcError(run.error) : null;
 
   function handleRowClick(id: string) {
@@ -49,7 +51,7 @@ export function TestCasesListPage({ onCreateNew }: TestCasesListPageProps) {
   }
 
   function handleRunClick(id: string) {
-    run.mutate({ testCaseId: id }, { onSuccess: () => navigate(`${id}?tab=results`) });
+    oneAtATime((done) => run.mutate({ testCaseId: id }, { onSuccess: () => navigate(`${id}?tab=results`), onSettled: done }));
   }
 
   function handleCreateNew() {

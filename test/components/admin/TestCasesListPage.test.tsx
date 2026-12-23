@@ -206,4 +206,26 @@ describe('TestCasesListPage', () => {
     await waitFor(() => expect(path).toBe('/tc1?tab=results'));
     expect(runs).toBe(2);
   });
+
+  it('starts one run for two clicks, and none for another row while it starts (eval-svc-ui-003-03, eval-svc-ui-928-03)', async () => {
+    const started: string[] = [];
+    let answer = () => {};
+    server.use(
+      http.get('http://test.local/api/test-cases', () => HttpResponse.json({ items: [TEST_CASE, { ...TEST_CASE, id: 'tc2', name: 'Other' }], nextCursor: null })),
+      http.post('http://test.local/api/test-cases/:id/run', async ({ params }) => {
+        started.push(String(params.id));
+        await new Promise<void>((resolve) => { answer = resolve; });
+        return HttpResponse.json({ message: 'later' }, { status: 400 });
+      }),
+    );
+    render(<TestCasesListPage />, { wrapper: makeWrapper() });
+    const button = await screen.findByRole('button', { name: /run.*Invoice Extraction/i });
+    act(() => { button.click(); button.click(); });
+    await waitFor(() => expect(started).toEqual(['tc1']));
+    expect(button).toBeDisabled();
+    expect(screen.getByRole('button', { name: /run.*Other/i })).toBeDisabled();
+    answer();
+    await waitFor(() => expect(button).not.toBeDisabled());
+    expect(started).toEqual(['tc1']);
+  });
 });

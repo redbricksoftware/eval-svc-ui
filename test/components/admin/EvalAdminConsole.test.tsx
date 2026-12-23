@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router';
+import { Link, MemoryRouter, Routes, Route, useLocation } from 'react-router';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../setup';
 import { makeWrapper, makeQueryClient, TEST_CONFIG } from '../../test-utils';
@@ -288,5 +288,14 @@ describe('EvalAdminConsole', () => {
       expect(screen.queryByTestId('discard-confirm')).toBeNull();
       expect(path()).toBe('/admin/eval/settings');
     });
+  });
+
+  it('starts anew for another test case: nothing of the one before stays (eval-svc-ui-003-04)', async () => {
+    server.use(http.get('http://test.local/api/test-cases/:id/runs', () => HttpResponse.json({ items: [], nextCursor: null })));
+    render(<><Link to="/tc-b">The other one</Link><EvalAdminConsole /></>, { wrapper: makeWrapper({ initialEntries: ['/tc-a'] }) });
+    const before = await screen.findByTestId('editor-tab');
+    fireEvent.click(screen.getByText('The other one'));
+    await waitFor(() => expect(screen.getByTestId('editor-tab')).toHaveTextContent('tc-b'));
+    expect(screen.getByTestId('editor-tab')).not.toBe(before);
   });
 });

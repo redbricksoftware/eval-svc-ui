@@ -28,8 +28,6 @@ function Wrapper({
 }) {
   const {
     control,
-    setError,
-    clearErrors,
     formState: { errors },
   } = useForm<TestCaseEditForm>({ defaultValues: { evalType } });
   onErrors?.(Boolean(errors.expectedJson));
@@ -38,8 +36,6 @@ function Wrapper({
       control={control}
       errors={errors}
       evalType={evalType}
-      setError={setError}
-      clearErrors={clearErrors}
     />
   );
 }
@@ -133,10 +129,10 @@ describe('ExpectedJsonField', () => {
   it('keeps expected JSON that has a "target" key as it is (eval-svc-ui-001-02)', () => {
     const onValue = vi.fn();
     function Form() {
-      const { control, setError, clearErrors, formState: { errors } } = useForm<TestCaseEditForm>({ defaultValues: { evalType: EvalTypeENUM.JSON_EXACT } });
+      const { control, formState: { errors } } = useForm<TestCaseEditForm>({ defaultValues: { evalType: EvalTypeENUM.JSON_EXACT } });
       const value = useWatch({ control, name: 'expectedJson' });
       useEffect(() => onValue(value), [value]);
-      return <ExpectedJsonField control={control} errors={errors} evalType={EvalTypeENUM.JSON_EXACT} setError={setError} clearErrors={clearErrors} />;
+      return <ExpectedJsonField control={control} errors={errors} evalType={EvalTypeENUM.JSON_EXACT} />;
     }
     render(<Form />);
     const json = { target: { value: 'Berlin' }, type: 'move' };

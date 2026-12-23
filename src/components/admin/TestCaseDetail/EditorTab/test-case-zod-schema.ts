@@ -32,6 +32,14 @@ const REQUIRES_JUDGE = new Set<EvalTypeENUM>([
   EvalTypeENUM.RUBRIC,
 ]);
 
+/** What was typed as expected JSON and is none. It is the value of the field, so no save can take it for JSON. */
+export class InvalidJson {
+  constructor(readonly text: string) {}
+}
+
+const MAX_EXPECTED_TEXT = 50000;
+const MAX_EVAL_PROMPT = 20000;
+
 const testCaseEditObject = z.object({
   name: z.string().min(1, 'validation.nameRequired').max(200),
   description: z.string().max(2000, 'validation.descriptionTooLong').nullable().default(null),
@@ -42,8 +50,8 @@ const testCaseEditObject = z.object({
   expectedJson: z.unknown().nullable().default(null),
   // Gold reference for TEXT_CLOSE (H15). Required for TEXT_CLOSE, ignored (and
   // dropped from the DTO) for every other eval type.
-  expectedText: z.string().max(50000).nullable().default(null),
-  evalPrompt: z.string().max(20000).nullable().default(null),
+  expectedText: z.string().nullable().default(null),
+  evalPrompt: z.string().nullable().default(null),
   models: z.array(modelSelection).min(1, 'validation.modelsRequired'),
   tags: z.array(z.string()).default([]),
   enabled: z.boolean().default(true),
@@ -61,6 +69,15 @@ export const TEST_CASE_FORM_FIELD_NAMES: ReadonlySet<string> = new Set(
 
 export const testCaseEditSchema = testCaseEditObject
   .superRefine((data, ctx) => {
+    // Only for a field that the type shows. The save leaves the text of a hidden one out, and nobody
+    // could see the error, or do anything about it (eval-svc-ui-928-03).
+    const checkLength = (field: 'expectedText' | 'evalPrompt', maximum: number) => {
+      const input = data[field];
+      if (input && input.length > maximum) ctx.addIssue({ code: 'too_big', origin: 'string', maximum, inclusive: true, path: [field], input });
+    };
+    if (data.evalType === EvalTypeENUM.TEXT_CLOSE) checkLength('expectedText', MAX_EXPECTED_TEXT);
+    if (evalTypeShowsEvalPrompt(data.evalType)) checkLength('evalPrompt', MAX_EVAL_PROMPT);
+
     if (TEXT_EVAL_TYPES.has(data.evalType)) {
       // Text evals (RUBRIC, TEXT_CLOSE) have no use for expectedJson. A value stays in the hidden
       // field for the way back to a JSON type; the save drops it (eval-svc-ui-001-07).
@@ -101,6 +118,9 @@ export const testCaseEditSchema = testCaseEditObject
         path: ['expectedJson'],
         message: 'validation.expectedJsonRequired',
       });
+    }
+    if (data.expectedJson instanceof InvalidJson) {
+      ctx.addIssue({ code: 'custom', path: ['expectedJson'], message: 'validation.invalidJson' });
     }
 
     // Judge-required JSON modes: evalPrompt required

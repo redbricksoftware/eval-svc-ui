@@ -20,6 +20,8 @@ class SseFatalError extends Error {}
 /** Base reconnect backoff for transient errors (ms), doubled for each further attempt up to the maximum. */
 const SSE_RETRY_MS = 2000;
 const SSE_RETRY_MAX_MS = 30_000;
+/** What a timer can hold: with more it goes off at once. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
 
 /** The service is away or full for a moment: the stream comes back later. */
 const isRetriableStatus = (status: number) => status === 408 || status === 429 || status >= 500;
@@ -156,7 +158,7 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     const reconnectLater = (atLeastMs = 0) => {
       if (ctrl.signal.aborted || reconnectTimer !== null) return;
-      const delay = Math.max(atLeastMs, Math.min(SSE_RETRY_MS * 2 ** attempts, SSE_RETRY_MAX_MS));
+      const delay = Math.min(Math.max(atLeastMs, Math.min(SSE_RETRY_MS * 2 ** attempts, SSE_RETRY_MAX_MS)), MAX_TIMER_MS);
       attempts += 1;
       reconnectTimer = setTimeout(() => {
         reconnectTimer = null;
@@ -239,10 +241,9 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
           if (!ev.data) {
             return;
           }
-          attempts = 0;
-          let event: SseEvent;
+          let event: SseEvent | null;
           try {
-            event = JSON.parse(ev.data) as SseEvent;
+            event = JSON.parse(ev.data) as SseEvent | null;
           } catch (e) {
             console.warn(
               `[SSE] onmessage JSON parse fail runId=${runId} data=${ev.data}`,
@@ -250,6 +251,11 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
             );
             return;
           }
+
+          if (event === null) return;
+          // The run goes on. Not so a snapshot, which every new connection gets, nor the error that svc sends
+          // in a stream of its own when eval-svc refuses (eval-svc-ui-928-02).
+          if (event.type === 'cell.status' || event.type === 'cell.completed') attempts = 0;
 
           if (event.type === 'run.snapshot') {
             // Prime the run-header counters immediately on (re)subscribe so the

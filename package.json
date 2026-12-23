@@ -32,7 +32,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:changed": "vitest run --changed origin/main",
-    "check:dist": "npm run build && if [ -n \"$(git status --porcelain -uall -- dist)\" ]; then echo 'dist/ drift — rebuild changed dist/; commit it:'; git status --short -- dist; exit 1; fi",
+    "check:dist": "npm run build && node scripts/check-exports.mjs && if [ -n \"$(git status --porcelain -uall -- dist)\" ]; then echo 'dist/ drift — rebuild changed dist/; commit it:'; git status --short -- dist; exit 1; fi",
     "hooks:install": "git config core.hooksPath .githooks"
   },
   "dependencies": {
