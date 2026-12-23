@@ -20,18 +20,14 @@ const baseValid = {
 };
 
 describe('testCaseEditSchema — RUBRIC invariants (was AGENT)', () => {
-  it('RUBRIC rejects non-null expectedJson', () => {
+  it('RUBRIC lets a hidden expectedJson be, the save drops it (eval-svc-ui-001-07)', () => {
     const result = testCaseEditSchema.safeParse({
       ...baseValid,
       evalType: EvalTypeENUM.RUBRIC,
       expectedJson: { key: 'value' },
       evalPrompt: 'Is the answer helpful?',
     });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      const paths = result.error.issues.map((i) => i.path.join('.'));
-      expect(paths).toContain('expectedJson');
-    }
+    expect(result.success).toBe(true);
   });
 
   it('RUBRIC accepts null expectedJson', () => {
@@ -70,7 +66,7 @@ describe('testCaseEditSchema — RUBRIC invariants (was AGENT)', () => {
 });
 
 describe('testCaseEditSchema — TEXT_CLOSE invariants (H15)', () => {
-  it('TEXT_CLOSE rejects non-null expectedJson', () => {
+  it('TEXT_CLOSE lets a hidden expectedJson be, the save drops it (eval-svc-ui-001-07)', () => {
     const result = testCaseEditSchema.safeParse({
       ...baseValid,
       evalType: EvalTypeENUM.TEXT_CLOSE,
@@ -78,11 +74,7 @@ describe('testCaseEditSchema — TEXT_CLOSE invariants (H15)', () => {
       expectedText: 'Smith, Jane',
       evalPrompt: null,
     });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      const paths = result.error.issues.map((i) => i.path.join('.'));
-      expect(paths).toContain('expectedJson');
-    }
+    expect(result.success).toBe(true);
   });
 
   it('TEXT_CLOSE accepts null expectedJson + a gold expectedText, with optional (null) evalPrompt', () => {

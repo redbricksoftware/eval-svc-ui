@@ -64,7 +64,9 @@ export function ExpectedJsonField({
             render={({ field }) => (
               <ExpectedJsonEditor
                 value={field.value}
-                onChange={field.onChange}
+                // As an event: react-hook-form takes an object with a "target" for one, and
+                // expected JSON may have such a key.
+                onChange={(value) => field.onChange({ target: { value } })}
                 disabled={disabled}
                 setError={setError}
                 clearErrors={clearErrors}

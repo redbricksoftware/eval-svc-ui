@@ -92,4 +92,27 @@ describe('TestCaseEditor — invalid-JSON Save gate (testcaseedit-1-3)', () => {
     await waitFor(() => expect(saveBtn).not.toBeDisabled());
     expect(saveRunBtn).not.toBeDisabled();
   });
+
+  it('keeps the text through a visit to a text eval, and blocks Save again for text that is no JSON (eval-svc-ui-001-07)', async () => {
+    server.use(
+      http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+      http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existingJsonCase)),
+    );
+    render(<TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={vi.fn()} />, { wrapper: makeWrapper() });
+    await screen.findByDisplayValue('existing');
+    const visitRubric = async () => {
+      fireEvent.click(screen.getByRole('radio', { name: /^Rubric:/i }));
+      await waitFor(() => expect(screen.queryByTestId('json-editor')).toBeNull());
+      expect(screen.getByRole('button', { name: 'Save' })).not.toBeDisabled();
+      fireEvent.click(screen.getByRole('radio', { name: /^JSON Exact:/i }));
+      return screen.findByTestId('json-editor');
+    };
+
+    expect(JSON.parse(((await visitRubric()) as HTMLTextAreaElement).value)).toEqual({ foo: 'bar' });
+    expect(screen.getByRole('button', { name: 'Save' })).not.toBeDisabled();
+
+    fireEvent.change(screen.getByTestId('json-editor'), { target: { value: '{ not json' } });
+    expect(await visitRubric()).toHaveValue('{ not json');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled());
+  });
 });
