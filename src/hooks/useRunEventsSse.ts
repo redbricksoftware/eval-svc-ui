@@ -17,8 +17,12 @@ import { cacheKeys } from './cacheKeys';
  */
 class SseFatalError extends Error {}
 
-/** Base reconnect backoff for transient errors (ms). */
+/** Base reconnect backoff for transient errors (ms), doubled for each further attempt up to the maximum. */
 const SSE_RETRY_MS = 2000;
+const SSE_RETRY_MAX_MS = 30_000;
+
+/** The service is away or full for a moment: the stream comes back later. */
+const isRetriableStatus = (status: number) => status === 408 || status === 429 || status >= 500;
 
 /**
  * Trailing-debounce window for coalescing cell.completed cache invalidations
@@ -146,6 +150,20 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
       }
     };
 
+    // A new connection of our own, with headers of that moment. Not the library's retry, which
+    // repeats the old ones, and does not retry a stream that ended.
+    let attempts = 0;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    const reconnectLater = (atLeastMs = 0) => {
+      if (ctrl.signal.aborted || reconnectTimer !== null) return;
+      const delay = Math.max(atLeastMs, Math.min(SSE_RETRY_MS * 2 ** attempts, SSE_RETRY_MAX_MS));
+      attempts += 1;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        start();
+      }, delay);
+    };
+
     // Kick off the SSE connection. For header mode we resolve the auth headers
     // first so the initial (and every reconnect) request is authenticated with a
     // FRESHLY resolved token — fetchEventSource's own internal retry loop reuses
@@ -158,6 +176,7 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
       const extraHeaders: Record<string, string> = isHeader
         ? await auth.getHeaders()
         : {};
+      if (ctrl.signal.aborted) return;
 
       fetchEventSource(url, {
         credentials: isHeader ? 'same-origin' : 'include',
@@ -181,7 +200,7 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
             // stale headers), then re-open with freshly resolved headers.
             void Promise.resolve().then(() => {
               if (!ctrl.signal.aborted) {
-                void connect();
+                start();
               }
             });
             throw new SseFatalError(`SSE 401 — re-resolving header-mode token (attempt ${tokenRefreshReconnects})`);
@@ -189,6 +208,11 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
           // Auth/permission failures are not recoverable — stop retrying.
           if (response.status === 401 || response.status === 403) {
             throw new SseFatalError(`SSE auth failed (${response.status})`);
+          }
+          // eval-svc or the proxy is restarting, or has too many streams (eval-svc-ui-004-03).
+          if (isRetriableStatus(response.status)) {
+            reconnectLater((Number(response.headers.get('retry-after')) || 0) * 1000);
+            throw new SseFatalError(`SSE unavailable (${response.status}), reconnecting`);
           }
           // A 200 that is NOT an event stream means we hit a proxy error page,
           // an HTML login redirect, or a misrouted JSON endpoint. Retrying that
@@ -199,6 +223,7 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
               `SSE expected ${EventStreamContentType}, got status=${response.status} contentType=${contentType ?? 'null'}`,
             );
           }
+          tokenRefreshReconnects = 0;
           // Self-heal pre-subscribe race: eval-svc publishes cell.status to the
           // run's rxjs Subject ~ms after addCellAndRun returns, while the
           // browser is still negotiating this fetch. Publishes with no
@@ -214,6 +239,7 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
           if (!ev.data) {
             return;
           }
+          attempts = 0;
           let event: SseEvent;
           try {
             event = JSON.parse(ev.data) as SseEvent;
@@ -278,7 +304,9 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
           }
         },
         onclose() {
-          // No-op: the stream closing is expected on terminal abort.
+          // Without run.completed (which aborts) the run goes on: the server ends every stream
+          // after some minutes, and counts on a new one (eval-svc-ui-004-01).
+          reconnectLater();
         },
         onerror(err) {
           // fetchEventSource re-throws on abort; silence that case.
@@ -306,12 +334,17 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
       });
     };
 
-    connect().catch((err) => {
-      console.warn(`[SSE] connect() rejected runId=${runId}`, err);
-    });
+    const start = () => {
+      connect().catch((err) => {
+        console.warn(`[SSE] connect() rejected runId=${runId}`, err);
+        reconnectLater();
+      });
+    };
+    start();
 
     return () => {
       ctrl.abort();
+      if (reconnectTimer !== null) clearTimeout(reconnectTimer);
       cancelCellsInvalidate();
     };
   }, [runId, enabled, config.baseURL, authSignature, qc]);
