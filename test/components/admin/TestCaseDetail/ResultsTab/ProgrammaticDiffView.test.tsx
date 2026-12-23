@@ -61,6 +61,20 @@ describe('ProgrammaticDiffView', () => {
     expect(diffLabels.length).toBeGreaterThan(0);
   });
 
+  it('says when a long list was not compared in full (eval-svc-002-01)', () => {
+    const view = (truncated?: true) => (
+      <ProgrammaticDiffView
+        expectedJson={{ rows: [] }}
+        capturedJson={{ rows: [] }}
+        diffSummary={{ missingKeys: ['rows[0].sku'], extraKeys: [], diffPaths: ['rows'], truncated }}
+      />
+    );
+    const { rerender } = render(view());
+    expect(screen.queryByText(/not compared in full/)).toBeNull();
+    rerender(view(true));
+    expect(screen.getByText(/not compared in full/)).toBeInTheDocument();
+  });
+
   it('shows no differences message when diffSummary is all empty', () => {
     render(
       <ProgrammaticDiffView

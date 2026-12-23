@@ -6,6 +6,8 @@ export interface DiffSummary {
   missingKeys: string[];
   extraKeys: string[];
   diffPaths: string[];
+  /** A long list was compared with a part of the expected elements only. */
+  truncated?: boolean;
 }
 
 export interface ProgrammaticDiffViewProps {
@@ -158,6 +160,7 @@ export function ProgrammaticDiffView({
               <span className="text-orange-600">{diffSummary.diffPaths.join(', ')}</span>
             </div>
           )}
+          {diffSummary.truncated && <div className="text-gray-500">{t('diff.truncated')}</div>}
           {!diffSummary.missingKeys.length &&
             !diffSummary.extraKeys.length &&
             !diffSummary.diffPaths.length && (
