@@ -9,9 +9,11 @@ export interface TestCasesTableProps {
   items: TestCaseDTO[];
   onRowClick: (id: string) => void;
   onRunClick: (id: string) => void;
+  /** The test case whose run is being started: no other can be started meanwhile. */
+  startingRunOf?: string;
 }
 
-export function TestCasesTable({ items, onRowClick, onRunClick }: TestCasesTableProps) {
+export function TestCasesTable({ items, onRowClick, onRunClick, startingRunOf }: TestCasesTableProps) {
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
   // One batch request resolves the latest run for every row on this page,
   // replacing the prior per-row N+1 (one GET per LastResultBadge).
@@ -113,9 +115,10 @@ export function TestCasesTable({ items, onRowClick, onRunClick }: TestCasesTable
                     type="button"
                     aria-label={t('table.runAria', { name: item.name })}
                     onClick={() => onRunClick(item.id)}
-                    className="rounded px-2 py-1 text-xs text-blue-600 hover:bg-blue-50 hover:text-blue-700 transition-colors"
+                    disabled={startingRunOf !== undefined}
+                    className="rounded px-2 py-1 text-xs text-blue-600 hover:bg-blue-50 hover:text-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    {t('table.actions.run')}
+                    {startingRunOf === item.id ? t('table.actions.starting') : t('table.actions.run')}
                   </button>
                 </span>
               </td>

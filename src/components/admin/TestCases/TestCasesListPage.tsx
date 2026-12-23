@@ -1,51 +1,15 @@
-import { useState, useReducer, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import type { TestCaseDTO } from '@kineticflux/shared-dto/eval/test-case.dto';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
-import type { TestCasesListArgs } from '../../../hooks/useTestCases';
-import { useTestCases } from '../../../hooks/useTestCases';
+import { parseEvalSvcError } from '../../../errors/parseEvalSvcError';
+import { useRerunRun } from '../../../hooks/useRerunRun';
+import { useTestCasePages } from '../../../hooks/useTestCases';
 import { useDebounce } from '../../../hooks/useDebounce';
 import { EVAL_SVC_I18N_NS } from '../../../i18n';
 import { TestCasesTable } from './TestCasesTable';
 
 const EVAL_TYPE_OPTIONS = Object.values(EvalTypeENUM);
-
-// ─── Pagination reducer ───────────────────────────────────────────────────────
-// Using useReducer keeps all state transitions in one place and avoids
-// calling setState() directly inside an effect body.
-
-interface PaginationState {
-  cursor: string | undefined;
-  allItems: TestCaseDTO[];
-  filterKey: string;
-}
-
-type PaginationAction =
-  | { type: 'FILTER_CHANGED'; filterKey: string }
-  | { type: 'PAGE_RECEIVED'; items: TestCaseDTO[]; filterKey: string }
-  | { type: 'LOAD_MORE'; nextCursor: string };
-
-function paginationReducer(state: PaginationState, action: PaginationAction): PaginationState {
-  switch (action.type) {
-    case 'FILTER_CHANGED': {
-      if (state.filterKey === action.filterKey) return state;
-      return { cursor: undefined, allItems: [], filterKey: action.filterKey };
-    }
-    case 'PAGE_RECEIVED': {
-      if (state.filterKey !== action.filterKey) return state;
-      const existingIds = new Set(state.allItems.map((i) => i.id));
-      const incoming = action.items.filter((i) => !existingIds.has(i.id));
-      if (!incoming.length) return state;
-      return { ...state, allItems: [...state.allItems, ...incoming] };
-    }
-    case 'LOAD_MORE': {
-      return { ...state, cursor: action.nextCursor };
-    }
-    default:
-      return state;
-  }
-}
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -68,52 +32,24 @@ export function TestCasesListPage({ onCreateNew }: TestCasesListPageProps) {
     .map((tag) => tag.trim())
     .filter(Boolean);
 
-  const filterKey = `${debouncedSearch}|${evalType}|${tags.join(',')}|${enabledOnly}`;
-
-  const [pagination, dispatch] = useReducer(paginationReducer, {
-    cursor: undefined,
-    allItems: [],
-    filterKey,
-  });
-
-  // Notify reducer when filters change
-  useEffect(() => {
-    dispatch({ type: 'FILTER_CHANGED', filterKey });
-  }, [filterKey]);
-
-  const queryArgs: TestCasesListArgs = {
+  const { data, isPending, isError, hasNextPage, isFetchingNextPage, fetchNextPage } = useTestCasePages({
     search: debouncedSearch || undefined,
     evalType: evalType || undefined,
     tags: tags.length ? tags : undefined,
     enabledOnly: enabledOnly || undefined,
     limit: 20,
-    cursor: pagination.cursor,
-  };
+  });
+  const allItems = data?.pages.flatMap((page) => page.items) ?? [];
 
-  const { data, isLoading, isError } = useTestCases(queryArgs);
-
-  // Append incoming page to accumulated list. Dispatch the DERIVED filterKey
-  // (the closure value computed from the live filter inputs) — NOT
-  // pagination.filterKey. Dispatching the reducer's own state value made the
-  // PAGE_RECEIVED stale-guard tautological (state.filterKey vs itself), so a
-  // page fetched under a superseded filter could merge into the new list.
-  // react-query keys responses by queryArgs, so `data` always corresponds to
-  // the current filterKey; FILTER_CHANGED bumps state.filterKey first, and the
-  // reducer rejects any PAGE_RECEIVED whose filterKey no longer matches.
-  useEffect(() => {
-    if (data?.items) {
-      dispatch({ type: 'PAGE_RECEIVED', items: data.items, filterKey });
-    }
-    // data.items identity changes when a new page arrives — that's our trigger.
-    // filterKey is included so a page is only merged under its own filter.
-  }, [data?.items, filterKey]);
+  const run = useRerunRun();
+  const runError = run.isError ? parseEvalSvcError(run.error) : null;
 
   function handleRowClick(id: string) {
     navigate(id);
   }
 
   function handleRunClick(id: string) {
-    navigate(`${id}?tab=results`);
+    run.mutate({ testCaseId: id }, { onSuccess: () => navigate(`${id}?tab=results`) });
   }
 
   function handleCreateNew() {
@@ -123,14 +59,6 @@ export function TestCasesListPage({ onCreateNew }: TestCasesListPageProps) {
       navigate('new');
     }
   }
-
-  function handleLoadMore() {
-    if (data?.nextCursor) {
-      dispatch({ type: 'LOAD_MORE', nextCursor: data.nextCursor });
-    }
-  }
-
-  const allItems = pagination.allItems;
 
   return (
     <div className="flex flex-col gap-6 p-6">
@@ -195,9 +123,15 @@ export function TestCasesListPage({ onCreateNew }: TestCasesListPageProps) {
         </p>
       )}
 
-      {isLoading && allItems.length === 0 ? (
+      {runError && (
+        <p role="alert" className="text-sm text-red-600">
+          {runError.status !== null && runError.status < 500 ? runError.message : t('results.errorGeneric')}
+        </p>
+      )}
+
+      {isPending ? (
         <p className="text-sm text-gray-500">{t('list.loading')}</p>
-      ) : allItems.length === 0 ? (
+      ) : allItems.length === 0 && isError ? null : allItems.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <p className="text-gray-500 text-sm">{t('list.empty.heading')}</p>
           <button
@@ -213,16 +147,17 @@ export function TestCasesListPage({ onCreateNew }: TestCasesListPageProps) {
           items={allItems}
           onRowClick={handleRowClick}
           onRunClick={handleRunClick}
+          startingRunOf={run.isPending ? run.variables.testCaseId : undefined}
         />
       )}
 
       {/* Load more */}
-      {data?.nextCursor && (
+      {hasNextPage && (
         <div className="flex justify-center">
           <button
             type="button"
-            onClick={handleLoadMore}
-            disabled={isLoading}
+            onClick={() => void fetchNextPage()}
+            disabled={isFetchingNextPage}
             className="rounded-md border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50 transition-colors"
           >
             {t('list.loadMore')}
