@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../../setup';
 import { makeWrapper, makeQueryClient } from '../../../test-utils';
 import { SettingsPage } from '../../../../src/components/admin/Settings/SettingsPage';
+import { useCatalogModels } from '../../../../src/hooks/useCatalogModels';
 import { baseUrl } from '../../../msw-handlers';
 import { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
 
@@ -334,5 +335,27 @@ describe('SettingsPage', () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(patchCount).toBe(0);
     expect(patched).toBeNull();
+  });
+
+  it('asks for the models again after a save, as they depend on the keys (eval-svc-ui-001-05, eval-svc-ui-004-05)', async () => {
+    let catalogRequests = 0;
+    server.use(
+      http.get(`${baseUrl}/settings`, () => HttpResponse.json(settings)),
+      http.patch(`${baseUrl}/settings`, () => HttpResponse.json({ ...settings, judgeModelId: 'claude-other' })),
+      http.get(`${baseUrl}/catalog/models`, () => {
+        catalogRequests += 1;
+        return HttpResponse.json({ providers: [] });
+      }),
+    );
+    function Catalog() {
+      useCatalogModels();
+      return null;
+    }
+    render(<><Catalog /><SettingsPage /></>, { wrapper: makeWrapper() });
+    fireEvent.change(await screen.findByDisplayValue('claude-sonnet-4-6'), { target: { value: 'claude-other' } });
+    await waitFor(() => expect(catalogRequests).toBeGreaterThan(0));
+    const before = catalogRequests;
+    fireEvent.click(screen.getByRole('button', { name: /^save/i }));
+    await waitFor(() => expect(catalogRequests).toBe(before + 1));
   });
 });
