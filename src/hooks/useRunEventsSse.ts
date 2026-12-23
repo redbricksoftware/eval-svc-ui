@@ -20,6 +20,8 @@ class SseFatalError extends Error {}
 /** Base reconnect backoff for transient errors (ms), doubled for each further attempt up to the maximum. */
 const SSE_RETRY_MS = 2000;
 const SSE_RETRY_MAX_MS = 30_000;
+/** A stream that was open for this long worked. The waits begin again at the shortest. */
+const SSE_STABLE_MS = 10_000;
 /** What a timer can hold: with more it goes off at once. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
@@ -153,11 +155,16 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
     };
 
     // A new connection of our own, with headers of that moment. Not the library's retry, which
-    // repeats the old ones, and does not retry a stream that ended.
+    // repeats the old ones after a wait that never grows, and does not retry a stream that ended.
     let attempts = 0;
+    let openedAt: number | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     const reconnectLater = (atLeastMs = 0) => {
       if (ctrl.signal.aborted || reconnectTimer !== null) return;
+      // Only time tells a good stream from one that breaks off again and again: both begin with
+      // events. (eval-svc-ui-928-02, svc-050-02)
+      if (openedAt !== null && Date.now() - openedAt >= SSE_STABLE_MS) attempts = 0;
+      openedAt = null;
       const delay = Math.min(Math.max(atLeastMs, Math.min(SSE_RETRY_MS * 2 ** attempts, SSE_RETRY_MAX_MS)), MAX_TIMER_MS);
       attempts += 1;
       reconnectTimer = setTimeout(() => {
@@ -226,6 +233,7 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
             );
           }
           tokenRefreshReconnects = 0;
+          openedAt = Date.now();
           // Self-heal pre-subscribe race: eval-svc publishes cell.status to the
           // run's rxjs Subject ~ms after addCellAndRun returns, while the
           // browser is still negotiating this fetch. Publishes with no
@@ -253,9 +261,6 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
           }
 
           if (event === null) return;
-          // The run goes on. Not so a snapshot, which every new connection gets, nor the error that svc sends
-          // in a stream of its own when eval-svc refuses (eval-svc-ui-928-02).
-          if (event.type === 'cell.status' || event.type === 'cell.completed') attempts = 0;
 
           if (event.type === 'run.snapshot') {
             // Prime the run-header counters immediately on (re)subscribe so the
@@ -327,12 +332,12 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
             throw err;
           }
           // Everything else (a transient network blip, the server briefly
-          // unavailable) is recoverable. Returning a delay (instead of
-          // throwing) tells fetchEventSource to reconnect after the backoff,
-          // so a single dropped packet no longer kills live updates for the
-          // rest of the run.
+          // unavailable) is recoverable, so a single dropped packet does not
+          // kill live updates for the rest of the run. Throwing ends the loop
+          // of the library, and we connect again ourselves.
           console.warn(`[SSE] transient error, retrying runId=${runId}`, err);
-          return SSE_RETRY_MS;
+          reconnectLater();
+          throw err;
         },
       }).catch(() => {
         // fetchEventSource rejects on a fatal error or abort; both are already

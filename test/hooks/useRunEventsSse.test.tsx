@@ -436,25 +436,6 @@ describe('useRunEventsSse', () => {
     expect(options.credentials).toBe('same-origin');
   });
 
-  // HIGH (onerror): a transient blip used to rethrow, which fetchEventSource
-  // treats as fatal — the stream died on the first dropped packet and never
-  // reconnected. onerror must RETURN a retry delay for recoverable errors.
-  it('returns a retry delay (does not throw) on a transient network error', async () => {
-    renderHook(() => useRunEventsSse('run1'), {
-      wrapper: makeWrapper({ queryClient: qc }),
-    });
-    await waitFor(() => expect(mockFetchEventSource).toHaveBeenCalledTimes(1));
-
-    const onerror = mockFetchEventSource.mock.calls[0][1]?.onerror as
-      | ((err: unknown) => number | void)
-      | undefined;
-    expect(onerror).toBeTypeOf('function');
-
-    const result = onerror!(new Error('network blip'));
-    expect(typeof result).toBe('number');
-    expect(result).toBeGreaterThan(0);
-  });
-
   // MEDIUM (onopen): a 200 that is not text/event-stream (proxy error page,
   // HTML login redirect) must be treated as fatal, not retried forever.
   it('throws (fatal) when onopen sees a non event-stream 200 response', async () => {
@@ -751,10 +732,78 @@ describe('useRunEventsSse', () => {
       await wait(1);
       expect(connections()).toBe(3);
 
-      // An event of the run says that it goes on.
-      endAfter({ type: 'cell.status', cellId: 'cell1', status: 'RUNNING' });
+    });
+
+    const open = () => last().onopen(new Response(null, { status: 200, headers: { 'content-type': 'text/event-stream' } }));
+
+    it('rarely, when the streams break off soon, whatever comes in them (svc-050-02)', async () => {
+      renderHook(() => useRunEventsSse('run1'), { wrapper: makeWrapper({ queryClient: qc }) });
+      let seen = 0;
+      for (let second = 0; second < 120; second++) {
+        if (connections() > seen) {
+          seen = connections();
+          await act(open);
+          act(() => last().onmessage({ data: JSON.stringify({ type: 'cell.status', cellId: 'cell1', status: 'RUNNING' }) }));
+          await wait(500);
+          last().onclose();
+        }
+        await wait(1000);
+      }
+      expect(connections()).toBeLessThanOrEqual(8); // after 2, 4, 8, 16, 30, 30 and 30 s
+    });
+
+    it('soon again, once a stream was open for ten seconds', async () => {
+      renderHook(() => useRunEventsSse('run1'), { wrapper: makeWrapper({ queryClient: qc }) });
+      await wait(0);
+      last().onclose();
+      await wait(2000);
+      last().onclose();
+      await wait(4000);
+      expect(connections()).toBe(3);
+
+      await act(open);
+      await wait(10_000);
+      last().onclose();
       await wait(2000);
       expect(connections()).toBe(4);
+    });
+
+    it.each<[string, () => Promise<Response>]>([
+      ['fails', () => Promise.reject(new TypeError('Failed to fetch'))],
+      ['breaks off', () => Promise.resolve(new Response(new ReadableStream({ start: (c) => { c.enqueue(new TextEncoder().encode('data: {"type":"cell.status","cellId":"cell1","status":"RUNNING"}\n\n')); setTimeout(() => c.error(new TypeError('network error')), 100); } }), { headers: { 'content-type': 'text/event-stream' } }))],
+      ['ends', () => Promise.resolve(new Response('data: {"type":"cell.status","cellId":"cell1","status":"RUNNING"}\n\n', { headers: { 'content-type': 'text/event-stream' } }))],
+    ])('with the real library too, when each connection %s', async (_what, answers) => {
+      const real = await vi.importActual<typeof FetchEventSource>('@microsoft/fetch-event-source');
+      mockFetchEventSource.mockImplementation(real.fetchEventSource);
+      const fetch = vi.fn(answers);
+      vi.stubGlobal('fetch', fetch);
+      try {
+        const { unmount } = renderHook(() => useRunEventsSse('run1'), { wrapper: makeWrapper({ queryClient: qc }) });
+        await wait(120_000);
+        expect(fetch.mock.calls.length).toBeGreaterThanOrEqual(5);
+        expect(fetch.mock.calls.length).toBeLessThanOrEqual(8); // after 2, 4, 8, 16, 30, 30 and 30 s
+        unmount();
+      } finally {
+        vi.unstubAllGlobals();
+        mockFetchEventSource.mockReset();
+      }
+    });
+
+    it('later each time when the connection fails, and with fresh headers (svc-050-03)', async () => {
+      let token = 0;
+      const config = { baseURL: 'http://test.local/api', auth: { mode: 'header' as const, getHeaders: () => Promise.resolve({ Authorization: `Bearer ${++token}` }) } };
+      renderHook(() => useRunEventsSse('run1'), { wrapper: makeWrapper({ config, queryClient: qc }) });
+      await wait(0);
+      const fail = () => expect(() => last().onerror(new TypeError('Failed to fetch'))).toThrow();
+      fail();
+      await wait(2000);
+      expect(connections()).toBe(2);
+      expect(last().headers).toEqual({ Authorization: 'Bearer 2' });
+      fail();
+      await wait(3999);
+      expect(connections()).toBe(2);
+      await wait(1);
+      expect(connections()).toBe(3);
     });
 
     it('not at once when the server asks for more time than a timer can hold (eval-svc-ui-928-03)', async () => {
