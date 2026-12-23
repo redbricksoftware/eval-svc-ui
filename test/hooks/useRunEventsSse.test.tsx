@@ -659,6 +659,86 @@ describe('useRunEventsSse', () => {
     // benign default header to the object still keeps Authorization absent (04-F4).
     expect((options.headers as Record<string, string>).Authorization).toBeUndefined();
   });
+
+  describe('comes back by itself', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+    const connections = () => mockFetchEventSource.mock.calls.length;
+    const last = () => mockFetchEventSource.mock.calls.at(-1)![1];
+    const answer = (status: number, headers: Record<string, string> = {}) =>
+      last().onopen(new Response(null, { status, headers })).then(() => 'open', (err: unknown) => {
+        try {
+          return last().onerror(err) as number;
+        } catch {
+          return 'given up';
+        }
+      });
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+    it('when the server ends the stream of a run that goes on, with fresh headers (eval-svc-ui-004-01)', async () => {
+      let token = 0;
+      const config = { baseURL: 'http://test.local/api', auth: { mode: 'header' as const, getHeaders: () => Promise.resolve({ Authorization: `Bearer ${++token}` }) } };
+      const { unmount } = renderHook(() => useRunEventsSse('run1'), { wrapper: makeWrapper({ config, queryClient: qc }) });
+      await wait(0);
+      last().onclose();
+      await wait(2000);
+      expect(connections()).toBe(2);
+      expect(last().headers).toEqual({ Authorization: 'Bearer 2' });
+
+      last().onclose();
+      unmount();
+      await wait(60_000);
+      expect(connections()).toBe(2);
+    });
+
+    it('but not after the run is complete', async () => {
+      renderHook(() => useRunEventsSse('run1'), { wrapper: makeWrapper({ queryClient: qc }) });
+      await wait(0);
+      act(() => last().onmessage({ data: JSON.stringify({ type: 'run.completed', status: 'COMPLETED' }) }));
+      last().onclose();
+      await wait(60_000);
+      expect(connections()).toBe(1);
+    });
+
+    it.each([408, 429, 500, 502, 503, 504])('after a %i, each time a bit later (eval-svc-ui-004-03)', async (status) => {
+      renderHook(() => useRunEventsSse('run1'), { wrapper: makeWrapper({ queryClient: qc }) });
+      await wait(0);
+      await answer(status);
+      await wait(1999);
+      expect(connections()).toBe(1);
+      await wait(1);
+      expect(connections()).toBe(2);
+      await answer(status);
+      await wait(3999);
+      expect(connections()).toBe(2);
+      await wait(1);
+      expect(connections()).toBe(3);
+    });
+
+    it('not before the time the server asks for', async () => {
+      renderHook(() => useRunEventsSse('run1'), { wrapper: makeWrapper({ queryClient: qc }) });
+      await wait(0);
+      await answer(429, { 'retry-after': '20' });
+      await wait(19_999);
+      expect(connections()).toBe(1);
+      await wait(1);
+      expect(connections()).toBe(2);
+    });
+
+    it.each([400, 403, 404])('but gives up after a %i', async (status) => {
+      renderHook(() => useRunEventsSse('run1'), { wrapper: makeWrapper({ queryClient: qc }) });
+      await wait(0);
+      expect(await answer(status)).toBe('given up');
+      await wait(60_000);
+      expect(connections()).toBe(1);
+    });
+  });
 });
 
 // H1 integration test: useRunCells (with params suffix) + useRunEventsSse together
