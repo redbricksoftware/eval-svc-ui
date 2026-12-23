@@ -34,10 +34,10 @@ const REQUIRES_JUDGE = new Set<EvalTypeENUM>([
 
 const testCaseEditObject = z.object({
   name: z.string().min(1, 'validation.nameRequired').max(200),
-  description: z.string().max(2000).nullable().default(null),
+  description: z.string().max(2000, 'validation.descriptionTooLong').nullable().default(null),
   systemPrompt: z.string().min(1, 'validation.systemPromptRequired').max(20000),
   userPrompt: z.string().min(1, 'validation.userPromptRequired').max(20000),
-  inputData: z.string().max(50000).default(''),
+  inputData: z.string().max(50000, 'validation.inputDataTooLong').default(''),
   evalType: z.enum(EvalTypeENUM),
   expectedJson: z.unknown().nullable().default(null),
   // Gold reference for TEXT_CLOSE (H15). Required for TEXT_CLOSE, ignored (and
@@ -62,14 +62,8 @@ export const TEST_CASE_FORM_FIELD_NAMES: ReadonlySet<string> = new Set(
 export const testCaseEditSchema = testCaseEditObject
   .superRefine((data, ctx) => {
     if (TEXT_EVAL_TYPES.has(data.evalType)) {
-      // Text evals (RUBRIC, TEXT_CLOSE): expectedJson must be null/undefined.
-      if (data.expectedJson !== null && data.expectedJson !== undefined) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['expectedJson'],
-          message: 'validation.expectedJsonRequiredAgent',
-        });
-      }
+      // Text evals (RUBRIC, TEXT_CLOSE) have no use for expectedJson. A value stays in the hidden
+      // field for the way back to a JSON type; the save drops it (eval-svc-ui-001-07).
       // TEXT_CLOSE judges the output against a gold reference, so expectedText
       // is required. RUBRIC has no gold (it grades against the eval prompt), so
       // expectedText stays empty there — the editor only ever sets it for

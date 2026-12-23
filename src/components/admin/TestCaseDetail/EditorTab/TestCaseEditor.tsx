@@ -44,14 +44,15 @@ const DEFAULT_VALUES: Partial<TestCaseEditForm> = {
 /**
  * The form fields that render an inline error (a <FieldError>, or ModelsPicker's
  * inline error) — the ONLY paths a server field-error can visibly land on via
- * setError(). A server error naming anything else (description / inputData /
- * tags / enabled / evalType, or an unknown/nested key) has no inline surface, so
- * applyApiError routes it to the global banner instead of setError()-ing it into
- * a field nobody displays. Keep this in sync with the FieldError/error props
+ * setError(). A server error naming anything else (tags / enabled / evalType, or
+ * an unknown/nested key) has no inline surface, so applyApiError routes it to the
+ * global banner instead of setError()-ing it into a field nobody displays. Keep this in sync with the FieldError/error props
  * rendered in the form below.
  */
 const FIELD_ERROR_RENDERED: ReadonlySet<string> = new Set<keyof TestCaseEditForm>([
   'name',
+  'description',
+  'inputData',
   'systemPrompt',
   'userPrompt',
   'expectedJson',
@@ -108,6 +109,7 @@ export function TestCaseEditor({
     watch,
     reset,
     setValue,
+    getFieldState,
     setError,
     clearErrors,
     formState: { errors, isSubmitting, isDirty },
@@ -165,23 +167,18 @@ export function TestCaseEditor({
   // doesn't widen the react-compiler incompatible-library surface.
   const nameValue = useWatch({ control, name: 'name' });
 
-  // ExpectedJsonField hides its editor entirely for text evals (RUBRIC,
-  // TEXT_CLOSE), so a non-null expectedJson retained from hydration or an
-  // earlier eval-type selection can't be fixed in-place: the schema rejects
-  // it and errors.expectedJson permanently disables Save (EVALUI-BUG-001).
-  // Clear it the moment evalType becomes a text eval so the hidden field can
-  // never dead-end the form. The reverse direction (switching a text eval
-  // back to a JSON type) is not symmetric — the schema has no "must be null"
-  // rule for expectedText/evalPrompt in JSON modes by design (see
-  // test-case-zod-schema.ts), so a stale value there never blocks Save and
-  // is intentionally left alone; toUpdateDto already clears expectedText
-  // for non-TEXT_CLOSE types at submit time.
+  // A text eval hides the Expected JSON with its error, which would block Save for good
+  // (EVALUI-BUG-001). The text stays for the way back to a JSON type, and there the error is due again.
+  const hidesInvalidJsonRef = useRef(false);
   useEffect(() => {
     if (evalTypeIsTextEval(evalType)) {
-      setValue('expectedJson', null, { shouldValidate: false });
+      if (getFieldState('expectedJson').error?.type === 'invalidJson') hidesInvalidJsonRef.current = true;
       clearErrors('expectedJson');
+    } else if (hidesInvalidJsonRef.current) {
+      hidesInvalidJsonRef.current = false;
+      setError('expectedJson', { type: 'invalidJson', message: 'validation.invalidJson' });
     }
-  }, [evalType, setValue, clearErrors]);
+  }, [evalType, getFieldState, setError, clearErrors]);
 
   const createMutation = useCreateTestCase();
   const updateMutation = useUpdateTestCase();
@@ -273,6 +270,12 @@ export function TestCaseEditor({
     };
   };
 
+  /** An error that no field shows. Save would do nothing, and not say so. */
+  const onInvalid = (invalid: typeof errors) => {
+    const isHidden = Object.entries(invalid).some(([field, error]) => !FIELD_ERROR_RENDERED.has(field) || !error?.message);
+    setGlobalError(isHidden ? t('editor.errors.invalid') : null);
+  };
+
   const onSave = handleSubmit(async (data) => {
     setGlobalError(null);
     setSaveState('saving');
@@ -300,7 +303,7 @@ export function TestCaseEditor({
       setSaveState('idle');
       applyApiError(err, t('editor.errors.saveFailed'));
     }
-  });
+  }, onInvalid);
 
   const onSaveAndRunClick = handleSubmit(async (data) => {
     setGlobalError(null);
@@ -356,7 +359,7 @@ export function TestCaseEditor({
       setSaveState('idle');
       setGlobalError(t('editor.errors.savedButRunFailed'));
     }
-  });
+  }, onInvalid);
 
   const onCloneConfirm = async (clonedName: string) => {
     if (!effectiveId) return;
@@ -365,9 +368,11 @@ export function TestCaseEditor({
       setCloneDialogOpen(false);
       onCloneSuccess?.(cloned.id);
     } catch {
-      setGlobalError(t('editor.errors.cloneFailed'));
+      // The dialog shows it.
     }
   };
+
+  const cloneError = cloneMutation.isError ? parseEvalSvcError(cloneMutation.error) : null;
 
   if (isLoading && isEdit) {
     return (
@@ -450,6 +455,7 @@ export function TestCaseEditor({
           className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           {...register('description')}
         />
+        <FieldError message={translateFieldError(t, errors.description?.message)} />
       </div>
 
       {/* System Prompt */}
@@ -515,7 +521,8 @@ export function TestCaseEditor({
       {/* Input Data */}
       <InputDataField
         value={inputDataValue}
-        onChange={(v) => setValue('inputData', v, { shouldValidate: true })}
+        onChange={(v) => setValue('inputData', v, { shouldValidate: true, shouldDirty: true })}
+        error={translateFieldError(t, errors.inputData?.message)}
         disabled={isBusy}
       />
 
@@ -632,7 +639,10 @@ export function TestCaseEditor({
         {isEdit && effectiveId && (
           <button
             type="button"
-            onClick={() => setCloneDialogOpen(true)}
+            onClick={() => {
+              cloneMutation.reset();
+              setCloneDialogOpen(true);
+            }}
             disabled={isBusy || cloneMutation.isPending}
             className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50"
           >
@@ -662,7 +672,10 @@ export function TestCaseEditor({
 
       <CloneDialog
         open={cloneDialogOpen}
-        onOpenChange={setCloneDialogOpen}
+        onOpenChange={(open) => {
+          cloneMutation.reset();
+          setCloneDialogOpen(open);
+        }}
         // The CURRENT form name, not `existing.name`: after an in-session
         // create the Clone button appears but useTestCase is keyed on the
         // testCaseId PROP (undefined in create mode), so `existing` is never
@@ -671,6 +684,8 @@ export function TestCaseEditor({
           name: nameValue?.trim() || existing?.name || '',
         }).trim()}
         pending={cloneMutation.isPending}
+        error={cloneError && (cloneError.status !== null && cloneError.status < 500 ? cloneError.message : t('editor.errors.cloneFailed'))}
+        onEdit={cloneMutation.reset}
         onConfirm={onCloneConfirm}
       />
     </form>

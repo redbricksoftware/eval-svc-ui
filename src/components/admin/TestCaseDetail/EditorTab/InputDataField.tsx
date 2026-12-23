@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { JsonEditor } from '../../../shared/JsonEditor';
+import { FieldError } from '../../../shared/FieldError';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 export interface InputDataFieldProps {
   value: string;
   onChange: (value: string) => void;
+  error?: string;
   disabled?: boolean;
 }
 
-export function InputDataField({ value, onChange, disabled }: InputDataFieldProps) {
+export function InputDataField({ value, onChange, error, disabled }: InputDataFieldProps) {
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const [mode, setMode] = useState<'text' | 'json'>('text');
 
@@ -70,6 +72,7 @@ export function InputDataField({ value, onChange, disabled }: InputDataFieldProp
         <textarea
           id="inputData"
           rows={6}
+          aria-invalid={Boolean(error)}
           disabled={disabled}
           placeholder={t('inputData.placeholder')}
           value={value}
@@ -83,6 +86,7 @@ export function InputDataField({ value, onChange, disabled }: InputDataFieldProp
             .join(' ')}
         />
       )}
+      <FieldError message={error} />
     </div>
   );
 }

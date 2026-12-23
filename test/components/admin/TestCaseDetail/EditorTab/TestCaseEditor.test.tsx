@@ -20,6 +20,16 @@ const catalogResponse = {
   ],
 };
 
+/** The answer to a PATCH: merged as eval-svc does, and refused by the rules of its validateTestCaseInvariants. */
+function saved(stored: object, patch: Record<string, unknown>) {
+  const next = { ...stored, ...patch } as Record<string, unknown>;
+  const isText = next.evalType === EvalTypeENUM.RUBRIC || next.evalType === EvalTypeENUM.TEXT_CLOSE;
+  const refuse = (field: string) => HttpResponse.json({ message: `${field} does not fit ${String(next.evalType)}`, field }, { status: 422 });
+  if (isText !== ((next.expectedJson ?? null) === null)) return refuse('expectedJson');
+  if ((next.evalType === EvalTypeENUM.TEXT_CLOSE) !== ((next.expectedText ?? null) !== null)) return refuse('expectedText');
+  return HttpResponse.json(next);
+}
+
 describe('TestCaseEditor', () => {
   it('renders all required fields in create mode', () => {
     server.use(
@@ -552,7 +562,7 @@ describe('TestCaseEditor', () => {
         http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existingTestCase)),
         http.patch(`${baseUrl}/test-cases/tc-1`, async ({ request }) => {
           patchedBody = (await request.json()) as Record<string, unknown>;
-          return HttpResponse.json({ ...existingTestCase, ...patchedBody }, { status: 200 });
+          return saved(existingTestCase, patchedBody);
         }),
       );
       render(
@@ -593,7 +603,7 @@ describe('TestCaseEditor', () => {
         http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existingTestCase)),
         http.patch(`${baseUrl}/test-cases/tc-1`, async ({ request }) => {
           patchedBody = (await request.json()) as Record<string, unknown>;
-          return HttpResponse.json({ ...existingTestCase, ...patchedBody }, { status: 200 });
+          return saved(existingTestCase, patchedBody);
         }),
       );
       render(
@@ -634,7 +644,7 @@ describe('TestCaseEditor', () => {
         http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(stored)),
         http.patch(`${baseUrl}/test-cases/tc-1`, async ({ request }) => {
           patchedBody = (await request.json()) as Record<string, unknown>;
-          return HttpResponse.json({ ...stored, ...patchedBody }, { status: 200 });
+          return saved(stored, patchedBody);
         }),
       );
       render(
@@ -716,7 +726,7 @@ describe('TestCaseEditor', () => {
         http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(judgeCase)),
         http.patch(`${baseUrl}/test-cases/tc-1`, async ({ request }) => {
           patchedBody = (await request.json()) as Record<string, unknown>;
-          return HttpResponse.json({ ...judgeCase, ...patchedBody }, { status: 200 });
+          return saved(judgeCase, patchedBody);
         }),
       );
       render(
@@ -761,7 +771,7 @@ describe('TestCaseEditor', () => {
         http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(rubricCase)),
         http.patch(`${baseUrl}/test-cases/tc-1`, async ({ request }) => {
           patchedBody = (await request.json()) as Record<string, unknown>;
-          return HttpResponse.json({ ...rubricCase, ...patchedBody }, { status: 200 });
+          return saved(rubricCase, patchedBody);
         }),
       );
       render(
@@ -1153,7 +1163,7 @@ describe('TestCaseEditor', () => {
       http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existingTestCase)),
       http.patch(`${baseUrl}/test-cases/tc-1`, () =>
         HttpResponse.json(
-          { message: 'Description is too long', field: 'description' },
+          { message: 'Too many tags', field: 'tags' },
           { status: 422 },
         ),
       ),
@@ -1167,10 +1177,10 @@ describe('TestCaseEditor', () => {
     await userEvent.type(nameInput, '-edited');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    // 'description' is a valid schema key but renders no <FieldError>, so a
+    // 'tags' is a valid schema key but renders no <FieldError>, so a
     // schema-key whitelist would swallow this. It must reach the global banner.
     const banner = await screen.findByTestId('global-error');
-    expect(banner).toHaveTextContent('Description is too long');
+    expect(banner).toHaveTextContent('Too many tags');
   });
 
   // testcaseedit-1-4: the create branch of Save & Run reported the plain
@@ -1234,5 +1244,70 @@ describe('TestCaseEditor', () => {
       resolveClone!(HttpResponse.json({ ...existingTestCase, id: 'tc-2', name: 'My Clone' }));
     });
     await waitFor(() => expect(saveBtn).not.toBeDisabled());
+  });
+
+  async function openEditor(stored: object = existingTestCase, props: Partial<React.ComponentProps<typeof TestCaseEditor>> = {}) {
+    const patches: Record<string, unknown>[] = [];
+    server.use(
+      http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+      http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(stored)),
+      http.patch(`${baseUrl}/test-cases/tc-1`, async ({ request }) => {
+        const patch = (await request.json()) as Record<string, unknown>;
+        patches.push(patch);
+        return saved(stored, patch);
+      }),
+    );
+    render(<TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={vi.fn()} {...props} />, { wrapper: makeWrapper() });
+    await screen.findByDisplayValue('existing');
+    return patches;
+  }
+
+  it('clears the gold reference when a text eval becomes a JSON eval, which eval-svc demands (eval-svc-ui-002-02)', async () => {
+    const patches = await openEditor({ ...existingTestCase, evalType: EvalTypeENUM.TEXT_CLOSE, expectedText: 'gold' });
+    fireEvent.click(screen.getByRole('radio', { name: /^JSON Exact:/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(patches).toHaveLength(1));
+    expect(patches[0]).toMatchObject({ expectedText: null, expectedJson: { foo: 'bar' } });
+    expect(await screen.findByText(/^Saved/)).toBeInTheDocument();
+  });
+
+  it('counts a change of the input data as unsaved (eval-svc-ui-001-06, eval-svc-ui-002-04)', async () => {
+    const onDirtyChange = vi.fn();
+    await openEditor(existingTestCase, { onDirtyChange });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    fireEvent.change(screen.getByRole('textbox', { name: /^input data/i }), { target: { value: 'new data' } });
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
+  });
+
+  it('says which field is too long to be saved (eval-svc-ui-002-05)', async () => {
+    const patches = await openEditor();
+    fireEvent.change(screen.getByLabelText(/^description/i), { target: { value: 'd'.repeat(2001) } });
+    fireEvent.change(screen.getByRole('textbox', { name: /^input data/i }), { target: { value: 'd'.repeat(50001) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('The description can have at most 2,000 characters')).toBeInTheDocument();
+    expect(screen.getByText('Input data can have at most 50,000 characters')).toBeInTheDocument();
+    expect(patches).toHaveLength(0);
+  });
+
+  it('says that nothing was saved when the refused field shows no error of its own (eval-svc-ui-002-05)', async () => {
+    const patches = await openEditor({ ...existingTestCase, tags: [5] });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByTestId('global-error')).toHaveTextContent('Some values are not valid, so nothing was saved.');
+    expect(patches).toHaveLength(0);
+  });
+
+  it('shows in the dialog why the copy was not made, and forgets it when opened again (eval-svc-ui-001-08)', async () => {
+    await openEditor();
+    server.use(http.post(`${baseUrl}/test-cases/tc-1/clone`, () => HttpResponse.json({ message: 'That name is taken' }, { status: 409 })));
+    fireEvent.click(screen.getByRole('button', { name: 'Clone' }));
+    fireEvent.click(await screen.findByTestId('clone-confirm'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That name is taken');
+    expect(screen.getByTestId('clone-name-input')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('clone-cancel'));
+    await waitFor(() => expect(screen.queryByTestId('clone-name-input')).toBeNull());
+    expect(screen.queryByText('That name is taken')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clone' }));
+    await screen.findByTestId('clone-name-input');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { ExpectedJsonField } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/ExpectedJsonField';
 import type { TestCaseEditForm } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/test-case-zod-schema';
@@ -128,5 +128,19 @@ describe('ExpectedJsonField', () => {
     // The displayed value stays exactly as typed — not pretty-printed to
     // `{\n  "a": 1\n}`.
     expect(editor.value).toBe('{"a":1}');
+  });
+
+  it('keeps expected JSON that has a "target" key as it is (eval-svc-ui-001-02)', () => {
+    const onValue = vi.fn();
+    function Form() {
+      const { control, setError, clearErrors, formState: { errors } } = useForm<TestCaseEditForm>({ defaultValues: { evalType: EvalTypeENUM.JSON_EXACT } });
+      const value = useWatch({ control, name: 'expectedJson' });
+      useEffect(() => onValue(value), [value]);
+      return <ExpectedJsonField control={control} errors={errors} evalType={EvalTypeENUM.JSON_EXACT} setError={setError} clearErrors={clearErrors} />;
+    }
+    render(<Form />);
+    const json = { target: { value: 'Berlin' }, type: 'move' };
+    fireEvent.change(screen.getByTestId('json-editor'), { target: { value: JSON.stringify(json) } });
+    expect(onValue).toHaveBeenLastCalledWith(json);
   });
 });

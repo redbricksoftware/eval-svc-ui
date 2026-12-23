@@ -82,4 +82,21 @@ describe('CloneDialog', () => {
     );
     expect(screen.getByTestId('clone-name-input')).toHaveValue('Second (copy)');
   });
+
+  it('does not clone on Enter on Cancel (eval-svc-ui-001-04)', () => {
+    const { onConfirm } = renderDialog();
+    fireEvent.keyDown(screen.getByTestId('clone-cancel'), { key: 'Enter' });
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('shows why it failed, until the name is changed, and takes no name eval-svc refuses (eval-svc-ui-001-08)', () => {
+    const onEdit = vi.fn();
+    renderDialog({ error: 'That name is taken', onEdit, defaultName: 'x'.repeat(210) });
+    expect(screen.getByRole('alert')).toHaveTextContent('That name is taken');
+    const input = screen.getByTestId('clone-name-input');
+    expect(input).toHaveValue('x'.repeat(200));
+    expect(input).toHaveAttribute('maxlength', '200');
+    fireEvent.change(input, { target: { value: 'Another' } });
+    expect(onEdit).toHaveBeenCalled();
+  });
 });
