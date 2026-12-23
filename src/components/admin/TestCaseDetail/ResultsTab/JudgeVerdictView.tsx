@@ -5,6 +5,8 @@ import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 export interface JudgeVerdict {
   equivalent: boolean;
   reasoning: string;
+  /** The judge could not be asked: `equivalent` says nothing then. */
+  unavailable?: boolean;
 }
 
 export interface JudgeVerdictViewProps {
@@ -16,8 +18,8 @@ export interface JudgeVerdictViewProps {
 export function JudgeVerdictView({ verdict, judgeModel, errorCode }: JudgeVerdictViewProps) {
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
 
-  if (verdict === null || verdict === undefined) {
-    const isUnavailable = errorCode === EvalErrorCodeENUM.JUDGE_UNAVAILABLE;
+  const isUnavailable = verdict?.unavailable === true || errorCode === EvalErrorCodeENUM.JUDGE_UNAVAILABLE;
+  if (verdict === null || verdict === undefined || isUnavailable) {
     return (
       <div className="rounded-md border border-gray-200 bg-gray-50 px-4 py-3">
         <p className="text-sm text-gray-400">

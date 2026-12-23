@@ -586,4 +586,30 @@ describe('RunResultsView row list semantics', () => {
     const list = await screen.findByRole('list', { name: /Model results/i });
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
   });
+
+  it('keeps the results on the page when a later refresh fails, and says so (eval-svc-ui-003-05)', async () => {
+    const user = userEvent.setup();
+    const qc = makeQueryClient();
+    let isDown = false;
+    const orDown = (body: object) => (isDown ? HttpResponse.json({ message: 'boom' }, { status: 500 }) : HttpResponse.json(body));
+    server.use(
+      http.get(`${baseUrl}/runs/${RUN_ID}`, () => orDown(mockRun)),
+      http.get(`${baseUrl}/runs/${RUN_ID}/cells`, () => orDown({ items: mockCells, nextCursor: null })),
+      http.get(`${baseUrl}/runs/${RUN_ID}/events`, () => new Response('', { status: 200 })),
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}`, () => HttpResponse.json(mockTestCase)),
+      http.get(`${baseUrl}/test-cases/${TEST_CASE_ID}/runs/latest`, () => HttpResponse.json(mockRun)),
+    );
+    render(<RunResultsView runId={RUN_ID} testCaseId={TEST_CASE_ID} />, { wrapper: makeWrapper({ queryClient: qc }) });
+    await screen.findByText('gpt-4o');
+
+    isDown = true;
+    await act(() => qc.invalidateQueries({ queryKey: ['evalSvc', 'runs', RUN_ID] }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not refresh/i);
+    expect(screen.getByText('gpt-4o')).toBeInTheDocument();
+    expect(screen.getByText('Completed')).toBeInTheDocument();
+
+    isDown = false;
+    await user.click(screen.getByRole('button', { name: /Retry/i }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
 });
