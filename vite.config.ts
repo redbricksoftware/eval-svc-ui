@@ -28,6 +28,7 @@ export default defineConfig({
       entry: {
         index: resolve(__dirname, 'src/index.ts'),
         hooks: resolve(__dirname, 'src/hooks.ts'),
+        provider: resolve(__dirname, 'src/provider/index.ts'),
       },
       formats: ['es'],
       fileName: (_format, entryName) => `${entryName}.js`,

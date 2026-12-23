@@ -21,6 +21,11 @@ export interface EvalSvcConfig {
   intlLocale?: string;
 }
 
+// The prefix too: `new URL` alone also takes "http:host".
+function isAbsoluteHttpUrl(value: unknown): boolean {
+  return typeof value === 'string' && /^https?:\/\//.test(value) && URL.canParse(value);
+}
+
 /**
  * Validate an EvalSvcConfig at provider mount so a malformed config fails
  * loudly up-front instead of lazily on the first request. Throws an Error with
@@ -31,42 +36,13 @@ export function validateEvalSvcConfig(config: EvalSvcConfig): void {
     throw new Error('EvalSvcConfig is required');
   }
 
-  // baseURL must be an absolute http(s) URL — a relative path silently breaks
-  // server-side rendering and cross-origin auth assumptions.
-  //
-  // Type check first: the most common mistake is omitting baseURL entirely (or
-  // passing a non-string), which would otherwise throw a raw
-  // `TypeError: Cannot read properties of undefined (reading 'startsWith')` and
-  // defeat the fail-loud contract (finding 03-F1).
-  if (typeof config.baseURL !== 'string') {
+  // An absolute http(s) URL, or a path from the root of the host's own origin (a host that serves
+  // svc under its own address has no other, eval-svc-ui-005-02). "//host" and "/\\host" are other hosts.
+  const { baseURL } = config;
+  const isRootPath = typeof baseURL === 'string' && /^\/(?![/\\])/.test(baseURL);
+  if (!isRootPath && !isAbsoluteHttpUrl(baseURL)) {
     throw new Error(
-      `EvalSvcConfig.baseURL must be an absolute http(s) URL, got: ${String(config.baseURL)}`,
-    );
-  }
-
-  // String check next: in jsdom/Node, `new URL('/api', 'http://localhost')` would
-  // succeed and produce `http:` protocol, masking the relative-path problem.
-  // The explicit startsWith guard is environment-agnostic and fires before URL
-  // parsing, so jsdom test environments cannot smuggle a relative URL through.
-  if (
-    !config.baseURL.startsWith('http://') &&
-    !config.baseURL.startsWith('https://')
-  ) {
-    throw new Error(
-      `EvalSvcConfig.baseURL must be an absolute http(s) URL, got: ${String(config.baseURL)}`,
-    );
-  }
-  let parsed: URL;
-  try {
-    parsed = new URL(config.baseURL);
-  } catch {
-    throw new Error(
-      `EvalSvcConfig.baseURL must be an absolute http(s) URL, got: ${String(config.baseURL)}`,
-    );
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error(
-      `EvalSvcConfig.baseURL must use http or https, got protocol: ${parsed.protocol}`,
+      `EvalSvcConfig.baseURL must be an absolute http(s) URL or a path that starts with "/", got: ${String(baseURL)}`,
     );
   }
 
