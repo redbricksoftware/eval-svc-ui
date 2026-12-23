@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router';
 import { makeQueryClient, makeWrapper, TEST_CONFIG } from '../../test-utils';
 import { EvalSvcProvider } from '../../../src/provider/EvalSvcProvider';
 import { TestCaseDetailPage } from '../../../src/components/admin/TestCaseDetail/TestCaseDetailPage';
@@ -31,11 +31,13 @@ vi.mock('../../../src/components/admin/TestCaseDetail/EditorTab/index', () => {
     testCaseId,
     mode,
     onSaveAndRun,
+    onCloneSuccess,
     onDirtyChange,
   }: {
     testCaseId: string | undefined;
     mode: string;
     onSaveAndRun: (runId: string, tcId: string) => void;
+    onCloneSuccess?: (id: string) => void;
     onDirtyChange?: (dirty: boolean) => void;
   }) => {
     const [draft, setDraft] = React.useState('');
@@ -49,6 +51,9 @@ vi.mock('../../../src/components/admin/TestCaseDetail/EditorTab/index', () => {
         />
         <button type="button" onClick={() => onSaveAndRun('run-from-save', testCaseId ?? 'new-id')}>
           Trigger save and run
+        </button>
+        <button type="button" onClick={() => onCloneSuccess?.('tc2')}>
+          Trigger clone
         </button>
         <button
           type="button"
@@ -330,5 +335,50 @@ describe('TestCaseDetailPage', () => {
       fireEvent.click(screen.getByTestId('editor-make-clean'));
       expect(onDirtyChange).toHaveBeenLastCalledWith(false);
     });
+
+    function renderAt(entry: string) {
+      const Page = () => {
+        const { id } = useParams();
+        const { search } = useLocation();
+        return <><p data-testid="at">{id}{search}</p><TestCaseDetailPage key={id} testCaseId={id} /></>;
+      };
+      return render(
+        <EvalSvcProvider config={TEST_CONFIG} queryClient={makeQueryClient()}>
+          <MemoryRouter initialEntries={[entry]}>
+            <Routes><Route path="/admin/eval/:id" element={<Page />} /></Routes>
+          </MemoryRouter>
+        </EvalSvcProvider>,
+      );
+    }
+
+    it('opens the copy after a clone (eval-svc-ui-003-04)', () => {
+      renderAt('/admin/eval/tc1?tab=editor');
+      fireEvent.click(screen.getByText('Trigger clone'));
+      expect(screen.getByTestId('at')).toHaveTextContent('tc2?tab=editor');
+    });
+
+    it('offers the copy, and keeps unsaved changes until they are given up (eval-svc-ui-003-04)', () => {
+      renderAt('/admin/eval/tc1?tab=editor');
+      fireEvent.click(screen.getByTestId('editor-make-dirty'));
+      fireEvent.click(screen.getByText('Trigger clone'));
+      expect(screen.getByTestId('at')).toHaveTextContent('tc1?tab=editor');
+      fireEvent.click(screen.getByRole('link', { name: 'Open the copy' }));
+      expect(screen.getByTestId('at')).toHaveTextContent('tc1?tab=editor');
+      fireEvent.click(screen.getByTestId('discard-confirm'));
+      expect(screen.getByTestId('at')).toHaveTextContent('tc2?tab=editor');
+    });
+
+    it('shows the editor, and no blank page, for ?tab=results without a run (eval-svc-ui-003-02)', () => {
+      mockUseLatestRun.mockReturnValue({ data: null, isLoading: false, isFetching: false });
+      renderAt('/admin/eval/tc1?tab=results');
+      expect(screen.getByRole('tab', { name: /editor/i })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('waits when "no run" is only what it remembers (eval-svc-ui-003-02)', () => {
+      mockUseLatestRun.mockReturnValue({ data: null, isLoading: false, isFetching: true });
+      renderAt('/admin/eval/tc1?tab=results');
+      expect(screen.getByRole('tab', { name: /results/i })).toHaveAttribute('aria-selected', 'true');
+    });
+
   });
 });

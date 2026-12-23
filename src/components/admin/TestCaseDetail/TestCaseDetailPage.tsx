@@ -17,6 +17,8 @@ type ActiveTab = 'editor' | 'results' | 'history';
 // click for the less-frequent "I need to change this test case" workflow.
 const TAB_IDS: ActiveTab[] = ['results', 'editor', 'history'];
 
+const pathOfCopy = (id: string) => `../${encodeURIComponent(id)}?tab=editor`;
+
 export interface TestCaseDetailPageProps {
   testCaseId: string | undefined;
   mode?: 'create' | 'edit';
@@ -58,35 +60,40 @@ export function TestCaseDetailPage({
   // a word. Mirrors web/'s "beforeunload PLUS a router-level block" convention
   // (CLAUDE.md) at the level a component library can reach.
   const [editorDirty, setEditorDirty] = useState(false);
-  const [discardPromptOpen, setDiscardPromptOpen] = useState(false);
+  /** Where the person wants to go, while they are asked about their unsaved changes. */
+  const [askedTo, setAskedTo] = useState<string | null>(null);
+  /** The copy that was made while the form had unsaved changes. */
+  const [copyId, setCopyId] = useState<string | null>(null);
 
   function handleEditorDirtyChange(dirty: boolean) {
     setEditorDirty(dirty);
     onDirtyChange?.(dirty);
   }
 
-  function handleBackClick(e: React.MouseEvent<HTMLAnchorElement>) {
+  function askBeforeLeaving(e: React.MouseEvent<HTMLAnchorElement>, to: string) {
     if (!editorDirty) return;
     e.preventDefault();
-    setDiscardPromptOpen(true);
+    setAskedTo(to);
+  }
+
+  function handleCloned(id: string) {
+    if (editorDirty) setCopyId(id);
+    else navigate(pathOfCopy(id), { relative: 'path' });
   }
 
   function confirmDiscardAndLeave() {
-    setDiscardPromptOpen(false);
-    navigate('..', { relative: 'path' });
+    setAskedTo(null);
+    if (askedTo) navigate(askedTo, { relative: 'path' });
   }
 
-  // Whether the user has explicitly chosen a tab (via ?tab= at mount or a click).
-  // State (not a ref) so the auto-correct condition below can be read during render.
-  const [userPickedTab, setUserPickedTab] = useState(tabParam !== null);
-
-  const { data: latestRun, isLoading: latestRunLoading } =
+  const { data: latestRun, isLoading: latestRunLoading, isFetching: latestRunFetching } =
     useLatestRunForTestCase(testCaseId ?? '');
   const latestRunId = latestRun?.id ?? null;
   // Loaded vs loading: latestRun === undefined means the query is still
   // resolving; null means it resolved to "no runs exist for this test case."
   // The auto-correct only fires once we KNOW the answer.
-  const runsQueryResolved = !latestRunLoading;
+  // A remembered "no runs" is asked again after a run was started from the list.
+  const runsQueryResolved = !latestRunLoading && !(latestRun === null && latestRunFetching);
   const isLiveRun =
     latestRun?.status === EvalRunStatusENUM.RUNNING ||
     latestRun?.status === EvalRunStatusENUM.PENDING;
@@ -100,7 +107,6 @@ export function TestCaseDetailPage({
   const hasAnyRuns = (historyData?.pages.flatMap((p) => p.items).length ?? 0) > 0;
 
   function setActiveTab(tab: ActiveTab) {
-    setUserPickedTab(true);
     setActiveTabState(tab);
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -126,7 +132,7 @@ export function TestCaseDetailPage({
   }
 
   // B1: Results disabled in create mode, or in edit mode when no run exists yet
-  const resultsDisabled = resolvedMode === 'create' || latestRunId === null;
+  const resultsDisabled = resolvedMode === 'create' || (latestRunId === null && activeRunId === null);
   // B1: History disabled in create mode, or in edit mode when no runs at all
   const historyDisabled = resolvedMode === 'create' || !hasAnyRuns;
 
@@ -134,13 +140,12 @@ export function TestCaseDetailPage({
   // test case with no runs starts on Results (initialDefault), but Results
   // would render an empty panel. Once the runs query RESOLVES (not just
   // initial loading state) and confirms no runs exist, snap to Editor.
-  // Only fires when the user hasn't explicitly chosen a tab via URL or click.
+  // Also for ?tab=results: that panel would be blank (eval-svc-ui-003-02).
   //
   // React's "adjust state during render" pattern (not an effect): the branch
   // converges because it sets activeTab to 'editor', after which the
   // `activeTab === 'results'` guard is false on the immediate re-render.
   if (
-    !userPickedTab &&
     runsQueryResolved &&
     activeTab === 'results' &&
     resultsDisabled
@@ -191,7 +196,7 @@ export function TestCaseDetailPage({
         <Link
           to=".."
           relative="path"
-          onClick={handleBackClick}
+          onClick={(e) => askBeforeLeaving(e, '..')}
           className="mr-4 text-sm text-gray-500 hover:text-gray-800 focus-visible:outline-2 focus-visible:outline-blue-500 shrink-0"
           aria-label={t('detail.backToListAria')}
         >
@@ -238,6 +243,15 @@ export function TestCaseDetailPage({
         </div>
       </div>
 
+      {copyId && (
+        <p role="status" className="border-b border-green-200 bg-green-50 px-6 py-2 text-sm text-green-800">
+          {t('detail.copyCreated')}{' '}
+          <Link to={pathOfCopy(copyId)} relative="path" onClick={(e) => askBeforeLeaving(e, pathOfCopy(copyId))} className="underline">
+            {t('detail.openCopy')}
+          </Link>
+        </p>
+      )}
+
       {/* Tab panels */}
       <div className="flex-1 overflow-auto">
         <div
@@ -254,6 +268,7 @@ export function TestCaseDetailPage({
             testCaseId={testCaseId}
             mode={resolvedMode}
             onSaveAndRun={handleSaveAndRun}
+            onCloneSuccess={handleCloned}
             onDirtyChange={handleEditorDirtyChange}
           />
         </div>
@@ -287,8 +302,8 @@ export function TestCaseDetailPage({
       </div>
 
       <ConfirmDiscardDialog
-        open={discardPromptOpen}
-        onOpenChange={setDiscardPromptOpen}
+        open={askedTo !== null}
+        onOpenChange={(open) => { if (!open) setAskedTo(null); }}
         onConfirm={confirmDiscardAndLeave}
       />
     </div>
