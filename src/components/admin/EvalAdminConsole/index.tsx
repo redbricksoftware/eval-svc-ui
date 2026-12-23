@@ -26,7 +26,8 @@ export interface EvalAdminConsoleProps {
 
 function DetailPageWrapper({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { id } = useParams<{ id: string }>();
-  return <TestCaseDetailPage testCaseId={id} onDirtyChange={onDirtyChange} />;
+  // By id: the form is filled once, and the chosen run belongs to one test case.
+  return <TestCaseDetailPage key={id} testCaseId={id} onDirtyChange={onDirtyChange} />;
 }
 
 function EvalAdminConsoleInner({ requirePermission }: EvalAdminConsoleProps) {
