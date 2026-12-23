@@ -270,7 +270,8 @@
     "missingKeys": "Missing keys:",
     "extraKeys": "Extra keys:",
     "diffPaths": "Value differences:",
-    "noDiff": "No differences detected"
+    "noDiff": "No differences detected",
+    "truncated": "A long list was not compared in full: an element may be shown against one that is not the most similar."
   },
   "history": {
     "columns": {
