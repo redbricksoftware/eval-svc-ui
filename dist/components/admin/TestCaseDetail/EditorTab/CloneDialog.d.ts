@@ -4,6 +4,10 @@ export interface CloneDialogProps {
     onOpenChange: (open: boolean) => void;
     defaultName: string;
     pending?: boolean;
+    /** Why the last attempt failed. */
+    error?: string | null;
+    /** The name was changed, so `error` is of the past. */
+    onEdit?: () => void;
     onConfirm: (name: string) => void;
 }
 /**
@@ -11,5 +15,5 @@ export interface CloneDialogProps {
  * untranslatable, unstylable `window.prompt()` previously used. Built on the
  * existing @radix-ui/react-dialog peer dependency for focus trapping + a11y.
  */
-export declare function CloneDialog({ open, onOpenChange, defaultName, pending, onConfirm, }: CloneDialogProps): React.JSX.Element;
+export declare function CloneDialog({ open, onOpenChange, defaultName, pending, error, onEdit, onConfirm, }: CloneDialogProps): React.JSX.Element;
 //# sourceMappingURL=CloneDialog.d.ts.map

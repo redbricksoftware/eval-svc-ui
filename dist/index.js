@@ -1,529 +1,18 @@
-import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import { QueryClient, QueryClientContext, QueryClientProvider } from "@tanstack/react-query";
 import axios from "axios";
-import { _ as useTestCase, a as useAddCellAndRun, b as EvalSvcContext, c as useLatestRunsForTestCases, d as useRunCells, f as useRun, g as useCreateTestCase, h as useUpdateTestCase, i as useCatalogModels, l as useLatestRunForTestCase, m as useDeleteTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useCloneTestCase, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunHistory, v as useTestCases, x as useEvalSvc, y as cacheKeys } from "./hooks-BkcThV8L.js";
-import i18next from "i18next";
-import { Fragment, jsx, jsxs } from "react/jsx-runtime";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { json, jsonParseLinter } from "@codemirror/lang-json";
 import { linter } from "@codemirror/lint";
+import { Fragment, jsx, jsxs } from "react/jsx-runtime";
+import i18next from "i18next";
+import { i as registerEvalSvcI18n, n as EVAL_SVC_I18N_NS, r as evalSvcEnResources, t as EvalSvcProvider } from "./provider-fgGLAH72.js";
 import { useTranslation } from "react-i18next";
 import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import * as Dialog from "@radix-ui/react-dialog";
+import { n as useEvalSvc } from "./evalSvcContext-DXna1gjv.js";
+import { _ as useTestCase, a as useAddCellAndRun, b as cacheKeys, c as useLatestRunsForTestCases, d as useRunCells, f as useRun, g as useCreateTestCase, h as useUpdateTestCase, i as useCatalogModels, l as useLatestRunForTestCase, m as useDeleteTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useCloneTestCase, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunHistory, v as useTestCasePages, y as useTestCases } from "./hooks-J0Kkqab9.js";
 import { Controller, appendErrors, get, set, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
-// src/provider/config.ts
-/**
-* Validate an EvalSvcConfig at provider mount so a malformed config fails
-* loudly up-front instead of lazily on the first request. Throws an Error with
-* a descriptive message; returns nothing on success.
-*/
-function validateEvalSvcConfig(config) {
-	if (!config || typeof config !== "object") throw new Error("EvalSvcConfig is required");
-	if (typeof config.baseURL !== "string") throw new Error(`EvalSvcConfig.baseURL must be an absolute http(s) URL, got: ${String(config.baseURL)}`);
-	if (!config.baseURL.startsWith("http://") && !config.baseURL.startsWith("https://")) throw new Error(`EvalSvcConfig.baseURL must be an absolute http(s) URL, got: ${String(config.baseURL)}`);
-	let parsed;
-	try {
-		parsed = new URL(config.baseURL);
-	} catch {
-		throw new Error(`EvalSvcConfig.baseURL must be an absolute http(s) URL, got: ${String(config.baseURL)}`);
-	}
-	if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error(`EvalSvcConfig.baseURL must use http or https, got protocol: ${parsed.protocol}`);
-	if (config.auth?.mode === "header" && typeof config.auth.getHeaders !== "function") throw new Error("EvalSvcConfig.auth.mode 'header' requires a getHeaders function");
-}
-// src/errors/scrubError.ts
-var REDACTED = "[redacted]";
-/**
-* Header names whose values may carry the caller's credentials. In `header` auth
-* mode the request interceptor (provider/http.ts) injects the host-supplied auth
-* header onto every request, and cookies / API keys can ride along too. Matched
-* case-insensitively.
-*/
-var SENSITIVE_HEADERS = /* @__PURE__ */ new Set([
-	"authorization",
-	"proxy-authorization",
-	"cookie",
-	"set-cookie",
-	"x-access-token",
-	"x-api-key",
-	"x-auth-token"
-]);
-function redactHeaders(headers) {
-	if (!headers || typeof headers !== "object") return headers;
-	const source = headers;
-	const out = {};
-	for (const key of Object.keys(source)) out[key] = SENSITIVE_HEADERS.has(key.toLowerCase()) ? REDACTED : source[key];
-	return out;
-}
-function redactConfig(config) {
-	if (!config || typeof config !== "object") return config;
-	const c = config;
-	return {
-		...c,
-		headers: redactHeaders(c.headers),
-		data: c.data === void 0 ? void 0 : REDACTED,
-		auth: c.auth === void 0 ? void 0 : REDACTED
-	};
-}
-/**
-* Return a structural clone of an error whose credential-bearing fields
-* (injected request headers, request body, HTTP basic-auth) are redacted, so it
-* is safe to hand to a host `onError` sink that may serialize it to logs or
-* telemetry (Sentry, Datadog, console). Non-axios rejections are returned
-* unchanged — they never carry credentials this library injected.
-*
-* The original error is NOT mutated: call sites still reject and read the raw
-* error via parseEvalSvcError; only the copy handed to `onError` is scrubbed.
-*/
-function scrubError(err) {
-	if (!axios.isAxiosError(err)) return err;
-	const scrubbed = Object.assign(Object.create(Object.getPrototypeOf(err)), err);
-	scrubbed.config = redactConfig(err.config);
-	if (err.response) scrubbed.response = {
-		...err.response,
-		config: redactConfig(err.response.config),
-		request: void 0
-	};
-	scrubbed.request = void 0;
-	return scrubbed;
-}
-// src/provider/http.ts
-function createHttpClient(getConfig) {
-	const initial = getConfig();
-	const client = axios.create({
-		baseURL: initial.baseURL,
-		withCredentials: initial.auth.mode === "cookie",
-		timeout: 15e3
-	});
-	client.interceptors.request.use(async (req) => {
-		const auth = getConfig().auth;
-		if (auth.mode === "header") {
-			const headers = await auth.getHeaders();
-			for (const [k, v] of Object.entries(headers)) req.headers.set(k, v);
-		}
-		return req;
-	});
-	client.interceptors.response.use((res) => res, (err) => {
-		const status = err?.response?.status;
-		if (status === void 0 || status >= 500) getConfig().onError?.(scrubError(err));
-		return Promise.reject(err);
-	});
-	return client;
-}
-var evalSvc_en_default = {
-	console: {
-		"tabs": {
-			"testCases": "Test Cases",
-			"settings": "Settings"
-		},
-		"navAriaLabel": "Eval admin navigation"
-	},
-	list: {
-		"pageTitle": "Test Cases",
-		"newButton": "+ New Test Case",
-		"filters": {
-			"searchPlaceholder": "Search by name…",
-			"evalTypeAll": "All eval types",
-			"tagsPlaceholder": "Tags (comma-separated)",
-			"enabledOnly": "Enabled only"
-		},
-		"loadMore": "Load more",
-		"empty": {
-			"heading": "No test cases yet.",
-			"cta": "Create your first."
-		},
-		"loading": "Loading…",
-		"error": "Failed to load test cases."
-	},
-	table: {
-		"columns": {
-			"name": "Name",
-			"evalType": "Eval Type",
-			"models": "Models",
-			"tags": "Tags",
-			"lastResult": "Last Result",
-			"enabled": "Status",
-			"actions": "Actions"
-		},
-		"actions": {
-			"open": "Open",
-			"run": "Run"
-		},
-		"openAria": "Open {{name}}",
-		"runAria": "Run {{name}}",
-		"enabled": "Enabled",
-		"disabled": "Disabled"
-	},
-	modelsChips: { "overflowLabel": "+{{n}}" },
-	lastResult: {
-		"loading": "…",
-		"noRuns": "—",
-		"noRunsAria": "no runs",
-		"running": "running…",
-		"pending": "pending…",
-		"failed": "FAILED",
-		"runStatusAria": "run {{status}}",
-		"runFailedAria": "run failed",
-		"passedAria": "{{passed}} of {{total}} passed"
-	},
-	detail: {
-		"tabs": {
-			"editor": "Editor",
-			"results": "Results",
-			"history": "History"
-		},
-		"backToList": "← Back to list",
-		"backToListAria": "Back to test cases list",
-		"liveLabel": "live",
-		"tablistAria": "Test case detail tabs"
-	},
-	editor: {
-		"labels": {
-			"name": "Name",
-			"description": "Description",
-			"systemPrompt": "System Prompt",
-			"userPrompt": "User Prompt",
-			"evalType": "Eval Type",
-			"tags": "Tags",
-			"enabled": "Enabled"
-		},
-		"placeholders": {
-			"name": "e.g. billing-invoice-extraction-v1",
-			"description": "Optional description of what this test case evaluates",
-			"systemPrompt": "Instructions for the model under test…",
-			"userPrompt": "The user message the model will receive…",
-			"tags": "comma-separated tags, e.g. billing, invoice"
-		},
-		"buttons": {
-			"cancel": "Cancel",
-			"clone": "Clone",
-			"save": "Save",
-			"saveAndRun": "Save & Run"
-		},
-		"errors": {
-			"saveFailed": "Save failed. Please try again.",
-			"saveAndRunFailed": "Save & Run failed. Please try again.",
-			"cloneFailed": "Clone failed. Please enter a name for the copy.",
-			"savedButRunFailed": "Test case saved, but the run failed to start. Use Save & Run to retry.",
-			"loadFailed": "Couldn't load this test case."
-		},
-		"status": {
-			"unsaved": "Unsaved changes",
-			"saving": "Saving…",
-			"saved": "Saved"
-		},
-		"beforeUnloadPrompt": "You have unsaved changes. Leave anyway?",
-		"loading": "Loading…",
-		"retry": "Retry"
-	},
-	evalTypePicker: {
-		"evalTypeLabel": "Eval type",
-		"optionAria": "{{label}}: {{description}}",
-		"labels": {
-			"JSON_EXACT": "JSON Exact",
-			"JSON_SCHEMA_ONLY": "Schema Only",
-			"JSON_REQUIRED_EXACT": "Required Exact",
-			"JSON_REQUIRED_CLOSE": "Required Close",
-			"JSON_EXACT_SHAPE_CLOSE": "Exact Shape Close",
-			"RUBRIC": "Rubric",
-			"TEXT_CLOSE": "Text Close"
-		},
-		"descriptions": {
-			"JSON_EXACT": "Deep-equal comparison, no extras or missing",
-			"JSON_SCHEMA_ONLY": "Key-set equality (recursive), no extras",
-			"JSON_REQUIRED_EXACT": "Required keys with exact values, extras allowed",
-			"JSON_REQUIRED_CLOSE": "Required keys present + judge compares values",
-			"JSON_EXACT_SHAPE_CLOSE": "Shape matches + judge compares values",
-			"RUBRIC": "Judge grades text output against the eval prompt's requirements",
-			"TEXT_CLOSE": "Judge compares text output to a gold reference"
-		}
-	},
-	expectedJson: {
-		"label": "Expected JSON",
-		"optional": "(not used for text eval modes)",
-		"agentHelper": "Expected JSON does not apply to Rubric or Text Close evals. Leave this empty."
-	},
-	evalPrompt: {
-		"label": "Eval Prompt",
-		"optional": "(optional)",
-		"placeholder": "Describe how the judge should compare the expected and actual output. E.g. \"Consider minor date formatting differences as equivalent.\"",
-		"optionalPlaceholder": "Optional extra criteria for the judge, on top of the gold reference. E.g. \"The greeting must address the customer by name.\""
-	},
-	expectedText: {
-		"label": "Gold Reference",
-		"helper": "Used only for Text Close evals. The judge compares the model's text output to this expected answer.",
-		"placeholder": "The expected answer the output is judged against — e.g. \"Smith, Jane\", or a sample welcome email."
-	},
-	inputData: {
-		"label": "Input Data",
-		"toggleText": "Text",
-		"toggleJson": "JSON",
-		"placeholder": "Enter the input payload the model will receive…",
-		"formatGroupAria": "Input data format"
-	},
-	modelsPicker: {
-		"label": "Models",
-		"required": "*",
-		"addModel": "+ Add model",
-		"removeModelAria": "Remove {{provider}}/{{modelId}}",
-		"noModels": "No models available",
-		"unconfigured": "API key not configured",
-		"loading": "Loading models…",
-		"catalogError": "Couldn't load model catalog",
-		"retry": "Retry",
-		"selectModelAria": "Select model",
-		"addedTag": "✓ added",
-		"providerLabels": {
-			"ANTHROPIC": "Anthropic",
-			"OPENAI": "OpenAI",
-			"GEMINI": "Gemini",
-			"OLLAMA": "Ollama"
-		}
-	},
-	cloneDialog: {
-		"title": "Clone test case",
-		"description": "Enter a name for the copy.",
-		"nameLabel": "New name",
-		"copyOfPrefix": "Copy of {{name}}",
-		"cancel": "Cancel",
-		"confirm": "Clone"
-	},
-	discardDialog: {
-		"title": "Discard unsaved changes?",
-		"description": "This test case has edits that haven't been saved. Leaving now discards them.",
-		"cancel": "Keep editing",
-		"confirm": "Discard changes"
-	},
-	results: {
-		"rerunAll": "↻ Re-run all",
-		"runAll": "▶ Run all",
-		"runRow": "↻ Run",
-		"passedOf": "passed",
-		"failedCount": "{{n}} failed",
-		"erroredCount": "{{n}} errored",
-		"totalCost": "Total cost:",
-		"triggeredBy": "Triggered by:",
-		"startedAt": "Started:",
-		"loading": "Loading results…",
-		"waitingForCells": "Waiting for cells…",
-		"modelListAria": "Model results",
-		"notYetTested": "Not yet tested",
-		"notYetTestedHistoricalHint": "Add this model and re-run to test it.",
-		"retry": "Retry",
-		"errorLoadingRun": "Failed to load this run.",
-		"errorLoadingCells": "Failed to load the results for this run.",
-		"errorModelNotInConfig": "Save the model first, then Run.",
-		"errorDuplicateCell": "That model already has a cell on this run.",
-		"errorCellNotTerminal": "That model is still running — wait for it to finish, then re-run.",
-		"errorGeneric": "Could not start the run. Try again.",
-		"providerLabels": {
-			"ANTHROPIC": "Anthropic",
-			"OPENAI": "OpenAI",
-			"GEMINI": "Gemini",
-			"OLLAMA": "Ollama"
-		},
-		"runStatus": {
-			"PENDING": "Pending",
-			"RUNNING": "Running",
-			"COMPLETED": "Completed",
-			"ABORTED": "Aborted",
-			"FAILED": "Failed"
-		}
-	},
-	modelResult: {
-		"rerun": "↻ Re-run",
-		"expand": "Expand",
-		"collapse": "Collapse",
-		"statusLabels": {
-			"PENDING": "Pending",
-			"RUNNING": "Running",
-			"PASSED": "Passed",
-			"FAILED": "Failed",
-			"ERRORED": "Error",
-			"SKIPPED": "Skipped"
-		},
-		"unknownStatus": "Unknown",
-		"providerLabels": {
-			"ANTHROPIC": "Anthropic",
-			"OPENAI": "OpenAI",
-			"GEMINI": "Gemini",
-			"OLLAMA": "Ollama"
-		},
-		"rawOutput": "Raw model output",
-		"noRawOutput": "(no output captured)",
-		"metrics": "Metrics",
-		"statusAria": "Status: {{label}}",
-		"expandToggleAria": "{{model}} {{action}}",
-		"rerunAria": "{{rerun}} {{model}}",
-		"latencyAria": "{{label}} {{value}}",
-		"tokensAria": "tokens in: {{in}}, out: {{out}}",
-		"costAria": "cost: {{cost}}",
-		"defaultFailureCode": "FAILED",
-		"unknownErrorCode": "UNKNOWN_ERROR"
-	},
-	judgeVerdict: {
-		"equivalent": "Equivalent",
-		"notEquivalent": "Not Equivalent",
-		"judgeLabel": "Judge:",
-		"defaultJudge": "default",
-		"nullVerdict": "Judge has not run yet",
-		"judgeUnavailable": "Judge unavailable"
-	},
-	diff: {
-		"expected": "Expected",
-		"captured": "Actual",
-		"missingKeys": "Missing keys:",
-		"extraKeys": "Extra keys:",
-		"diffPaths": "Value differences:",
-		"noDiff": "No differences detected"
-	},
-	history: {
-		"columns": {
-			"startedAt": "Started",
-			"status": "Status",
-			"passedOf": "Passed",
-			"erroredCells": "Errors",
-			"totalCost": "Cost",
-			"triggeredBy": "Triggered by"
-		},
-		"empty": "No runs yet.",
-		"loadMore": "Load more",
-		"loading": "Loading…",
-		"tableAria": "Run history",
-		"rowAria": "Run started {{absolute}}",
-		"statusLabels": {
-			"PENDING": "Pending",
-			"RUNNING": "Running",
-			"COMPLETED": "Completed",
-			"FAILED": "Failed"
-		}
-	},
-	settings: {
-		"title": "Settings",
-		"judgeSection": "Judge model",
-		"apiKeysSection": "Provider API keys",
-		"ollamaSection": "Ollama",
-		"judgeProviderLabel": "Provider",
-		"judgeModelLabel": "Model ID",
-		"judgeModelRequired": "A judge model ID is required.",
-		"judgeModelPlaceholder": "claude-sonnet-5-6",
-		"ollamaUrlLabel": "Base URL",
-		"ollamaUrlPlaceholder": "http://localhost:11434",
-		"anthropicKeyLabel": "Anthropic API key",
-		"openaiKeyLabel": "OpenAI API key",
-		"geminiKeyLabel": "Gemini API key",
-		"saveButton": "Save changes",
-		"saving": "Saving…",
-		"saved": "Saved",
-		"loading": "Loading settings…",
-		"loadError": "Couldn't load settings.",
-		"retry": "Retry",
-		"keyStored": "•••••••• (stored)",
-		"keyEditing": "Enter new key",
-		"keyClear": "Clear stored key",
-		"keyClearAria": "{{action}}: {{label}}",
-		"keyMarkedForClear": "Will be cleared on Save",
-		"keyWillClearOnSave": "The stored key will be removed when you click Save.",
-		"replace": "Replace",
-		"set": "Set",
-		"cancel": "Cancel",
-		"undo": "Undo",
-		"keyHintEmpty": "Not set. Enter a key here to enable this provider.",
-		"providerHint": "The judge LLM that scores JSON_REQUIRED_CLOSE / JSON_EXACT_SHAPE_CLOSE / RUBRIC / TEXT_CLOSE cells. Switching providers takes effect immediately on the next run — no restart required.",
-		"providers": {
-			"anthropic": "Anthropic",
-			"openai": "OpenAI",
-			"gemini": "Gemini",
-			"ollamaLocal": "Ollama (local)"
-		},
-		"dash": "—"
-	},
-	validation: {
-		"nameRequired": "Name is required",
-		"systemPromptRequired": "System prompt is required",
-		"userPromptRequired": "User prompt is required",
-		"modelsRequired": "At least one model is required",
-		"expectedJsonRequiredAgent": "Expected JSON must be empty for text eval modes",
-		"evalPromptRequiredAgent": "Eval Prompt is required for Rubric mode",
-		"expectedJsonRequired": "Expected JSON is required for this eval type",
-		"expectedTextRequired": "A gold reference is required for Text Close mode",
-		"evalPromptRequired": "Eval Prompt is required for this eval mode",
-		"invalidJson": "Invalid JSON — fix before saving"
-	},
-	notAuthorized: {
-		"heading": "You do not have access to this page.",
-		"missingPermission": "Missing permission: {{permission}}"
-	},
-	runHeader: { "triggeredBySystem": "System" },
-	errorBoundary: {
-		"heading": "Eval admin failed to render — refresh to try again.",
-		"reset": "Reset"
-	}
-};
-// src/i18n/index.ts
-/**
-* The i18next namespace this component library registers its strings under.
-* Components call `useTranslation(EVAL_SVC_I18N_NS)` and key into this bundle.
-*/
-var EVAL_SVC_I18N_NS = "evalSvc";
-/**
-* English (default/fallback) resource bundle for the evalSvc namespace. Exported
-* so the host app (`web/`) can pre-register it at i18next init time if it
-* prefers eager registration over the provider-driven path below — and so tests
-* can seed a bare i18next instance with it.
-*/
-var evalSvcEnResources = evalSvc_en_default;
-/**
-* Register the evalSvc namespace bundle on the host's i18next instance.
-*
-* eval-svc-ui is a COMPONENT LIBRARY: it does NOT own / initialize an i18next
-* instance (`react-i18next` is a peerDependency). The host (`web/`) initializes
-* the singleton i18next via `initReactI18next` before first render; we attach
-* our namespace to whatever instance is passed (defaulting to the shared
-* `i18next` singleton that `react-i18next`'s `useTranslation` reads from).
-*
-* Idempotent + non-destructive: `addResourceBundle(lng, ns, res, deep=true,
-* overwrite=false)` deep-merges and never clobbers host-provided overrides, so
-* calling this on every provider mount is safe. Only the English bundle is
-* shipped here; the host supplies any additional locales for the `evalSvc`
-* namespace (mirroring how `web/` adds per-locale bundles for its own
-* namespaces).
-*/
-function registerEvalSvcI18n(instance = i18next) {
-	instance.addResourceBundle("en", EVAL_SVC_I18N_NS, evalSvcEnResources, true, false);
-}
-// src/provider/EvalSvcProvider.tsx
-function createDefaultQueryClient() {
-	return new QueryClient({ defaultOptions: {
-		queries: {
-			retry: 1,
-			staleTime: 3e4
-		},
-		mutations: { retry: 0 }
-	} });
-}
-function EvalSvcProvider({ config, queryClient, children }) {
-	registerEvalSvcI18n();
-	validateEvalSvcConfig(config);
-	const configRef = useRef(config);
-	useLayoutEffect(() => {
-		configRef.current = config;
-	});
-	const http = useMemo(() => createHttpClient(() => configRef.current), [config.baseURL, config.auth.mode]);
-	const value = useMemo(() => ({
-		config,
-		http
-	}), [config, http]);
-	const hostQueryClient = useContext(QueryClientContext);
-	const [ownQueryClient] = useState(() => queryClient ?? hostQueryClient ?? createDefaultQueryClient());
-	return /* @__PURE__ */ jsx(QueryClientProvider, {
-		client: queryClient ?? hostQueryClient ?? ownQueryClient,
-		children: /* @__PURE__ */ jsx(EvalSvcContext.Provider, {
-			value,
-			children
-		})
-	});
-}
 // src/errors/parseEvalSvcError.ts
 function parseEvalSvcError(err) {
 	if (axios.isAxiosError(err)) {
@@ -709,6 +198,21 @@ var EvalTypeENUM;
 	EvalTypeENUM["RUBRIC"] = "RUBRIC";
 	EvalTypeENUM["TEXT_CLOSE"] = "TEXT_CLOSE";
 })(EvalTypeENUM || (EvalTypeENUM = {}));
+// src/hooks/useOneAtATime.ts
+/**
+* What starts something may be clicked again before React has disabled the button: until `done` is
+* called, such a click is left out. A ref, for the state of a mutation is known only after the next render.
+*/
+function useOneAtATime() {
+	const isBusy = useRef(false);
+	return useCallback((start) => {
+		if (isBusy.current) return;
+		isBusy.current = true;
+		start(() => {
+			isBusy.current = false;
+		});
+	}, []);
+}
 // src/hooks/useDebounce.ts
 /**
 * Returns a debounced version of `value` that only updates after `delay` ms
@@ -794,7 +298,7 @@ function LastResultBadge({ run, isLoading }) {
 	});
 }
 // src/components/admin/TestCases/TestCasesTable.tsx
-function TestCasesTable({ items, onRowClick, onRunClick }) {
+function TestCasesTable({ items, onRowClick, onRunClick, startingRunOf }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	const { byTestCaseId, isLoading: lastRunsLoading } = useLatestRunsForTestCases(items.map((item) => item.id));
 	return /* @__PURE__ */ jsx("div", {
@@ -903,8 +407,9 @@ function TestCasesTable({ items, onRowClick, onRunClick }) {
 									type: "button",
 									"aria-label": t("table.runAria", { name: item.name }),
 									onClick: () => onRunClick(item.id),
-									className: "rounded px-2 py-1 text-xs text-blue-600 hover:bg-blue-50 hover:text-blue-700 transition-colors",
-									children: t("table.actions.run")
+									disabled: startingRunOf !== void 0,
+									className: "rounded px-2 py-1 text-xs text-blue-600 hover:bg-blue-50 hover:text-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed",
+									children: startingRunOf === item.id ? t("table.actions.starting") : t("table.actions.run")
 								})]
 							})
 						})
@@ -916,32 +421,6 @@ function TestCasesTable({ items, onRowClick, onRunClick }) {
 }
 // src/components/admin/TestCases/TestCasesListPage.tsx
 var EVAL_TYPE_OPTIONS = Object.values(EvalTypeENUM);
-function paginationReducer(state, action) {
-	switch (action.type) {
-		case "FILTER_CHANGED":
-			if (state.filterKey === action.filterKey) return state;
-			return {
-				cursor: void 0,
-				allItems: [],
-				filterKey: action.filterKey
-			};
-		case "PAGE_RECEIVED": {
-			if (state.filterKey !== action.filterKey) return state;
-			const existingIds = new Set(state.allItems.map((i) => i.id));
-			const incoming = action.items.filter((i) => !existingIds.has(i.id));
-			if (!incoming.length) return state;
-			return {
-				...state,
-				allItems: [...state.allItems, ...incoming]
-			};
-		}
-		case "LOAD_MORE": return {
-			...state,
-			cursor: action.nextCursor
-		};
-		default: return state;
-	}
-}
 function TestCasesListPage({ onCreateNew }) {
 	const navigate = useNavigate();
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
@@ -951,51 +430,30 @@ function TestCasesListPage({ onCreateNew }) {
 	const [enabledOnly, setEnabledOnly] = useState(false);
 	const debouncedSearch = useDebounce(search, 300);
 	const tags = tagsInput.split(",").map((tag) => tag.trim()).filter(Boolean);
-	const filterKey = `${debouncedSearch}|${evalType}|${tags.join(",")}|${enabledOnly}`;
-	const [pagination, dispatch] = useReducer(paginationReducer, {
-		cursor: void 0,
-		allItems: [],
-		filterKey
-	});
-	useEffect(() => {
-		dispatch({
-			type: "FILTER_CHANGED",
-			filterKey
-		});
-	}, [filterKey]);
-	const queryArgs = {
+	const { data, isPending, isError, hasNextPage, isFetchingNextPage, fetchNextPage } = useTestCasePages({
 		search: debouncedSearch || void 0,
 		evalType: evalType || void 0,
 		tags: tags.length ? tags : void 0,
 		enabledOnly: enabledOnly || void 0,
-		limit: 20,
-		cursor: pagination.cursor
-	};
-	const { data, isLoading, isError } = useTestCases(queryArgs);
-	useEffect(() => {
-		if (data?.items) dispatch({
-			type: "PAGE_RECEIVED",
-			items: data.items,
-			filterKey
-		});
-	}, [data?.items, filterKey]);
+		limit: 20
+	});
+	const allItems = data?.pages.flatMap((page) => page.items) ?? [];
+	const run = useRerunRun();
+	const oneAtATime = useOneAtATime();
+	const runError = run.isError ? parseEvalSvcError(run.error) : null;
 	function handleRowClick(id) {
 		navigate(id);
 	}
 	function handleRunClick(id) {
-		navigate(`${id}?tab=results`);
+		oneAtATime((done) => run.mutate({ testCaseId: id }, {
+			onSuccess: () => navigate(`${id}?tab=results`),
+			onSettled: done
+		}));
 	}
 	function handleCreateNew() {
 		if (onCreateNew) onCreateNew();
 		else navigate("new");
 	}
-	function handleLoadMore() {
-		if (data?.nextCursor) dispatch({
-			type: "LOAD_MORE",
-			nextCursor: data.nextCursor
-		});
-	}
-	const allItems = pagination.allItems;
 	return /* @__PURE__ */ jsxs("div", {
 		className: "flex flex-col gap-6 p-6",
 		children: [
@@ -1059,10 +517,15 @@ function TestCasesListPage({ onCreateNew }) {
 				className: "text-sm text-red-600",
 				children: t("list.error")
 			}),
-			isLoading && allItems.length === 0 ? /* @__PURE__ */ jsx("p", {
+			runError && /* @__PURE__ */ jsx("p", {
+				role: "alert",
+				className: "text-sm text-red-600",
+				children: runError.status !== null && runError.status < 500 ? runError.message : t("results.errorGeneric")
+			}),
+			isPending ? /* @__PURE__ */ jsx("p", {
 				className: "text-sm text-gray-500",
 				children: t("list.loading")
-			}) : allItems.length === 0 ? /* @__PURE__ */ jsxs("div", {
+			}) : allItems.length === 0 && isError ? null : allItems.length === 0 ? /* @__PURE__ */ jsxs("div", {
 				className: "flex flex-col items-center justify-center py-16 text-center",
 				children: [/* @__PURE__ */ jsx("p", {
 					className: "text-gray-500 text-sm",
@@ -1076,14 +539,15 @@ function TestCasesListPage({ onCreateNew }) {
 			}) : /* @__PURE__ */ jsx(TestCasesTable, {
 				items: allItems,
 				onRowClick: handleRowClick,
-				onRunClick: handleRunClick
+				onRunClick: handleRunClick,
+				startingRunOf: run.isPending ? run.variables.testCaseId : void 0
 			}),
-			data?.nextCursor && /* @__PURE__ */ jsx("div", {
+			hasNextPage && /* @__PURE__ */ jsx("div", {
 				className: "flex justify-center",
 				children: /* @__PURE__ */ jsx("button", {
 					type: "button",
-					onClick: handleLoadMore,
-					disabled: isLoading,
+					onClick: () => void fetchNextPage(),
+					disabled: isFetchingNextPage,
 					className: "rounded-md border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50 transition-colors",
 					children: t("list.loadMore")
 				})
@@ -1258,25 +722,29 @@ function u(n, o, u) {
 	throw new Error("Invalid input: not a Zod schema");
 }
 // src/components/admin/TestCaseDetail/EditorTab/CloneDialog.tsx
+/** As eval-svc has it. */
+var MAX_NAME_LENGTH = 200;
 /**
 * Inline rename dialog for cloning a test case. Replaces the blocking,
 * untranslatable, unstylable `window.prompt()` previously used. Built on the
 * existing @radix-ui/react-dialog peer dependency for focus trapping + a11y.
 */
-function CloneDialog({ open, onOpenChange, defaultName, pending, onConfirm }) {
+function CloneDialog({ open, onOpenChange, defaultName, pending, error, onEdit, onConfirm }) {
 	return /* @__PURE__ */ jsx(Dialog.Root, {
 		open,
 		onOpenChange,
 		children: /* @__PURE__ */ jsxs(Dialog.Portal, { children: [/* @__PURE__ */ jsx(Dialog.Overlay, { className: "fixed inset-0 bg-black/40" }), open && /* @__PURE__ */ jsx(CloneDialogBody, {
 			defaultName,
 			pending,
+			error,
+			onEdit,
 			onConfirm
 		}, defaultName)] })
 	});
 }
-function CloneDialogBody({ defaultName, pending, onConfirm }) {
+function CloneDialogBody({ defaultName, pending, error, onEdit, onConfirm }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
-	const [name, setName] = React.useState(defaultName);
+	const [name, setName] = React.useState(defaultName.slice(0, MAX_NAME_LENGTH));
 	const trimmed = name.trim();
 	const canConfirm = trimmed.length > 0 && !pending;
 	const handleConfirm = () => {
@@ -1284,12 +752,6 @@ function CloneDialogBody({ defaultName, pending, onConfirm }) {
 	};
 	return /* @__PURE__ */ jsxs(Dialog.Content, {
 		className: "fixed left-1/2 top-1/2 w-[28rem] max-w-[90vw] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-white p-6 shadow-xl focus:outline-none",
-		onKeyDown: (e) => {
-			if (e.key === "Enter") {
-				e.preventDefault();
-				handleConfirm();
-			}
-		},
 		children: [
 			/* @__PURE__ */ jsx(Dialog.Title, {
 				className: "text-lg font-semibold text-gray-900",
@@ -1301,20 +763,39 @@ function CloneDialogBody({ defaultName, pending, onConfirm }) {
 			}),
 			/* @__PURE__ */ jsxs("div", {
 				className: "mt-4 space-y-1",
-				children: [/* @__PURE__ */ jsx("label", {
-					htmlFor: "clone-name",
-					className: "block text-sm font-medium text-gray-700",
-					children: t("cloneDialog.nameLabel")
-				}), /* @__PURE__ */ jsx("input", {
-					id: "clone-name",
-					"data-testid": "clone-name-input",
-					type: "text",
-					autoFocus: true,
-					value: name,
-					onChange: (e) => setName(e.target.value),
-					disabled: pending,
-					className: "w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-				})]
+				children: [
+					/* @__PURE__ */ jsx("label", {
+						htmlFor: "clone-name",
+						className: "block text-sm font-medium text-gray-700",
+						children: t("cloneDialog.nameLabel")
+					}),
+					/* @__PURE__ */ jsx("input", {
+						id: "clone-name",
+						"data-testid": "clone-name-input",
+						type: "text",
+						autoFocus: true,
+						value: name,
+						maxLength: MAX_NAME_LENGTH,
+						"aria-invalid": Boolean(error),
+						onChange: (e) => {
+							setName(e.target.value);
+							onEdit?.();
+						},
+						onKeyDown: (e) => {
+							if (e.key === "Enter") {
+								e.preventDefault();
+								handleConfirm();
+							}
+						},
+						disabled: pending,
+						className: "w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+					}),
+					error && /* @__PURE__ */ jsx("p", {
+						role: "alert",
+						className: "text-sm text-red-600",
+						children: error
+					})
+				]
 			}),
 			/* @__PURE__ */ jsxs("div", {
 				className: "mt-6 flex justify-end gap-3",
@@ -1375,28 +856,45 @@ var REQUIRES_JUDGE = /* @__PURE__ */ new Set([
 	EvalTypeENUM.JSON_EXACT_SHAPE_CLOSE,
 	EvalTypeENUM.RUBRIC
 ]);
+/** What was typed as expected JSON and is none. It is the value of the field, so no save can take it for JSON. */
+var InvalidJson = class {
+	text;
+	constructor(text) {
+		this.text = text;
+	}
+};
+var MAX_EXPECTED_TEXT = 5e4;
+var MAX_EVAL_PROMPT = 2e4;
 var testCaseEditObject = z.object({
 	name: z.string().min(1, "validation.nameRequired").max(200),
-	description: z.string().max(2e3).nullable().default(null),
+	description: z.string().max(2e3, "validation.descriptionTooLong").nullable().default(null),
 	systemPrompt: z.string().min(1, "validation.systemPromptRequired").max(2e4),
 	userPrompt: z.string().min(1, "validation.userPromptRequired").max(2e4),
-	inputData: z.string().max(5e4).default(""),
+	inputData: z.string().max(5e4, "validation.inputDataTooLong").default(""),
 	evalType: z.enum(EvalTypeENUM),
 	expectedJson: z.unknown().nullable().default(null),
-	expectedText: z.string().max(5e4).nullable().default(null),
-	evalPrompt: z.string().max(2e4).nullable().default(null),
+	expectedText: z.string().nullable().default(null),
+	evalPrompt: z.string().nullable().default(null),
 	models: z.array(modelSelection).min(1, "validation.modelsRequired"),
 	tags: z.array(z.string()).default([]),
 	enabled: z.boolean().default(true)
 });
 new Set(Object.keys(testCaseEditObject.shape));
 var testCaseEditSchema = testCaseEditObject.superRefine((data, ctx) => {
-	if (TEXT_EVAL_TYPES.has(data.evalType)) {
-		if (data.expectedJson !== null && data.expectedJson !== void 0) ctx.addIssue({
-			code: "custom",
-			path: ["expectedJson"],
-			message: "validation.expectedJsonRequiredAgent"
+	const checkLength = (field, maximum) => {
+		const input = data[field];
+		if (input && input.length > maximum) ctx.addIssue({
+			code: "too_big",
+			origin: "string",
+			maximum,
+			inclusive: true,
+			path: [field],
+			input
 		});
+	};
+	if (data.evalType === EvalTypeENUM.TEXT_CLOSE) checkLength("expectedText", MAX_EXPECTED_TEXT);
+	if (evalTypeShowsEvalPrompt(data.evalType)) checkLength("evalPrompt", MAX_EVAL_PROMPT);
+	if (TEXT_EVAL_TYPES.has(data.evalType)) {
 		if (data.evalType === EvalTypeENUM.TEXT_CLOSE && (!data.expectedText || !data.expectedText.trim())) ctx.addIssue({
 			code: "custom",
 			path: ["expectedText"],
@@ -1413,6 +911,11 @@ var testCaseEditSchema = testCaseEditObject.superRefine((data, ctx) => {
 		code: "custom",
 		path: ["expectedJson"],
 		message: "validation.expectedJsonRequired"
+	});
+	if (data.expectedJson instanceof InvalidJson) ctx.addIssue({
+		code: "custom",
+		path: ["expectedJson"],
+		message: "validation.invalidJson"
 	});
 	if (REQUIRES_JUDGE.has(data.evalType) && (!data.evalPrompt || !data.evalPrompt.trim())) ctx.addIssue({
 		code: "custom",
@@ -1538,9 +1041,13 @@ function translateFieldError(t, message) {
 	return message ? t(message, { defaultValue: message }) : void 0;
 }
 // src/components/admin/TestCaseDetail/EditorTab/ExpectedJsonField.tsx
-function ExpectedJsonField({ control, errors, evalType, disabled, setError, clearErrors }) {
+function ExpectedJsonField({ control, errors, evalType, disabled }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	const isTextEval = evalTypeIsTextEval(evalType);
+	const message = useWatch({
+		control,
+		name: "expectedJson"
+	}) instanceof InvalidJson ? "validation.invalidJson" : errors.expectedJson?.message;
 	return /* @__PURE__ */ jsxs("div", {
 		className: "space-y-1",
 		children: [
@@ -1570,14 +1077,12 @@ function ExpectedJsonField({ control, errors, evalType, disabled, setError, clea
 					control,
 					render: ({ field }) => /* @__PURE__ */ jsx(ExpectedJsonEditor, {
 						value: field.value,
-						onChange: field.onChange,
-						disabled,
-						setError,
-						clearErrors
+						onChange: (value) => field.onChange({ target: { value } }),
+						disabled
 					})
 				})
 			}),
-			/* @__PURE__ */ jsx(FieldError, { message: translateFieldError(t, errors.expectedJson?.message) })
+			!isTextEval && /* @__PURE__ */ jsx(FieldError, { message: translateFieldError(t, message) })
 		]
 	});
 }
@@ -1592,9 +1097,9 @@ function ExpectedJsonField({ control, errors, evalType, disabled, setError, clea
 * the user types, `lastSync` is set to the same value pushed into the form, so
 * the external-sync branch stays false and the text is never re-formatted.
 */
-function ExpectedJsonEditor({ value, onChange, disabled, setError, clearErrors }) {
-	const toEditorString = (v) => v === null || v === void 0 ? "" : typeof v === "string" ? v : JSON.stringify(v, null, 2);
-	const toSignature = (v) => v === null || v === void 0 ? "" : typeof v === "string" ? `s:${v}` : `j:${JSON.stringify(v)}`;
+function ExpectedJsonEditor({ value, onChange, disabled }) {
+	const toEditorString = (v) => v === null || v === void 0 ? "" : v instanceof InvalidJson ? v.text : JSON.stringify(v, null, 2);
+	const toSignature = (v) => v === null || v === void 0 ? "" : v instanceof InvalidJson ? `x:${v.text}` : `j:${JSON.stringify(v)}`;
 	const [rawText, setRawText] = useState(() => toEditorString(value));
 	const [lastSyncSig, setLastSyncSig] = useState(() => toSignature(value));
 	const incomingSig = toSignature(value);
@@ -1606,25 +1111,14 @@ function ExpectedJsonEditor({ value, onChange, disabled, setError, clearErrors }
 		value: rawText,
 		onChange: (v) => {
 			setRawText(v);
-			if (!v.trim()) {
-				setLastSyncSig(toSignature(null));
-				onChange(null);
-				clearErrors("expectedJson");
-				return;
-			}
-			try {
-				const parsed = JSON.parse(v);
-				setLastSyncSig(toSignature(parsed));
-				onChange(parsed);
-				clearErrors("expectedJson");
+			let next = null;
+			if (v.trim()) try {
+				next = JSON.parse(v);
 			} catch {
-				setLastSyncSig(toSignature(v));
-				onChange(v);
-				setError("expectedJson", {
-					type: "invalidJson",
-					message: "validation.invalidJson"
-				});
+				next = new InvalidJson(v);
 			}
+			setLastSyncSig(toSignature(next));
+			onChange(next);
 		},
 		height: "200px",
 		readOnly: disabled
@@ -1898,57 +1392,62 @@ function ModelsPicker({ value, onChange, error, disabled }) {
 	});
 }
 // src/components/admin/TestCaseDetail/EditorTab/InputDataField.tsx
-function InputDataField({ value, onChange, disabled }) {
+function InputDataField({ value, onChange, error, disabled }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	const [mode, setMode] = useState("text");
 	return /* @__PURE__ */ jsxs("div", {
 		className: "space-y-1",
-		children: [/* @__PURE__ */ jsxs("div", {
-			className: "flex items-center justify-between",
-			children: [/* @__PURE__ */ jsx("label", {
-				htmlFor: "inputData",
-				className: "block text-sm font-medium text-gray-700",
-				children: t("inputData.label")
-			}), /* @__PURE__ */ jsxs("div", {
-				role: "group",
-				"aria-label": t("inputData.formatGroupAria"),
-				className: "inline-flex rounded-md border border-gray-300 overflow-hidden text-xs",
-				children: [/* @__PURE__ */ jsx("button", {
-					type: "button",
-					"aria-pressed": mode === "text",
-					onClick: () => setMode("text"),
-					className: ["px-2 py-0.5 font-medium transition-colors", mode === "text" ? "bg-blue-600 text-white" : "bg-white text-gray-600 hover:bg-gray-50"].join(" "),
-					children: t("inputData.toggleText")
-				}), /* @__PURE__ */ jsx("button", {
-					type: "button",
-					"aria-pressed": mode === "json",
-					onClick: () => setMode("json"),
-					className: ["px-2 py-0.5 font-medium transition-colors", mode === "json" ? "bg-blue-600 text-white" : "bg-white text-gray-600 hover:bg-gray-50"].join(" "),
-					children: t("inputData.toggleJson")
+		children: [
+			/* @__PURE__ */ jsxs("div", {
+				className: "flex items-center justify-between",
+				children: [/* @__PURE__ */ jsx("label", {
+					htmlFor: "inputData",
+					className: "block text-sm font-medium text-gray-700",
+					children: t("inputData.label")
+				}), /* @__PURE__ */ jsxs("div", {
+					role: "group",
+					"aria-label": t("inputData.formatGroupAria"),
+					className: "inline-flex rounded-md border border-gray-300 overflow-hidden text-xs",
+					children: [/* @__PURE__ */ jsx("button", {
+						type: "button",
+						"aria-pressed": mode === "text",
+						onClick: () => setMode("text"),
+						className: ["px-2 py-0.5 font-medium transition-colors", mode === "text" ? "bg-blue-600 text-white" : "bg-white text-gray-600 hover:bg-gray-50"].join(" "),
+						children: t("inputData.toggleText")
+					}), /* @__PURE__ */ jsx("button", {
+						type: "button",
+						"aria-pressed": mode === "json",
+						onClick: () => setMode("json"),
+						className: ["px-2 py-0.5 font-medium transition-colors", mode === "json" ? "bg-blue-600 text-white" : "bg-white text-gray-600 hover:bg-gray-50"].join(" "),
+						children: t("inputData.toggleJson")
+					})]
 				})]
-			})]
-		}), mode === "json" ? /* @__PURE__ */ jsx("div", {
-			role: "group",
-			"aria-label": t("inputData.label"),
-			children: /* @__PURE__ */ jsx(JsonEditor, {
+			}),
+			mode === "json" ? /* @__PURE__ */ jsx("div", {
+				role: "group",
+				"aria-label": t("inputData.label"),
+				children: /* @__PURE__ */ jsx(JsonEditor, {
+					value,
+					onChange,
+					height: "160px",
+					readOnly: disabled
+				})
+			}) : /* @__PURE__ */ jsx("textarea", {
+				id: "inputData",
+				rows: 6,
+				"aria-invalid": Boolean(error),
+				disabled,
+				placeholder: t("inputData.placeholder"),
 				value,
-				onChange,
-				height: "160px",
-				readOnly: disabled
-			})
-		}) : /* @__PURE__ */ jsx("textarea", {
-			id: "inputData",
-			rows: 6,
-			disabled,
-			placeholder: t("inputData.placeholder"),
-			value,
-			onChange: (e) => onChange(e.target.value),
-			className: [
-				"w-full rounded-md border border-gray-300 px-3 py-2 text-sm",
-				"focus:outline-none focus:ring-2 focus:ring-blue-500",
-				disabled && "bg-gray-50 opacity-60 cursor-not-allowed"
-			].filter(Boolean).join(" ")
-		})]
+				onChange: (e) => onChange(e.target.value),
+				className: [
+					"w-full rounded-md border border-gray-300 px-3 py-2 text-sm",
+					"focus:outline-none focus:ring-2 focus:ring-blue-500",
+					disabled && "bg-gray-50 opacity-60 cursor-not-allowed"
+				].filter(Boolean).join(" ")
+			}),
+			/* @__PURE__ */ jsx(FieldError, { message: error })
+		]
 	});
 }
 // src/components/admin/TestCaseDetail/EditorTab/TestCaseEditor.tsx
@@ -1969,14 +1468,15 @@ var DEFAULT_VALUES = {
 /**
 * The form fields that render an inline error (a <FieldError>, or ModelsPicker's
 * inline error) — the ONLY paths a server field-error can visibly land on via
-* setError(). A server error naming anything else (description / inputData /
-* tags / enabled / evalType, or an unknown/nested key) has no inline surface, so
-* applyApiError routes it to the global banner instead of setError()-ing it into
-* a field nobody displays. Keep this in sync with the FieldError/error props
+* setError(). A server error naming anything else (tags / enabled / evalType, or
+* an unknown/nested key) has no inline surface, so applyApiError routes it to the
+* global banner instead of setError()-ing it into a field nobody displays. Keep this in sync with the FieldError/error props
 * rendered in the form below.
 */
 var FIELD_ERROR_RENDERED = /* @__PURE__ */ new Set([
 	"name",
+	"description",
+	"inputData",
 	"systemPrompt",
 	"userPrompt",
 	"expectedJson",
@@ -1990,10 +1490,11 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 	const effectiveId = testCaseId ?? createdId ?? void 0;
 	const isEdit = mode === "edit" && Boolean(testCaseId) || Boolean(createdId);
 	const { data: existing, isLoading, isError: existingLoadFailed, refetch: refetchExisting } = useTestCase(testCaseId ?? "");
-	const { register, control, handleSubmit, watch, reset, setValue, setError, clearErrors, formState: { errors, isSubmitting, isDirty } } = useForm({
+	const { register, control, handleSubmit, reset, setValue, setError, formState: { errors, isSubmitting, isDirty } } = useForm({
 		resolver: u(testCaseEditSchema),
 		defaultValues: DEFAULT_VALUES
 	});
+	const [tagsText, setTagsText] = useState("");
 	const hasHydratedRef = useRef(false);
 	useEffect(() => {
 		if (existing && !hasHydratedRef.current) {
@@ -2023,26 +1524,22 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 		control,
 		name: "evalType"
 	});
-	const inputDataValue = watch("inputData");
+	const inputDataValue = useWatch({
+		control,
+		name: "inputData"
+	});
 	const nameValue = useWatch({
 		control,
 		name: "name"
 	});
-	useEffect(() => {
-		if (evalTypeIsTextEval(evalType)) {
-			setValue("expectedJson", null, { shouldValidate: false });
-			clearErrors("expectedJson");
-		}
-	}, [
-		evalType,
-		setValue,
-		clearErrors
-	]);
+	const expectedJson = useWatch({
+		control,
+		name: "expectedJson"
+	});
 	const createMutation = useCreateTestCase();
 	const updateMutation = useUpdateTestCase();
 	const cloneMutation = useCloneTestCase();
 	const runMutation = useRerunRun();
-	const [tagsText, setTagsText] = useState("");
 	const [cloneDialogOpen, setCloneDialogOpen] = useState(false);
 	const [saveState, setSaveState] = useState("idle");
 	const [globalError, setGlobalError] = useState(null);
@@ -2092,7 +1589,17 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 			expectedText: dto.expectedText ?? void 0
 		};
 	};
-	const onSave = handleSubmit(async (data) => {
+	/** An error that no field shows. Save would do nothing, and not say so. */
+	const onInvalid = (invalid) => {
+		const isHidden = Object.entries(invalid).some(([field, error]) => !FIELD_ERROR_RENDERED.has(field) || !error?.message);
+		setGlobalError(isHidden ? t("editor.errors.invalid") : null);
+	};
+	const oneAtATime = useOneAtATime();
+	const submit = (event, send) => {
+		event.preventDefault();
+		oneAtATime((done) => void send().finally(done));
+	};
+	const save = () => handleSubmit(async (data) => {
 		setGlobalError(null);
 		setSaveState("saving");
 		try {
@@ -2115,8 +1622,8 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 			setSaveState("idle");
 			applyApiError(err, t("editor.errors.saveFailed"));
 		}
-	});
-	const onSaveAndRunClick = handleSubmit(async (data) => {
+	}, onInvalid)();
+	const saveAndRun = () => handleSubmit(async (data) => {
 		setGlobalError(null);
 		setSaveState("saving");
 		if (isEdit && effectiveId) {
@@ -2159,7 +1666,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 			setSaveState("idle");
 			setGlobalError(t("editor.errors.savedButRunFailed"));
 		}
-	});
+	}, onInvalid)();
 	const onCloneConfirm = async (clonedName) => {
 		if (!effectiveId) return;
 		try {
@@ -2169,10 +1676,9 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 			});
 			setCloneDialogOpen(false);
 			onCloneSuccess?.(cloned.id);
-		} catch {
-			setGlobalError(t("editor.errors.cloneFailed"));
-		}
+		} catch {}
 	};
+	const cloneError = cloneMutation.isError ? parseEvalSvcError(cloneMutation.error) : null;
 	if (isLoading && isEdit) return /* @__PURE__ */ jsx("div", {
 		"data-testid": "editor-tab",
 		className: "flex items-center justify-center py-12 text-gray-400 text-sm",
@@ -2190,10 +1696,10 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 		})]
 	});
 	const isBusy = isSubmitting || createMutation.isPending || updateMutation.isPending || cloneMutation.isPending || runMutation.isPending;
-	const hasBlockingFieldError = Boolean(errors.expectedJson);
+	const hasInvalidJson = expectedJson instanceof InvalidJson && !evalTypeIsTextEval(evalType);
 	return /* @__PURE__ */ jsxs("form", {
 		"data-testid": "editor-tab",
-		onSubmit: onSave,
+		onSubmit: (e) => submit(e, save),
 		noValidate: true,
 		className: "space-y-6 max-w-4xl",
 		children: [
@@ -2228,18 +1734,22 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 			}),
 			/* @__PURE__ */ jsxs("div", {
 				className: "space-y-1",
-				children: [/* @__PURE__ */ jsx("label", {
-					htmlFor: "description",
-					className: "block text-sm font-medium text-gray-700",
-					children: t("editor.labels.description")
-				}), /* @__PURE__ */ jsx("textarea", {
-					id: "description",
-					rows: 2,
-					disabled: isBusy,
-					placeholder: t("editor.placeholders.description"),
-					className: "w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500",
-					...register("description")
-				})]
+				children: [
+					/* @__PURE__ */ jsx("label", {
+						htmlFor: "description",
+						className: "block text-sm font-medium text-gray-700",
+						children: t("editor.labels.description")
+					}),
+					/* @__PURE__ */ jsx("textarea", {
+						id: "description",
+						rows: 2,
+						disabled: isBusy,
+						placeholder: t("editor.placeholders.description"),
+						className: "w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500",
+						...register("description")
+					}),
+					/* @__PURE__ */ jsx(FieldError, { message: translateFieldError(t, errors.description?.message) })
+				]
 			}),
 			/* @__PURE__ */ jsxs("div", {
 				className: "space-y-1",
@@ -2324,16 +1834,18 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 			}),
 			/* @__PURE__ */ jsx(InputDataField, {
 				value: inputDataValue,
-				onChange: (v) => setValue("inputData", v, { shouldValidate: true }),
+				onChange: (v) => setValue("inputData", v, {
+					shouldValidate: true,
+					shouldDirty: true
+				}),
+				error: translateFieldError(t, errors.inputData?.message),
 				disabled: isBusy
 			}),
 			/* @__PURE__ */ jsx(ExpectedJsonField, {
 				control,
 				errors,
 				evalType,
-				disabled: isBusy,
-				setError,
-				clearErrors
+				disabled: isBusy
 			}),
 			/* @__PURE__ */ jsx(ExpectedTextField, {
 				register,
@@ -2417,21 +1929,24 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 					}),
 					isEdit && effectiveId && /* @__PURE__ */ jsx("button", {
 						type: "button",
-						onClick: () => setCloneDialogOpen(true),
+						onClick: () => {
+							cloneMutation.reset();
+							setCloneDialogOpen(true);
+						},
 						disabled: isBusy || cloneMutation.isPending,
 						className: "rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50",
 						children: t("editor.buttons.clone")
 					}),
 					/* @__PURE__ */ jsx("button", {
 						type: "submit",
-						disabled: isBusy || hasBlockingFieldError,
+						disabled: isBusy || hasInvalidJson,
 						className: "rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50",
 						children: t("editor.buttons.save")
 					}),
 					/* @__PURE__ */ jsx("button", {
 						type: "button",
-						onClick: onSaveAndRunClick,
-						disabled: isBusy || hasBlockingFieldError,
+						onClick: (e) => submit(e, saveAndRun),
+						disabled: isBusy || hasInvalidJson,
 						className: "rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50",
 						children: t("editor.buttons.saveAndRun")
 					}),
@@ -2443,9 +1958,14 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 			}),
 			/* @__PURE__ */ jsx(CloneDialog, {
 				open: cloneDialogOpen,
-				onOpenChange: setCloneDialogOpen,
+				onOpenChange: (open) => {
+					cloneMutation.reset();
+					setCloneDialogOpen(open);
+				},
 				defaultName: t("cloneDialog.copyOfPrefix", { name: nameValue?.trim() || existing?.name || "" }).trim(),
 				pending: cloneMutation.isPending,
+				error: cloneError && (cloneError.status !== null && cloneError.status < 500 ? cloneError.message : t("editor.errors.cloneFailed")),
+				onEdit: cloneMutation.reset,
 				onConfirm: onCloneConfirm
 			})
 		]
@@ -2646,16 +2166,14 @@ var EvalErrorCodeENUM;
 // src/components/admin/TestCaseDetail/ResultsTab/JudgeVerdictView.tsx
 function JudgeVerdictView({ verdict, judgeModel, errorCode }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
-	if (verdict === null || verdict === void 0) {
-		const isUnavailable = errorCode === EvalErrorCodeENUM.JUDGE_UNAVAILABLE;
-		return /* @__PURE__ */ jsx("div", {
-			className: "rounded-md border border-gray-200 bg-gray-50 px-4 py-3",
-			children: /* @__PURE__ */ jsx("p", {
-				className: "text-sm text-gray-400",
-				children: isUnavailable ? t("judgeVerdict.judgeUnavailable") : t("judgeVerdict.nullVerdict")
-			})
-		});
-	}
+	const isUnavailable = verdict?.unavailable === true || errorCode === EvalErrorCodeENUM.JUDGE_UNAVAILABLE;
+	if (verdict === null || verdict === void 0 || isUnavailable) return /* @__PURE__ */ jsx("div", {
+		className: "rounded-md border border-gray-200 bg-gray-50 px-4 py-3",
+		children: /* @__PURE__ */ jsx("p", {
+			className: "text-sm text-gray-400",
+			children: isUnavailable ? t("judgeVerdict.judgeUnavailable") : t("judgeVerdict.nullVerdict")
+		})
+	});
 	return /* @__PURE__ */ jsxs("div", {
 		className: ["rounded-md border px-4 py-3 space-y-2", verdict.equivalent ? "border-green-200 bg-green-50" : "border-red-200 bg-red-50"].join(" "),
 		role: "region",
@@ -2707,7 +2225,8 @@ var diffSummarySchema = z.object({
 });
 var judgeVerdictSchema = z.object({
 	equivalent: z.boolean(),
-	reasoning: z.string().default("")
+	reasoning: z.string().default(""),
+	unavailable: z.boolean().optional()
 });
 /**
 * Build the union of (a) every model currently configured on the test case
@@ -3033,6 +2552,7 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 	const sseEnabled = runLoading || run?.status === EvalRunStatusENUM.RUNNING || run?.status === EvalRunStatusENUM.PENDING;
 	useRunEventsSse(runId, sseEnabled);
 	const rerunRunMutation = useRerunRun();
+	const oneAtATime = useOneAtATime();
 	const { data: latestRun, isSuccess: latestRunResolved } = useLatestRunForTestCase(testCaseId);
 	const latestState = !latestRunResolved ? "unknown" : latestRun?.id === runId ? "latest" : "historical";
 	const cells = React.useMemo(() => cellsResp?.items ?? [], [cellsResp?.items]);
@@ -3041,17 +2561,20 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 	const mergedRows = React.useMemo(() => buildMergedRows(testCase?.models ?? null, cells), [testCase?.models, cells]);
 	const [rerunError, setRerunError] = React.useState(null);
 	const handleRerunAll = () => {
-		setRerunError(null);
-		rerunRunMutation.mutate({ testCaseId }, {
-			onSuccess: (result) => onRerunAll?.(result.runId),
-			onError: (err) => setRerunError(errorToMessage(err, t, "rerunAll"))
+		oneAtATime((done) => {
+			setRerunError(null);
+			rerunRunMutation.mutate({ testCaseId }, {
+				onSuccess: (result) => onRerunAll?.(result.runId),
+				onError: (err) => setRerunError(errorToMessage(err, t, "rerunAll")),
+				onSettled: done
+			});
 		});
 	};
 	if (runLoading) return /* @__PURE__ */ jsx("div", {
 		"data-testid": "results-tab",
 		children: /* @__PURE__ */ jsx(RunHeaderSkeleton, {})
 	});
-	if (runFailed) return /* @__PURE__ */ jsx("div", {
+	if (runFailed && !run) return /* @__PURE__ */ jsx("div", {
 		"data-testid": "results-tab",
 		children: /* @__PURE__ */ jsx(QueryErrorCard, {
 			message: t("results.errorLoadingRun"),
@@ -3069,124 +2592,135 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 	return /* @__PURE__ */ jsxs("div", {
 		"data-testid": "results-tab",
 		className: "space-y-4",
-		children: [/* @__PURE__ */ jsx("div", {
-			className: "rounded-md border border-gray-200 bg-white px-4 py-4",
-			children: /* @__PURE__ */ jsxs("div", {
-				className: "flex items-start justify-between gap-4",
-				children: [/* @__PURE__ */ jsxs("div", {
-					className: "space-y-2",
+		children: [
+			(runFailed || cellsFailed && cellsResp) && /* @__PURE__ */ jsx(QueryErrorCard, {
+				message: t("results.errorRefreshing"),
+				onRetry: () => {
+					refetchRun();
+					refetchCells();
+				}
+			}),
+			/* @__PURE__ */ jsx("div", {
+				className: "rounded-md border border-gray-200 bg-white px-4 py-4",
+				children: /* @__PURE__ */ jsxs("div", {
+					className: "flex items-start justify-between gap-4",
 					children: [/* @__PURE__ */ jsxs("div", {
-						className: "flex items-center gap-3",
-						children: [
-							/* @__PURE__ */ jsxs("span", {
-								className: `inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${statusColor}`,
-								children: [isRunning && /* @__PURE__ */ jsx("span", {
-									className: "mr-1 inline-block h-2 w-2 rounded-full bg-blue-500 animate-ping",
-									"aria-hidden": "true"
-								}), statusLabel]
-							}),
-							/* @__PURE__ */ jsxs("span", {
-								className: "text-sm text-gray-600",
-								"aria-live": "polite",
-								children: [
-									/* @__PURE__ */ jsx("strong", { children: run.passedCells }),
-									"/",
-									run.totalCells,
-									" ",
-									t("results.passedOf")
-								]
-							}),
-							run.failedCells > 0 && /* @__PURE__ */ jsx("span", {
-								className: "text-xs text-red-600",
-								children: t("results.failedCount", { n: run.failedCells })
-							}),
-							run.erroredCells > 0 && /* @__PURE__ */ jsx("span", {
-								className: "text-xs text-yellow-600",
-								children: t("results.erroredCount", { n: run.erroredCells })
-							})
-						]
-					}), /* @__PURE__ */ jsxs("div", {
-						className: "flex items-center gap-4 text-xs text-gray-400",
-						children: [
-							/* @__PURE__ */ jsxs("span", { children: [
-								t("results.totalCost"),
-								" ",
-								/* @__PURE__ */ jsx("strong", {
-									className: "text-gray-600",
-									children: formatCostUsd(run.totalCostUsd, config.intlLocale)
+						className: "space-y-2",
+						children: [/* @__PURE__ */ jsxs("div", {
+							className: "flex items-center gap-3",
+							children: [
+								/* @__PURE__ */ jsxs("span", {
+									className: `inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${statusColor}`,
+									children: [isRunning && /* @__PURE__ */ jsx("span", {
+										className: "mr-1 inline-block h-2 w-2 rounded-full bg-blue-500 animate-ping",
+										"aria-hidden": "true"
+									}), statusLabel]
+								}),
+								/* @__PURE__ */ jsxs("span", {
+									className: "text-sm text-gray-600",
+									"aria-live": "polite",
+									children: [
+										/* @__PURE__ */ jsx("strong", { children: run.passedCells }),
+										"/",
+										run.totalCells,
+										" ",
+										t("results.passedOf")
+									]
+								}),
+								run.failedCells > 0 && /* @__PURE__ */ jsx("span", {
+									className: "text-xs text-red-600",
+									children: t("results.failedCount", { n: run.failedCells })
+								}),
+								run.erroredCells > 0 && /* @__PURE__ */ jsx("span", {
+									className: "text-xs text-yellow-600",
+									children: t("results.erroredCount", { n: run.erroredCells })
 								})
-							] }),
-							/* @__PURE__ */ jsxs("span", { children: [
-								t("results.startedAt"),
-								" ",
-								formatAbsoluteDate(run.startedAt, config.intlLocale)
-							] }),
-							/* @__PURE__ */ jsxs("span", { children: [
-								t("results.triggeredBy"),
-								" ",
-								run.triggeredByUserId ? /* @__PURE__ */ jsxs("abbr", {
-									title: run.triggeredByUserId,
-									children: [run.triggeredByUserId.slice(0, 8), "…"]
-								}) : t("runHeader.triggeredBySystem")
-							] })
-						]
+							]
+						}), /* @__PURE__ */ jsxs("div", {
+							className: "flex items-center gap-4 text-xs text-gray-400",
+							children: [
+								/* @__PURE__ */ jsxs("span", { children: [
+									t("results.totalCost"),
+									" ",
+									/* @__PURE__ */ jsx("strong", {
+										className: "text-gray-600",
+										children: formatCostUsd(run.totalCostUsd, config.intlLocale)
+									})
+								] }),
+								/* @__PURE__ */ jsxs("span", { children: [
+									t("results.startedAt"),
+									" ",
+									formatAbsoluteDate(run.startedAt, config.intlLocale)
+								] }),
+								/* @__PURE__ */ jsxs("span", { children: [
+									t("results.triggeredBy"),
+									" ",
+									run.triggeredByUserId ? /* @__PURE__ */ jsxs("abbr", {
+										title: run.triggeredByUserId,
+										children: [run.triggeredByUserId.slice(0, 8), "…"]
+									}) : t("runHeader.triggeredBySystem")
+								] })
+							]
+						})]
+					}), /* @__PURE__ */ jsxs("div", {
+						className: "flex flex-shrink-0 flex-col items-end gap-1",
+						children: [/* @__PURE__ */ jsx("button", {
+							type: "button",
+							onClick: handleRerunAll,
+							disabled: rerunRunMutation.isPending || isRunning,
+							"aria-label": isFreshRun ? t("results.runAll") : t("results.rerunAll"),
+							className: "cursor-pointer rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500",
+							children: isFreshRun ? t("results.runAll") : t("results.rerunAll")
+						}), rerunError && /* @__PURE__ */ jsx("p", {
+							className: "max-w-xs text-right text-xs text-red-600",
+							role: "alert",
+							children: rerunError
+						})]
 					})]
-				}), /* @__PURE__ */ jsxs("div", {
-					className: "flex flex-shrink-0 flex-col items-end gap-1",
-					children: [/* @__PURE__ */ jsx("button", {
-						type: "button",
-						onClick: handleRerunAll,
-						disabled: rerunRunMutation.isPending || isRunning,
-						"aria-label": isFreshRun ? t("results.runAll") : t("results.rerunAll"),
-						className: "cursor-pointer rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-blue-500",
-						children: isFreshRun ? t("results.runAll") : t("results.rerunAll")
-					}), rerunError && /* @__PURE__ */ jsx("p", {
-						className: "max-w-xs text-right text-xs text-red-600",
-						role: "alert",
-						children: rerunError
-					})]
-				})]
+				})
+			}),
+			cellsLoading ? /* @__PURE__ */ jsxs("div", {
+				className: "space-y-2",
+				children: [/* @__PURE__ */ jsx(CellSkeleton, {}), /* @__PURE__ */ jsx(CellSkeleton, {})]
+			}) : cellsFailed && !cellsResp ? /* @__PURE__ */ jsx(QueryErrorCard, {
+				message: t("results.errorLoadingCells"),
+				onRetry: () => void refetchCells()
+			}) : mergedRows.length === 0 ? /* @__PURE__ */ jsx("div", {
+				className: "flex items-center justify-center py-8 text-gray-400 text-sm",
+				children: t("results.waitingForCells")
+			}) : /* @__PURE__ */ jsx("ul", {
+				role: "list",
+				"aria-label": t("results.modelListAria"),
+				className: "space-y-2",
+				children: mergedRows.map((row) => row.kind === "cell" ? /* @__PURE__ */ jsx(CellResultRow, {
+					runId,
+					cell: row.cell,
+					expectedJson,
+					evalType,
+					judgeModel: settings?.judgeModelId
+				}, row.cell.id) : /* @__PURE__ */ jsx(PlaceholderModelRow, {
+					runId,
+					provider: row.provider,
+					modelId: row.modelId,
+					latestState
+				}, `pseudo-${row.provider}-${row.modelId}`))
 			})
-		}), cellsLoading ? /* @__PURE__ */ jsxs("div", {
-			className: "space-y-2",
-			children: [/* @__PURE__ */ jsx(CellSkeleton, {}), /* @__PURE__ */ jsx(CellSkeleton, {})]
-		}) : cellsFailed ? /* @__PURE__ */ jsx(QueryErrorCard, {
-			message: t("results.errorLoadingCells"),
-			onRetry: () => void refetchCells()
-		}) : mergedRows.length === 0 ? /* @__PURE__ */ jsx("div", {
-			className: "flex items-center justify-center py-8 text-gray-400 text-sm",
-			children: t("results.waitingForCells")
-		}) : /* @__PURE__ */ jsx("ul", {
-			role: "list",
-			"aria-label": t("results.modelListAria"),
-			className: "space-y-2",
-			children: mergedRows.map((row) => row.kind === "cell" ? /* @__PURE__ */ jsx(CellResultRow, {
-				runId,
-				cell: row.cell,
-				expectedJson,
-				evalType,
-				judgeModel: settings?.judgeModelId
-			}, row.cell.id) : /* @__PURE__ */ jsx(PlaceholderModelRow, {
-				runId,
-				provider: row.provider,
-				modelId: row.modelId,
-				latestState
-			}, `pseudo-${row.provider}-${row.modelId}`))
-		})]
+		]
 	});
 }
 function CellResultRow({ runId, cell, expectedJson, evalType, judgeModel }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	const rerunMutation = useRerunCell();
+	const oneAtATime = useOneAtATime();
 	return /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsx(ModelResultRow, {
 		cell,
 		expectedJson,
 		evalType,
 		judgeModel,
-		onRerun: () => rerunMutation.mutate({
+		onRerun: () => oneAtATime((done) => rerunMutation.mutate({
 			runId,
 			cellId: cell.id
-		}),
+		}, { onSettled: done })),
 		rerunPending: rerunMutation.isPending,
 		rerunError: rerunMutation.isError ? errorToMessage(rerunMutation.error, t, "rerunCell") : null
 	}) });
@@ -3194,12 +2728,13 @@ function CellResultRow({ runId, cell, expectedJson, evalType, judgeModel }) {
 function PlaceholderModelRow({ runId, provider, modelId, latestState }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	const addCellMutation = useAddCellAndRun();
+	const oneAtATime = useOneAtATime();
 	const providerLabel = t(`results.providerLabels.${provider}`, { defaultValue: provider });
-	const onRun = latestState === "latest" ? () => addCellMutation.mutate({
+	const onRun = latestState === "latest" ? () => oneAtATime((done) => addCellMutation.mutate({
 		runId,
 		provider,
 		modelId
-	}) : void 0;
+	}, { onSettled: done })) : void 0;
 	const isRunning = addCellMutation.isPending;
 	const errorText = addCellMutation.isError ? errorToMessage(addCellMutation.error, t, "addCell") : null;
 	return /* @__PURE__ */ jsxs("li", {
@@ -4639,6 +4174,7 @@ var TAB_IDS = [
 	"editor",
 	"history"
 ];
+var pathOfCopy = (id) => `../${encodeURIComponent(id)}?tab=editor`;
 function TestCaseDetailPage({ testCaseId, mode = "edit", onDirtyChange }) {
 	const resolvedMode = testCaseId ? mode : "create";
 	const navigate = useNavigate();
@@ -4653,29 +4189,34 @@ function TestCaseDetailPage({ testCaseId, mode = "edit", onDirtyChange }) {
 	].includes(tabParam) ? tabParam : initialDefault);
 	const [activeRunId, setActiveRunId] = useState(null);
 	const [editorDirty, setEditorDirty] = useState(false);
-	const [discardPromptOpen, setDiscardPromptOpen] = useState(false);
+	/** Where the person wants to go, while they are asked about their unsaved changes. */
+	const [askedTo, setAskedTo] = useState(null);
+	/** The copy that was made while the form had unsaved changes. */
+	const [copyId, setCopyId] = useState(null);
 	function handleEditorDirtyChange(dirty) {
 		setEditorDirty(dirty);
 		onDirtyChange?.(dirty);
 	}
-	function handleBackClick(e) {
+	function askBeforeLeaving(e, to) {
 		if (!editorDirty) return;
 		e.preventDefault();
-		setDiscardPromptOpen(true);
+		setAskedTo(to);
+	}
+	function handleCloned(id) {
+		if (editorDirty) setCopyId(id);
+		else navigate(pathOfCopy(id), { relative: "path" });
 	}
 	function confirmDiscardAndLeave() {
-		setDiscardPromptOpen(false);
-		navigate("..", { relative: "path" });
+		setAskedTo(null);
+		if (askedTo) navigate(askedTo, { relative: "path" });
 	}
-	const [userPickedTab, setUserPickedTab] = useState(tabParam !== null);
-	const { data: latestRun, isLoading: latestRunLoading } = useLatestRunForTestCase(testCaseId ?? "");
+	const { data: latestRun, isLoading: latestRunLoading, isFetching: latestRunFetching } = useLatestRunForTestCase(testCaseId ?? "");
 	const latestRunId = latestRun?.id ?? null;
-	const runsQueryResolved = !latestRunLoading;
+	const runsQueryResolved = !latestRunLoading && !(latestRun === null && latestRunFetching);
 	const isLiveRun = latestRun?.status === EvalRunStatusENUM.RUNNING || latestRun?.status === EvalRunStatusENUM.PENDING;
 	const { data: historyData } = useRunHistory(resolvedMode === "edit" ? testCaseId ?? "" : "");
 	const hasAnyRuns = (historyData?.pages.flatMap((p) => p.items).length ?? 0) > 0;
 	function setActiveTab(tab) {
-		setUserPickedTab(true);
 		setActiveTabState(tab);
 		setSearchParams((prev) => {
 			const next = new URLSearchParams(prev);
@@ -4694,9 +4235,9 @@ function TestCaseDetailPage({ testCaseId, mode = "edit", onDirtyChange }) {
 		setActiveRunId(runId);
 		setActiveTab("results");
 	}
-	const resultsDisabled = resolvedMode === "create" || latestRunId === null;
+	const resultsDisabled = resolvedMode === "create" || latestRunId === null && activeRunId === null;
 	const historyDisabled = resolvedMode === "create" || !hasAnyRuns;
-	if (!userPickedTab && runsQueryResolved && activeTab === "results" && resultsDisabled) setActiveTabState("editor");
+	if (runsQueryResolved && activeTab === "results" && resultsDisabled) setActiveTabState("editor");
 	const tabRefs = useRef({
 		editor: null,
 		results: null,
@@ -4729,7 +4270,7 @@ function TestCaseDetailPage({ testCaseId, mode = "edit", onDirtyChange }) {
 				children: [/* @__PURE__ */ jsx(Link, {
 					to: "..",
 					relative: "path",
-					onClick: handleBackClick,
+					onClick: (e) => askBeforeLeaving(e, ".."),
 					className: "mr-4 text-sm text-gray-500 hover:text-gray-800 focus-visible:outline-2 focus-visible:outline-blue-500 shrink-0",
 					"aria-label": t("detail.backToListAria"),
 					children: t("detail.backToList")
@@ -4775,6 +4316,21 @@ function TestCaseDetailPage({ testCaseId, mode = "edit", onDirtyChange }) {
 					]
 				})]
 			}),
+			copyId && /* @__PURE__ */ jsxs("p", {
+				role: "status",
+				className: "border-b border-green-200 bg-green-50 px-6 py-2 text-sm text-green-800",
+				children: [
+					t("detail.copyCreated"),
+					" ",
+					/* @__PURE__ */ jsx(Link, {
+						to: pathOfCopy(copyId),
+						relative: "path",
+						onClick: (e) => askBeforeLeaving(e, pathOfCopy(copyId)),
+						className: "underline",
+						children: t("detail.openCopy")
+					})
+				]
+			}),
 			/* @__PURE__ */ jsxs("div", {
 				className: "flex-1 overflow-auto",
 				children: [
@@ -4787,6 +4343,7 @@ function TestCaseDetailPage({ testCaseId, mode = "edit", onDirtyChange }) {
 							testCaseId,
 							mode: resolvedMode,
 							onSaveAndRun: handleSaveAndRun,
+							onCloneSuccess: handleCloned,
 							onDirtyChange: handleEditorDirtyChange
 						})
 					}),
@@ -4814,8 +4371,10 @@ function TestCaseDetailPage({ testCaseId, mode = "edit", onDirtyChange }) {
 				]
 			}),
 			/* @__PURE__ */ jsx(ConfirmDiscardDialog, {
-				open: discardPromptOpen,
-				onOpenChange: setDiscardPromptOpen,
+				open: askedTo !== null,
+				onOpenChange: (open) => {
+					if (!open) setAskedTo(null);
+				},
 				onConfirm: confirmDiscardAndLeave
 			})
 		]
@@ -5139,7 +4698,7 @@ function DetailPageWrapper({ onDirtyChange }) {
 	return /* @__PURE__ */ jsx(TestCaseDetailPage, {
 		testCaseId: id,
 		onDirtyChange
-	});
+	}, id);
 }
 function EvalAdminConsoleInner({ requirePermission }) {
 	const [editorDirty, setEditorDirty] = React.useState(false);
@@ -5236,7 +4795,7 @@ function EvalAdminConsole(props) {
 	});
 }
 // src/index.ts
-var evalSvcUiVersion = "0.1.90";
+var evalSvcUiVersion = "0.1.91";
 export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useTestCase, useTestCases, useUpdateEvalSettings, useUpdateTestCase };
 
 //# sourceMappingURL=index.js.map

@@ -15,6 +15,7 @@ export declare const diffSummarySchema: z.ZodObject<{
 export declare const judgeVerdictSchema: z.ZodObject<{
     equivalent: z.ZodBoolean;
     reasoning: z.ZodDefault<z.ZodString>;
+    unavailable: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strip>;
 interface ConfiguredModel {
     provider: EvalProviderENUM;

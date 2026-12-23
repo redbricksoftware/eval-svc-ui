@@ -1,6 +1,8 @@
 export interface JudgeVerdict {
     equivalent: boolean;
     reasoning: string;
+    /** The judge could not be asked: `equivalent` says nothing then. */
+    unavailable?: boolean;
 }
 export interface JudgeVerdictViewProps {
     verdict: JudgeVerdict | null;
