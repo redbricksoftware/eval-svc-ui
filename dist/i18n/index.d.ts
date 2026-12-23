@@ -283,6 +283,7 @@ export declare const evalSvcEnResources: {
         extraKeys: string;
         diffPaths: string;
         noDiff: string;
+        truncated: string;
     };
     history: {
         columns: {

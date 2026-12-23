@@ -368,7 +368,8 @@ var evalSvc_en_default = {
 		"missingKeys": "Missing keys:",
 		"extraKeys": "Extra keys:",
 		"diffPaths": "Value differences:",
-		"noDiff": "No differences detected"
+		"noDiff": "No differences detected",
+		"truncated": "A long list was not compared in full: an element may be shown against one that is not the most similar."
 	},
 	history: {
 		"columns": {
@@ -520,4 +521,4 @@ function EvalSvcProvider({ config, queryClient, children }) {
 }
 export { registerEvalSvcI18n as i, EVAL_SVC_I18N_NS as n, evalSvcEnResources as r, EvalSvcProvider as t };
 
-//# sourceMappingURL=provider-fgGLAH72.js.map
+//# sourceMappingURL=provider-DwG6QkLy.js.map
