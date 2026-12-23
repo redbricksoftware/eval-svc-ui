@@ -48,6 +48,7 @@ export declare const evalSvcEnResources: {
         actions: {
             open: string;
             run: string;
+            starting: string;
         };
         openAria: string;
         runAria: string;
@@ -78,6 +79,8 @@ export declare const evalSvcEnResources: {
         backToListAria: string;
         liveLabel: string;
         tablistAria: string;
+        copyCreated: string;
+        openCopy: string;
     };
     editor: {
         labels: {
@@ -106,6 +109,7 @@ export declare const evalSvcEnResources: {
             saveFailed: string;
             saveAndRunFailed: string;
             cloneFailed: string;
+            invalid: string;
             savedButRunFailed: string;
             loadFailed: string;
         };
@@ -212,6 +216,7 @@ export declare const evalSvcEnResources: {
         notYetTested: string;
         notYetTestedHistoricalHint: string;
         retry: string;
+        errorRefreshing: string;
         errorLoadingRun: string;
         errorLoadingCells: string;
         errorModelNotInConfig: string;
@@ -345,7 +350,8 @@ export declare const evalSvcEnResources: {
         systemPromptRequired: string;
         userPromptRequired: string;
         modelsRequired: string;
-        expectedJsonRequiredAgent: string;
+        descriptionTooLong: string;
+        inputDataTooLong: string;
         evalPromptRequiredAgent: string;
         expectedJsonRequired: string;
         expectedTextRequired: string;

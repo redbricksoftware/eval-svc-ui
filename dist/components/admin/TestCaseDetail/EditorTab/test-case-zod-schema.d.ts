@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
+/** What was typed as expected JSON and is none. It is the value of the field, so no save can take it for JSON. */
+export declare class InvalidJson {
+    readonly text: string;
+    constructor(text: string);
+}
 /**
  * Every field name the form actually renders, derived from the schema so it
  * cannot drift. A server-reported field error naming anything outside this set

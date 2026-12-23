@@ -35,7 +35,8 @@ declare const _default: {
     },
     "actions": {
       "open": "Open",
-      "run": "Run"
+      "run": "Run",
+      "starting": "Starting…"
     },
     "openAria": "Open {{name}}",
     "runAria": "Run {{name}}",
@@ -65,7 +66,9 @@ declare const _default: {
     "backToList": "← Back to list",
     "backToListAria": "Back to test cases list",
     "liveLabel": "live",
-    "tablistAria": "Test case detail tabs"
+    "tablistAria": "Test case detail tabs",
+    "copyCreated": "The copy was created. It has the saved version, not your unsaved changes.",
+    "openCopy": "Open the copy"
   },
   "editor": {
     "labels": {
@@ -93,7 +96,8 @@ declare const _default: {
     "errors": {
       "saveFailed": "Save failed. Please try again.",
       "saveAndRunFailed": "Save & Run failed. Please try again.",
-      "cloneFailed": "Clone failed. Please enter a name for the copy.",
+      "cloneFailed": "Clone failed. Please try again.",
+      "invalid": "Some values are not valid, so nothing was saved.",
       "savedButRunFailed": "Test case saved, but the run failed to start. Use Save & Run to retry.",
       "loadFailed": "Couldn't load this test case."
     },
@@ -200,6 +204,7 @@ declare const _default: {
     "notYetTested": "Not yet tested",
     "notYetTestedHistoricalHint": "Add this model and re-run to test it.",
     "retry": "Retry",
+    "errorRefreshing": "Could not refresh. These results may be out of date.",
     "errorLoadingRun": "Failed to load this run.",
     "errorLoadingCells": "Failed to load the results for this run.",
     "errorModelNotInConfig": "Save the model first, then Run.",
@@ -333,7 +338,8 @@ declare const _default: {
     "systemPromptRequired": "System prompt is required",
     "userPromptRequired": "User prompt is required",
     "modelsRequired": "At least one model is required",
-    "expectedJsonRequiredAgent": "Expected JSON must be empty for text eval modes",
+    "descriptionTooLong": "The description can have at most 2,000 characters",
+    "inputDataTooLong": "Input data can have at most 50,000 characters",
     "evalPromptRequiredAgent": "Eval Prompt is required for Rubric mode",
     "expectedJsonRequired": "Expected JSON is required for this eval type",
     "expectedTextRequired": "A gold reference is required for Text Close mode",

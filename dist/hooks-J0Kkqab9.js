@@ -1,14 +1,8 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { n as useEvalSvc } from "./evalSvcContext-DXna1gjv.js";
 import axios from "axios";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { EventStreamContentType, fetchEventSource } from "@microsoft/fetch-event-source";
-// src/provider/evalSvcContext.ts
-var EvalSvcContext = createContext(null);
-function useEvalSvc() {
-	const ctx = useContext(EvalSvcContext);
-	if (!ctx) throw new Error("useEvalSvc must be used inside <EvalSvcProvider>");
-	return ctx;
-}
 // src/hooks/cacheKeys.ts
 var cacheKeys = {
 	testCases: {
@@ -67,8 +61,7 @@ var cacheKeys = {
 	settings: { one: ["evalSvc", "settings"] }
 };
 // src/hooks/useTestCases.ts
-function useTestCases(args = {}) {
-	const { http } = useEvalSvc();
+function toParams(args) {
 	const params = {};
 	if (args.search) params.search = args.search;
 	if (args.evalType) params.evalType = args.evalType;
@@ -76,11 +69,32 @@ function useTestCases(args = {}) {
 	if (args.enabledOnly !== void 0) params.enabledOnly = args.enabledOnly;
 	if (args.limit !== void 0) params.limit = args.limit;
 	if (args.cursor) params.cursor = args.cursor;
+	return params;
+}
+function useTestCases(args = {}) {
+	const { http } = useEvalSvc();
+	const params = toParams(args);
 	return useQuery({
 		queryKey: cacheKeys.testCases.list(params),
 		queryFn: async () => {
 			return (await http.get("/test-cases", { params })).data;
 		}
+	});
+}
+/** The list page by page. A refetch replaces every page, so a changed or deleted test case shows as such. */
+function useTestCasePages(args) {
+	const { http } = useEvalSvc();
+	const params = toParams(args);
+	return useInfiniteQuery({
+		queryKey: [...cacheKeys.testCases.list(params), "pages"],
+		queryFn: async ({ pageParam }) => {
+			return (await http.get("/test-cases", { params: pageParam ? {
+				...params,
+				cursor: pageParam
+			} : params })).data;
+		},
+		initialPageParam: void 0,
+		getNextPageParam: (lastPage) => lastPage.nextCursor ?? void 0
 	});
 }
 // src/hooks/useTestCase.ts
@@ -310,8 +324,13 @@ function useCatalogModels() {
 * is pointless.
 */
 var SseFatalError = class extends Error {};
-/** Base reconnect backoff for transient errors (ms). */
+/** Base reconnect backoff for transient errors (ms), doubled for each further attempt up to the maximum. */
 var SSE_RETRY_MS = 2e3;
+var SSE_RETRY_MAX_MS = 3e4;
+/** What a timer can hold: with more it goes off at once. */
+var MAX_TIMER_MS = 2 ** 31 - 1;
+/** The service is away or full for a moment: the stream comes back later. */
+var isRetriableStatus = (status) => status === 408 || status === 429 || status >= 500;
 /**
 * Trailing-debounce window for coalescing cell.completed cache invalidations
 * (EVALUI-PERF-001). Staggered model completions each arrive as a separate SSE
@@ -363,10 +382,22 @@ function useRunEventsSse(runId, enabled = true) {
 				cellsInvalidateTimer = null;
 			}
 		};
+		let attempts = 0;
+		let reconnectTimer = null;
+		const reconnectLater = (atLeastMs = 0) => {
+			if (ctrl.signal.aborted || reconnectTimer !== null) return;
+			const delay = Math.min(Math.max(atLeastMs, Math.min(SSE_RETRY_MS * 2 ** attempts, SSE_RETRY_MAX_MS)), MAX_TIMER_MS);
+			attempts += 1;
+			reconnectTimer = setTimeout(() => {
+				reconnectTimer = null;
+				start();
+			}, delay);
+		};
 		const connect = async () => {
 			const auth = authRef.current;
 			const isHeader = auth.mode === "header";
 			const extraHeaders = isHeader ? await auth.getHeaders() : {};
+			if (ctrl.signal.aborted) return;
 			fetchEventSource(url, {
 				credentials: isHeader ? "same-origin" : "include",
 				headers: extraHeaders,
@@ -376,12 +407,17 @@ function useRunEventsSse(runId, enabled = true) {
 					if (response.status === 401 && isHeader && !ctrl.signal.aborted && tokenRefreshReconnects < MAX_TOKEN_REFRESH_RECONNECTS) {
 						tokenRefreshReconnects += 1;
 						Promise.resolve().then(() => {
-							if (!ctrl.signal.aborted) connect();
+							if (!ctrl.signal.aborted) start();
 						});
 						throw new SseFatalError(`SSE 401 — re-resolving header-mode token (attempt ${tokenRefreshReconnects})`);
 					}
 					if (response.status === 401 || response.status === 403) throw new SseFatalError(`SSE auth failed (${response.status})`);
+					if (isRetriableStatus(response.status)) {
+						reconnectLater((Number(response.headers.get("retry-after")) || 0) * 1e3);
+						throw new SseFatalError(`SSE unavailable (${response.status}), reconnecting`);
+					}
 					if (!response.ok || !contentType?.includes(EventStreamContentType)) throw new SseFatalError(`SSE expected ${EventStreamContentType}, got status=${response.status} contentType=${contentType ?? "null"}`);
+					tokenRefreshReconnects = 0;
 					qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
 				},
 				onmessage(ev) {
@@ -393,6 +429,8 @@ function useRunEventsSse(runId, enabled = true) {
 						console.warn(`[SSE] onmessage JSON parse fail runId=${runId} data=${ev.data}`, e);
 						return;
 					}
+					if (event === null) return;
+					if (event.type === "cell.status" || event.type === "cell.completed") attempts = 0;
 					if (event.type === "run.snapshot") patchRunSnapshot(qc, runId, event);
 					else if (event.type === "cell.status") patchCellStatus(qc, runId, event.cellId, event.status);
 					else if (event.type === "cell.completed") {
@@ -408,7 +446,9 @@ function useRunEventsSse(runId, enabled = true) {
 						ctrl.abort();
 					}
 				},
-				onclose() {},
+				onclose() {
+					reconnectLater();
+				},
 				onerror(err) {
 					if (ctrl.signal.aborted) return;
 					if (err instanceof SseFatalError) {
@@ -420,11 +460,16 @@ function useRunEventsSse(runId, enabled = true) {
 				}
 			}).catch(() => {});
 		};
-		connect().catch((err) => {
-			console.warn(`[SSE] connect() rejected runId=${runId}`, err);
-		});
+		const start = () => {
+			connect().catch((err) => {
+				console.warn(`[SSE] connect() rejected runId=${runId}`, err);
+				reconnectLater();
+			});
+		};
+		start();
 		return () => {
 			ctrl.abort();
+			if (reconnectTimer !== null) clearTimeout(reconnectTimer);
 			cancelCellsInvalidate();
 		};
 	}, [
@@ -505,9 +550,10 @@ function useUpdateEvalSettings() {
 		},
 		onSuccess: (data) => {
 			qc.setQueryData(cacheKeys.settings.one, data);
+			qc.invalidateQueries({ queryKey: cacheKeys.catalog.models });
 		}
 	});
 }
-export { useTestCase as _, useAddCellAndRun as a, EvalSvcContext as b, useLatestRunsForTestCases as c, useRunCells as d, useRun as f, useCreateTestCase as g, useUpdateTestCase as h, useCatalogModels as i, useLatestRunForTestCase as l, useDeleteTestCase as m, useUpdateEvalSettings as n, useRerunRun as o, useCloneTestCase as p, useRunEventsSse as r, useRerunCell as s, useEvalSettings as t, useRunHistory as u, useTestCases as v, useEvalSvc as x, cacheKeys as y };
+export { useTestCase as _, useAddCellAndRun as a, cacheKeys as b, useLatestRunsForTestCases as c, useRunCells as d, useRun as f, useCreateTestCase as g, useUpdateTestCase as h, useCatalogModels as i, useLatestRunForTestCase as l, useDeleteTestCase as m, useUpdateEvalSettings as n, useRerunRun as o, useCloneTestCase as p, useRunEventsSse as r, useRerunCell as s, useEvalSettings as t, useRunHistory as u, useTestCasePages as v, useTestCases as y };
 
-//# sourceMappingURL=hooks-BkcThV8L.js.map
+//# sourceMappingURL=hooks-J0Kkqab9.js.map
