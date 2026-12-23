@@ -27,6 +27,8 @@ export function useUpdateEvalSettings() {
     },
     onSuccess: (data) => {
       qc.setQueryData(cacheKeys.settings.one, data);
+      // Which providers have a key, and the models of Ollama, come from these settings.
+      void qc.invalidateQueries({ queryKey: cacheKeys.catalog.models });
     },
   });
 }
