@@ -731,6 +731,40 @@ describe('useRunEventsSse', () => {
       expect(connections()).toBe(2);
     });
 
+    it.each<[string, object]>([
+      ['the error that svc sends when eval-svc refuses', { status: 404 }],
+      ['the snapshot that every connection gets', { type: 'run.snapshot', runId: 'run1', status: 'RUNNING', totalCells: 1, completedCells: 0, passedCells: 0, failedCells: 0, erroredCells: 0, totalCostUsd: 0 }],
+      ['nothing', null as unknown as object],
+    ])('each time later when the stream ends after %s (eval-svc-ui-928-02)', async (_what, frame) => {
+      renderHook(() => useRunEventsSse('run1'), { wrapper: makeWrapper({ queryClient: qc }) });
+      await wait(0);
+      const endAfter = (data: unknown) => {
+        act(() => last().onmessage({ data: JSON.stringify(data) }));
+        last().onclose();
+      };
+      endAfter(frame);
+      await wait(2000);
+      expect(connections()).toBe(2);
+      endAfter(frame);
+      await wait(3999);
+      expect(connections()).toBe(2);
+      await wait(1);
+      expect(connections()).toBe(3);
+
+      // An event of the run says that it goes on.
+      endAfter({ type: 'cell.status', cellId: 'cell1', status: 'RUNNING' });
+      await wait(2000);
+      expect(connections()).toBe(4);
+    });
+
+    it('not at once when the server asks for more time than a timer can hold (eval-svc-ui-928-03)', async () => {
+      renderHook(() => useRunEventsSse('run1'), { wrapper: makeWrapper({ queryClient: qc }) });
+      await wait(0);
+      await answer(429, { 'retry-after': String(30 * 24 * 3600) });
+      await wait(60_000);
+      expect(connections()).toBe(1);
+    });
+
     it.each([400, 403, 404])('but gives up after a %i', async (status) => {
       renderHook(() => useRunEventsSse('run1'), { wrapper: makeWrapper({ queryClient: qc }) });
       await wait(0);

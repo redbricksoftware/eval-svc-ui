@@ -304,4 +304,12 @@ describe('evalTypeIsProgrammaticOnly', () => {
     expect(evalTypeIsProgrammaticOnly(EvalTypeENUM.TEXT_CLOSE)).toBe(false);
     expect(evalTypeIsProgrammaticOnly(EvalTypeENUM.JSON_REQUIRED_CLOSE)).toBe(false);
   });
+
+  it('measures a long text only where it is shown: nobody can see the error of a hidden field (eval-svc-ui-928-03)', () => {
+    const errorsOf = (evalType: EvalTypeENUM) =>
+      testCaseEditSchema.safeParse({ ...baseValid, evalType, expectedText: 'x'.repeat(50_001), evalPrompt: 'x'.repeat(20_001) }).error?.issues.map(({ path, message }) => [path.join('.'), message !== '']) ?? [];
+    expect(errorsOf(EvalTypeENUM.JSON_EXACT)).toEqual([]);
+    expect(errorsOf(EvalTypeENUM.RUBRIC)).toEqual([['evalPrompt', true]]);
+    expect(errorsOf(EvalTypeENUM.TEXT_CLOSE)).toEqual([['expectedText', true], ['evalPrompt', true]]);
+  });
 });

@@ -5,6 +5,7 @@ import { useRun } from '../../../../hooks/useRun';
 import { useRunCells } from '../../../../hooks/useRunCells';
 import { useRunEventsSse } from '../../../../hooks/useRunEventsSse';
 import { useRerunCell } from '../../../../hooks/useRerunCell';
+import { useOneAtATime } from '../../../../hooks/useOneAtATime';
 import { useRerunRun } from '../../../../hooks/useRerunRun';
 import { useTestCase } from '../../../../hooks/useTestCase';
 import { useAddCellAndRun } from '../../../../hooks/useAddCellAndRun';
@@ -137,6 +138,7 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
   useRunEventsSse(runId, sseEnabled);
 
   const rerunRunMutation = useRerunRun();
+  const oneAtATime = useOneAtATime();
 
   const { data: latestRun, isSuccess: latestRunResolved } =
     useLatestRunForTestCase(testCaseId);
@@ -187,14 +189,17 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
   // feedback). Mirrors the parseEvalSvcError pattern used in TestCaseEditor.
   const [rerunError, setRerunError] = React.useState<string | null>(null);
   const handleRerunAll = () => {
-    setRerunError(null);
-    rerunRunMutation.mutate(
-      { testCaseId },
-      {
-        onSuccess: (result) => onRerunAll?.(result.runId),
-        onError: (err) => setRerunError(errorToMessage(err, t, 'rerunAll')),
-      },
-    );
+    oneAtATime((done) => {
+      setRerunError(null);
+      rerunRunMutation.mutate(
+        { testCaseId },
+        {
+          onSuccess: (result) => onRerunAll?.(result.runId),
+          onError: (err) => setRerunError(errorToMessage(err, t, 'rerunAll')),
+          onSettled: done,
+        },
+      );
+    });
   };
 
   if (runLoading) return <div data-testid="results-tab"><RunHeaderSkeleton /></div>;
@@ -374,6 +379,7 @@ interface CellResultRowProps {
 function CellResultRow({ runId, cell, expectedJson, evalType, judgeModel }: CellResultRowProps) {
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const rerunMutation = useRerunCell();
+  const oneAtATime = useOneAtATime();
 
   return (
     <li>
@@ -382,7 +388,7 @@ function CellResultRow({ runId, cell, expectedJson, evalType, judgeModel }: Cell
         expectedJson={expectedJson}
         evalType={evalType}
         judgeModel={judgeModel}
-        onRerun={() => rerunMutation.mutate({ runId, cellId: cell.id })}
+        onRerun={() => oneAtATime((done) => rerunMutation.mutate({ runId, cellId: cell.id }, { onSettled: done }))}
         rerunPending={rerunMutation.isPending}
         rerunError={
           rerunMutation.isError
@@ -410,10 +416,11 @@ function PlaceholderModelRow({ runId, provider, modelId, latestState }: Placehol
   // row A would disable row B's button and surface A's error on B (the prior
   // shared-mutation behaviour).
   const addCellMutation = useAddCellAndRun();
+  const oneAtATime = useOneAtATime();
   const providerLabel = t(`results.providerLabels.${provider}`, { defaultValue: provider });
   const onRun =
     latestState === 'latest'
-      ? () => addCellMutation.mutate({ runId, provider, modelId })
+      ? () => oneAtATime((done) => addCellMutation.mutate({ runId, provider, modelId }, { onSettled: done }))
       : undefined;
   const isRunning = addCellMutation.isPending;
   const errorText = addCellMutation.isError

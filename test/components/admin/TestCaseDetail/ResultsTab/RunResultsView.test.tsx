@@ -141,6 +141,30 @@ describe('RunResultsView', () => {
     });
   });
 
+  it('Re-run all starts one run for two clicks, and is off until it has started (eval-svc-ui-928-03)', async () => {
+    let runs = 0;
+    let answer = () => {};
+    server.use(
+      http.get(`${baseUrl}/runs/${RUN_ID}`, () => HttpResponse.json(mockRun)),
+      http.get(`${baseUrl}/runs/${RUN_ID}/cells`, () => HttpResponse.json({ items: mockCells, nextCursor: null })),
+      http.get(`${baseUrl}/runs/${RUN_ID}/events`, () => new Response('', { status: 200 })),
+      http.post(`${baseUrl}/test-cases/${TEST_CASE_ID}/run`, async () => {
+        runs += 1;
+        await new Promise<void>((resolve) => { answer = resolve; });
+        return HttpResponse.json({ runId: 'r2' });
+      }),
+    );
+    const onRerunAll = vi.fn();
+    render(<RunResultsView runId={RUN_ID} testCaseId={TEST_CASE_ID} onRerunAll={onRerunAll} />, { wrapper: makeWrapper() });
+    const button = await screen.findByRole('button', { name: /re-run all/i });
+    act(() => { button.click(); button.click(); });
+    await waitFor(() => expect(runs).toBe(1));
+    expect(button).toBeDisabled();
+    answer();
+    await waitFor(() => expect(onRerunAll).toHaveBeenCalledTimes(1));
+    expect(runs).toBe(1);
+  });
+
   it('surfaces an inline error when Re-run all fails (no silent swallow)', async () => {
     const user = userEvent.setup();
     server.use(

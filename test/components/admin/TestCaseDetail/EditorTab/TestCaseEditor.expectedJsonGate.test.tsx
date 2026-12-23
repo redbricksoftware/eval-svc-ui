@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../../../setup';
 import { makeWrapper } from '../../../../test-utils';
@@ -114,5 +114,87 @@ describe('TestCaseEditor — invalid-JSON Save gate (testcaseedit-1-3)', () => {
     fireEvent.change(screen.getByTestId('json-editor'), { target: { value: '{ not json' } });
     expect(await visitRubric()).toHaveValue('{ not json');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled());
+  });
+
+  it('stays blocked after a save that was refused for something else (eval-svc-ui-928-01)', async () => {
+    const saves: unknown[] = [];
+    server.use(
+      http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+      http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existingJsonCase)),
+      http.patch(`${baseUrl}/test-cases/tc-1`, async ({ request }) => {
+        saves.push(await request.json());
+        return HttpResponse.json(existingJsonCase);
+      }),
+    );
+    render(<TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={vi.fn()} />, { wrapper: makeWrapper() });
+    const name = await screen.findByDisplayValue('existing');
+    const save = screen.getByRole('button', { name: 'Save' });
+
+    fireEvent.change(name, { target: { value: '' } });
+    fireEvent.click(save);
+    await waitFor(() => expect(name).toHaveAttribute('aria-invalid', 'true'));
+    fireEvent.change(screen.getByTestId('json-editor'), { target: { value: '{ not json' } });
+    fireEvent.change(name, { target: { value: 'named' } });
+    await waitFor(() => expect(name).toHaveAttribute('aria-invalid', 'false'));
+    expect(save).toBeDisabled();
+    expect(screen.getByText('Invalid JSON — fix before saving')).toBeInTheDocument();
+
+    // Whatever sends the form, text that is no JSON is not saved.
+    fireEvent.submit(screen.getByTestId('editor-tab'));
+    await waitFor(() => expect(screen.getByText('Invalid JSON — fix before saving')).toBeInTheDocument());
+    fireEvent.submit(screen.getByTestId('editor-tab'));
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByTestId('json-editor'), { target: { value: '"a text"' } });
+    await waitFor(() => expect(save).not.toBeDisabled());
+    fireEvent.click(save);
+    await waitFor(() => expect(saves).toEqual([expect.objectContaining({ name: 'named', expectedJson: 'a text' })]));
+    expect(screen.getByTestId('json-editor')).toHaveValue('"a text"');
+  });
+
+  it('two clicks before the button is off save, and run, once (eval-svc-ui-928-03)', async () => {
+    let creates = 0;
+    let runs = 0;
+    server.use(
+      http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+      http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existingJsonCase)),
+      http.patch(`${baseUrl}/test-cases/tc-1`, () => { creates += 1; return HttpResponse.json(existingJsonCase); }),
+      http.post(`${baseUrl}/test-cases/tc-1/run`, () => { runs += 1; return HttpResponse.json({ runId: `r${runs}` }); }),
+    );
+    const onSaveAndRun = vi.fn();
+    render(<TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={onSaveAndRun} />, { wrapper: makeWrapper() });
+    await screen.findByDisplayValue('existing');
+    const button = screen.getByRole('button', { name: 'Save & Run' });
+    act(() => { button.click(); button.click(); });
+    await waitFor(() => expect(onSaveAndRun).toHaveBeenCalled());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect([creates, runs]).toEqual([1, 1]);
+    act(() => button.click());
+    await waitFor(() => expect(runs).toBe(2));
+  });
+
+  it('leaves no timer behind when the page goes right after a save', async () => {
+    server.use(
+      http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+      http.get(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existingJsonCase)),
+      http.patch(`${baseUrl}/test-cases/tc-1`, () => HttpResponse.json(existingJsonCase)),
+    );
+    const { unmount } = render(<TestCaseEditor testCaseId="tc-1" mode="edit" onSaveAndRun={vi.fn()} />, { wrapper: makeWrapper() });
+    fireEvent.change(await screen.findByDisplayValue('existing'), { target: { value: 'renamed' } });
+    const set = vi.spyOn(globalThis, 'setTimeout');
+    const clear = vi.spyOn(globalThis, 'clearTimeout');
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      const revert = await waitFor(() => {
+        const call = set.mock.calls.findIndex(([, ms]) => ms === 2000);
+        expect(call).toBeGreaterThanOrEqual(0);
+        return set.mock.results[call]!.value as unknown;
+      });
+      expect(clear.mock.calls.flat()).not.toContain(revert);
+      unmount();
+      expect(clear.mock.calls.flat()).toContain(revert);
+    } finally {
+      set.mockRestore();
+      clear.mockRestore();
+    }
   });
 });

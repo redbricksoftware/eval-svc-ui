@@ -1,16 +1,9 @@
 import { useState } from 'react';
-import type {
-  Control,
-  FieldErrors,
-  UseFormClearErrors,
-  UseFormSetError,
-} from 'react-hook-form';
-import { Controller } from 'react-hook-form';
+import { Controller, useWatch, type Control, type FieldErrors } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
 import { JsonEditor } from '../../../shared/JsonEditor';
-import type { TestCaseEditForm } from './test-case-zod-schema';
-import { evalTypeIsTextEval } from './test-case-zod-schema';
+import { InvalidJson, type TestCaseEditForm, evalTypeIsTextEval } from './test-case-zod-schema';
 import { FieldError } from '../../../shared/FieldError';
 import { translateFieldError } from '../../../shared/translateFieldError';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
@@ -20,8 +13,6 @@ export interface ExpectedJsonFieldProps {
   errors: FieldErrors<TestCaseEditForm>;
   evalType: EvalTypeENUM;
   disabled?: boolean;
-  setError: UseFormSetError<TestCaseEditForm>;
-  clearErrors: UseFormClearErrors<TestCaseEditForm>;
 }
 
 export function ExpectedJsonField({
@@ -29,13 +20,14 @@ export function ExpectedJsonField({
   errors,
   evalType,
   disabled,
-  setError,
-  clearErrors,
 }: ExpectedJsonFieldProps) {
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
   // Text evals (RUBRIC, TEXT_CLOSE) judge free-form text, not JSON — hide the
   // Expected JSON editor for them (H15).
   const isTextEval = evalTypeIsTextEval(evalType);
+  // At once, not with the next attempt to save: with it Save is off.
+  const isInvalid = useWatch({ control, name: 'expectedJson' }) instanceof InvalidJson;
+  const message = isInvalid ? 'validation.invalidJson' : errors.expectedJson?.message;
 
   return (
     <div className="space-y-1">
@@ -68,15 +60,13 @@ export function ExpectedJsonField({
                 // expected JSON may have such a key.
                 onChange={(value) => field.onChange({ target: { value } })}
                 disabled={disabled}
-                setError={setError}
-                clearErrors={clearErrors}
               />
             )}
           />
         </div>
       )}
 
-      <FieldError message={translateFieldError(t, errors.expectedJson?.message)} />
+      {!isTextEval && <FieldError message={translateFieldError(t, message)} />}
     </div>
   );
 }
@@ -96,17 +86,13 @@ function ExpectedJsonEditor({
   value,
   onChange,
   disabled,
-  setError,
-  clearErrors,
 }: {
   value: unknown;
   onChange: (v: unknown) => void;
   disabled?: boolean;
-  setError: UseFormSetError<TestCaseEditForm>;
-  clearErrors: UseFormClearErrors<TestCaseEditForm>;
 }) {
   const toEditorString = (v: unknown): string =>
-    v === null || v === undefined ? '' : typeof v === 'string' ? v : JSON.stringify(v, null, 2);
+    v === null || v === undefined ? '' : v instanceof InvalidJson ? v.text : JSON.stringify(v, null, 2);
   // A stable signature of a form value, independent of object identity. RHF
   // structurally clones values on read-back, so a reference compare (`value !==
   // ref`) would always fire and re-pretty-print mid-typing. Comparing canonical
@@ -115,8 +101,8 @@ function ExpectedJsonEditor({
   const toSignature = (v: unknown): string =>
     v === null || v === undefined
       ? ''
-      : typeof v === 'string'
-        ? `s:${v}`
+      : v instanceof InvalidJson
+        ? `x:${v.text}`
         : `j:${JSON.stringify(v)}`;
   const [rawText, setRawText] = useState(() => toEditorString(value));
   // The signature of the form value we last reflected into `rawText`. Held in
@@ -138,29 +124,16 @@ function ExpectedJsonEditor({
       value={rawText}
       onChange={(v) => {
         setRawText(v);
-        if (!v.trim()) {
-          setLastSyncSig(toSignature(null));
-          onChange(null);
-          clearErrors('expectedJson');
-          return;
+        let next: unknown = null;
+        if (v.trim()) {
+          try {
+            next = JSON.parse(v);
+          } catch {
+            next = new InvalidJson(v);
+          }
         }
-        try {
-          const parsed: unknown = JSON.parse(v);
-          setLastSyncSig(toSignature(parsed));
-          onChange(parsed);
-          clearErrors('expectedJson');
-        } catch {
-          // Keep the raw string so the user can keep typing, but set a REAL form
-          // error so save is gated. The zod schema types expectedJson as
-          // z.unknown(), so an invalid-JSON string would otherwise pass
-          // validation and be submitted raw (prod-review HIGH).
-          setLastSyncSig(toSignature(v));
-          onChange(v);
-          setError('expectedJson', {
-            type: 'invalidJson',
-            message: 'validation.invalidJson',
-          });
-        }
+        setLastSyncSig(toSignature(next));
+        onChange(next);
       }}
       height="200px"
       readOnly={disabled}

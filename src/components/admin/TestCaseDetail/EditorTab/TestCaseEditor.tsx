@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { useForm, Controller, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
@@ -7,10 +7,12 @@ import { useTestCase } from '../../../../hooks/useTestCase';
 import { useCreateTestCase } from '../../../../hooks/useCreateTestCase';
 import { useUpdateTestCase } from '../../../../hooks/useUpdateTestCase';
 import { useCloneTestCase } from '../../../../hooks/useCloneTestCase';
+import { useOneAtATime } from '../../../../hooks/useOneAtATime';
 import { useRerunRun } from '../../../../hooks/useRerunRun';
 import { parseEvalSvcError } from '../../../../errors/parseEvalSvcError';
 import { CloneDialog } from './CloneDialog';
 import {
+  InvalidJson,
   testCaseEditSchema,
   evalTypeIsTextEval,
   evalTypeShowsEvalPrompt,
@@ -106,12 +108,9 @@ export function TestCaseEditor({
     register,
     control,
     handleSubmit,
-    watch,
     reset,
     setValue,
-    getFieldState,
     setError,
-    clearErrors,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<TestCaseEditForm, unknown, TestCaseEditForm>({
     // TODO(zod-v4-rhf-compat): remove cast when @hookform/resolvers ships zod v4
@@ -123,6 +122,11 @@ export function TestCaseEditor({
     resolver: zodResolver(testCaseEditSchema) as any,
     defaultValues: DEFAULT_VALUES as TestCaseEditForm,
   });
+
+  // Tags input is uncontrolled-against-RHF: a local raw string preserves the
+  // exact text (trailing comma, whitespace, cursor position) while we project
+  // the parsed string[] into the form on each change.
+  const [tagsText, setTagsText] = useState<string>('');
 
   // Populate the form ONCE, on first hydration. Background revalidation
   // produces a new `existing` reference; re-running reset() on every new ref
@@ -162,33 +166,14 @@ export function TestCaseEditor({
   );
 
   const evalType = useWatch({ control, name: 'evalType' });
-  const inputDataValue = watch('inputData');
-  // useWatch (not watch) — subscription-based and memoization-safe, so this
-  // doesn't widen the react-compiler incompatible-library surface.
+  const inputDataValue = useWatch({ control, name: 'inputData' });
   const nameValue = useWatch({ control, name: 'name' });
-
-  // A text eval hides the Expected JSON with its error, which would block Save for good
-  // (EVALUI-BUG-001). The text stays for the way back to a JSON type, and there the error is due again.
-  const hidesInvalidJsonRef = useRef(false);
-  useEffect(() => {
-    if (evalTypeIsTextEval(evalType)) {
-      if (getFieldState('expectedJson').error?.type === 'invalidJson') hidesInvalidJsonRef.current = true;
-      clearErrors('expectedJson');
-    } else if (hidesInvalidJsonRef.current) {
-      hidesInvalidJsonRef.current = false;
-      setError('expectedJson', { type: 'invalidJson', message: 'validation.invalidJson' });
-    }
-  }, [evalType, getFieldState, setError, clearErrors]);
+  const expectedJson = useWatch({ control, name: 'expectedJson' });
 
   const createMutation = useCreateTestCase();
   const updateMutation = useUpdateTestCase();
   const cloneMutation = useCloneTestCase();
   const runMutation = useRerunRun();
-
-  // Tags input is uncontrolled-against-RHF: a local raw string preserves the
-  // exact text (trailing comma, whitespace, cursor position) while we project
-  // the parsed string[] into the form on each change.
-  const [tagsText, setTagsText] = useState<string>('');
 
   // Inline clone dialog (replaces window.prompt — blocking + untranslatable).
   const [cloneDialogOpen, setCloneDialogOpen] = useState(false);
@@ -276,7 +261,13 @@ export function TestCaseEditor({
     setGlobalError(isHidden ? t('editor.errors.invalid') : null);
   };
 
-  const onSave = handleSubmit(async (data) => {
+  const oneAtATime = useOneAtATime();
+  const submit = (event: SyntheticEvent, send: () => Promise<void>) => {
+    event.preventDefault();
+    oneAtATime((done) => void send().finally(done));
+  };
+
+  const save = () => handleSubmit(async (data) => {
     setGlobalError(null);
     setSaveState('saving');
     try {
@@ -303,9 +294,9 @@ export function TestCaseEditor({
       setSaveState('idle');
       applyApiError(err, t('editor.errors.saveFailed'));
     }
-  }, onInvalid);
+  }, onInvalid)();
 
-  const onSaveAndRunClick = handleSubmit(async (data) => {
+  const saveAndRun = () => handleSubmit(async (data) => {
     setGlobalError(null);
     setSaveState('saving');
     if (isEdit && effectiveId) {
@@ -359,7 +350,7 @@ export function TestCaseEditor({
       setSaveState('idle');
       setGlobalError(t('editor.errors.savedButRunFailed'));
     }
-  }, onInvalid);
+  }, onInvalid)();
 
   const onCloneConfirm = async (clonedName: string) => {
     if (!effectiveId) return;
@@ -413,14 +404,12 @@ export function TestCaseEditor({
     cloneMutation.isPending ||
     runMutation.isPending;
 
-  // The zod schema types expectedJson as z.unknown(), so an invalid-JSON
-  // string would pass the resolver and be submitted raw. ExpectedJsonField
-  // sets a manual RHF error on parse failure; gate Save on its absence so the
-  // user can't submit unparseable JSON (prod-review HIGH).
-  const hasBlockingFieldError = Boolean(errors.expectedJson);
+  // From the value, not from the errors of the form: a refused save sets those anew (eval-svc-ui-928-01).
+  // The schema refuses it too. A text eval does not use the field.
+  const hasInvalidJson = expectedJson instanceof InvalidJson && !evalTypeIsTextEval(evalType);
 
   return (
-    <form data-testid="editor-tab" onSubmit={onSave} noValidate className="space-y-6 max-w-4xl">
+    <form data-testid="editor-tab" onSubmit={(e) => submit(e, save)} noValidate className="space-y-6 max-w-4xl">
       {/* Name */}
       <div className="space-y-1">
         <label htmlFor="name" className="block text-sm font-medium text-gray-700">
@@ -532,8 +521,6 @@ export function TestCaseEditor({
         errors={errors}
         evalType={evalType}
         disabled={isBusy}
-        setError={setError}
-        clearErrors={clearErrors}
       />
 
       {/* Expected Text (gold reference) — TEXT_CLOSE only */}
@@ -652,7 +639,7 @@ export function TestCaseEditor({
 
         <button
           type="submit"
-          disabled={isBusy || hasBlockingFieldError}
+          disabled={isBusy || hasInvalidJson}
           className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50"
         >
           {t('editor.buttons.save')}
@@ -660,8 +647,8 @@ export function TestCaseEditor({
 
         <button
           type="button"
-          onClick={onSaveAndRunClick}
-          disabled={isBusy || hasBlockingFieldError}
+          onClick={(e) => submit(e, saveAndRun)}
+          disabled={isBusy || hasInvalidJson}
           className="rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50"
         >
           {t('editor.buttons.saveAndRun')}
