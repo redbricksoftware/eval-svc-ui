@@ -12,6 +12,28 @@ Install via a GitHub URL dependency (`github:redbricksoftware/eval-svc-ui`).
 Companion packages: [`@redbricksoftware/eval-svc`](https://github.com/redbricksoftware/eval-svc)
 and [`@redbricksoftware/eval-svc-sdk`](https://github.com/redbricksoftware/eval-svc-sdk).
 
+## Screenshots
+
+### Test Cases List
+
+![Test Cases List](https://raw.githubusercontent.com/redbricksoftware/eval-svc-ui/main/docs/screenshots/test-cases-list.png)
+
+### Run Results, JSON Diff & LLM Judge Verdict
+
+![Run Results with side-by-side JSON diff and LLM judge verdict](https://raw.githubusercontent.com/redbricksoftware/eval-svc-ui/main/docs/screenshots/run-results.png)
+
+### Test Case Editor
+
+![Test Case Editor with CodeMirror JSON editor and multi-model picker](https://raw.githubusercontent.com/redbricksoftware/eval-svc-ui/main/docs/screenshots/test-case-editor.png)
+
+### Run History
+
+![Run History table](https://raw.githubusercontent.com/redbricksoftware/eval-svc-ui/main/docs/screenshots/run-history.png)
+
+### Settings
+
+![Settings page for judge model, Ollama URL, and provider API keys](https://raw.githubusercontent.com/redbricksoftware/eval-svc-ui/main/docs/screenshots/settings.png)
+
 ## Standalone & External Use
 
 This library is **fully standalone and domain-agnostic** — it has zero
