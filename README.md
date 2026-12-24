@@ -69,7 +69,7 @@ so it needs the splat (`/*`) to own everything below its mount base.
 
 ```tsx
 import { Routes, Route } from 'react-router';
-import { EvalSvcProvider, EvalAdminConsole } from '@kineticflux/eval-svc-ui';
+import { EvalSvcProvider, EvalAdminConsole } from '@redbricksoftware/eval-svc-ui';
 
 function AdminEvalSection() {
   return (
@@ -149,8 +149,8 @@ for the `evalSvc` namespace.
 
 | Specifier                        | Surface |
 | -------------------------------- | ------- |
-| `@kineticflux/eval-svc-ui`       | Full surface: `EvalSvcProvider`, `EvalAdminConsole`, page components, shared components (`JsonEditor`, `EvalSvcErrorBoundary`, `NotAuthorized`), validation helpers, i18n exports, `parseEvalSvcError`, **and** all the hooks. |
-| `@kineticflux/eval-svc-ui/hooks` | Slim hooks-only entry (react-query hooks + `cacheKeys`) for consumers composing their own UI, without pulling the component tree. |
+| `@redbricksoftware/eval-svc-ui`       | Full surface: `EvalSvcProvider`, `EvalAdminConsole`, page components, shared components (`JsonEditor`, `EvalSvcErrorBoundary`, `NotAuthorized`), validation helpers, i18n exports, `parseEvalSvcError`, **and** all the hooks. |
+| `@redbricksoftware/eval-svc-ui/hooks` | Slim hooks-only entry (react-query hooks + `cacheKeys`) for consumers composing their own UI, without pulling the component tree. |
 
 The field-level building blocks (`EvalTypePicker`, `ModelsPicker`,
 `ModelResultRow`, etc.) are intentionally **not** exported — mount a page (or a
