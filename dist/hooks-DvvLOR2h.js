@@ -327,6 +327,8 @@ var SseFatalError = class extends Error {};
 /** Base reconnect backoff for transient errors (ms), doubled for each further attempt up to the maximum. */
 var SSE_RETRY_MS = 2e3;
 var SSE_RETRY_MAX_MS = 3e4;
+/** A stream that was open for this long worked. The waits begin again at the shortest. */
+var SSE_STABLE_MS = 1e4;
 /** What a timer can hold: with more it goes off at once. */
 var MAX_TIMER_MS = 2 ** 31 - 1;
 /** The service is away or full for a moment: the stream comes back later. */
@@ -383,9 +385,12 @@ function useRunEventsSse(runId, enabled = true) {
 			}
 		};
 		let attempts = 0;
+		let openedAt = null;
 		let reconnectTimer = null;
 		const reconnectLater = (atLeastMs = 0) => {
 			if (ctrl.signal.aborted || reconnectTimer !== null) return;
+			if (openedAt !== null && Date.now() - openedAt >= SSE_STABLE_MS) attempts = 0;
+			openedAt = null;
 			const delay = Math.min(Math.max(atLeastMs, Math.min(SSE_RETRY_MS * 2 ** attempts, SSE_RETRY_MAX_MS)), MAX_TIMER_MS);
 			attempts += 1;
 			reconnectTimer = setTimeout(() => {
@@ -418,6 +423,7 @@ function useRunEventsSse(runId, enabled = true) {
 					}
 					if (!response.ok || !contentType?.includes(EventStreamContentType)) throw new SseFatalError(`SSE expected ${EventStreamContentType}, got status=${response.status} contentType=${contentType ?? "null"}`);
 					tokenRefreshReconnects = 0;
+					openedAt = Date.now();
 					qc.invalidateQueries({ queryKey: cacheKeys.runs.cells(runId) });
 				},
 				onmessage(ev) {
@@ -430,7 +436,6 @@ function useRunEventsSse(runId, enabled = true) {
 						return;
 					}
 					if (event === null) return;
-					if (event.type === "cell.status" || event.type === "cell.completed") attempts = 0;
 					if (event.type === "run.snapshot") patchRunSnapshot(qc, runId, event);
 					else if (event.type === "cell.status") patchCellStatus(qc, runId, event.cellId, event.status);
 					else if (event.type === "cell.completed") {
@@ -456,7 +461,8 @@ function useRunEventsSse(runId, enabled = true) {
 						throw err;
 					}
 					console.warn(`[SSE] transient error, retrying runId=${runId}`, err);
-					return SSE_RETRY_MS;
+					reconnectLater();
+					throw err;
 				}
 			}).catch(() => {});
 		};
@@ -556,4 +562,4 @@ function useUpdateEvalSettings() {
 }
 export { useTestCase as _, useAddCellAndRun as a, cacheKeys as b, useLatestRunsForTestCases as c, useRunCells as d, useRun as f, useCreateTestCase as g, useUpdateTestCase as h, useCatalogModels as i, useLatestRunForTestCase as l, useDeleteTestCase as m, useUpdateEvalSettings as n, useRerunRun as o, useCloneTestCase as p, useRunEventsSse as r, useRerunCell as s, useEvalSettings as t, useRunHistory as u, useTestCasePages as v, useTestCases as y };
 
-//# sourceMappingURL=hooks-J0Kkqab9.js.map
+//# sourceMappingURL=hooks-DvvLOR2h.js.map
