@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import { EvalTypeENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-type.enum';
-import { EvalProviderENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-provider.enum';
+import { EvalTypeENUM, EvalProviderENUM } from '@redbricksoftware/eval-svc-sdk/types';
 /** What was typed as expected JSON and is none. It is the value of the field, so no save can take it for JSON. */
 export declare class InvalidJson {
     readonly text: string;

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   EvalSettingsDTO,
   UpdateEvalSettingsDTO,
-} from '@redbricksoftware/eval-svc-shared-dto/eval/eval-settings.dto';
+} from '@redbricksoftware/eval-svc-sdk/types';
 import { useEvalSvc } from '../provider/evalSvcContext';
 import { cacheKeys } from './cacheKeys';
 

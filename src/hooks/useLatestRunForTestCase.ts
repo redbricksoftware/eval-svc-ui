@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import axios from 'axios';
-import type { RunDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/run.dto';
+import type { RunDTO } from '@redbricksoftware/eval-svc-sdk/types';
 import { useEvalSvc } from '../provider/evalSvcContext';
 import { cacheKeys } from './cacheKeys';
 

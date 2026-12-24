@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseTestCaseSnapshot } from '../../../../../src/components/admin/TestCaseDetail/ResultsTab/runResultsView.helpers';
-import { EvalTypeENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-type.enum';
+import { EvalTypeENUM } from '@redbricksoftware/eval-svc-sdk/types';
 
 // quality (E17): run.testCaseSnapshot is `unknown` in shared-dto. It must be
 // validated at the boundary, not consumed via an unchecked `as` cast — a

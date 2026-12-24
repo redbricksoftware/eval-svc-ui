@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import type { RunDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/run.dto';
+import type { RunDTO } from '@redbricksoftware/eval-svc-sdk/types';
 import { useEvalSvc } from '../provider/evalSvcContext';
 import { cacheKeys } from './cacheKeys';
 

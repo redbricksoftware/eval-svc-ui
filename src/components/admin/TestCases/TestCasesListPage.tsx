@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { EvalTypeENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-type.enum';
+import { EvalTypeENUM } from '@redbricksoftware/eval-svc-sdk/types';
 import { parseEvalSvcError } from '../../../errors/parseEvalSvcError';
 import { useOneAtATime } from '../../../hooks/useOneAtATime';
 import { useRerunRun } from '../../../hooks/useRerunRun';

@@ -52,14 +52,14 @@ export default [
         {
           patterns: [
             {
-              regex: '^@redbricksoftware/eval-svc-shared-dto$',
+              regex: '^@redbricksoftware/eval-svc-sdk$',
               message:
-                'Import from @redbricksoftware/eval-svc-shared-dto/eval/<file> or @redbricksoftware/eval-svc-shared-dto/enums/<name>.enum directly; never the root barrel.',
+                'Import from @redbricksoftware/eval-svc-sdk/types directly so browser bundles never pull client/proxy code.',
             },
             {
-              regex: '^@redbricksoftware/eval-svc-shared-dto/dist',
+              regex: '^@redbricksoftware/eval-svc-sdk/dist',
               message:
-                'Import from the public exports subpaths (@redbricksoftware/eval-svc-shared-dto/eval/<file> or /enums/<name>.enum); never /dist/… — the exports field is a closed list.',
+                'Import from @redbricksoftware/eval-svc-sdk/types; never /dist/… — the exports field is a closed list.',
             },
           ],
         },

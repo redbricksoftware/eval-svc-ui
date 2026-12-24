@@ -6,8 +6,8 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../../../setup';
 import { makeWrapper } from '../../../../test-utils';
 import { ModelsPicker } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/ModelsPicker';
-import { EvalProviderENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-provider.enum';
-import type { ModelSelectionDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/model-selection.dto';
+import { EvalProviderENUM } from '@redbricksoftware/eval-svc-sdk/types';
+import type { ModelSelectionDTO } from '@redbricksoftware/eval-svc-sdk/types';
 import { baseUrl } from '../../../../msw-handlers';
 
 const anthropicModel: ModelSelectionDTO = {

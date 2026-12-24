@@ -1,4 +1,4 @@
-import { RunDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/run.dto';
+import { RunDTO } from '@redbricksoftware/eval-svc-sdk/types';
 export interface LatestRunsResult {
     byTestCaseId: Map<string, RunDTO>;
     isLoading: boolean;

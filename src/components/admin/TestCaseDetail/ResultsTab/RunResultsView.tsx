@@ -13,11 +13,11 @@ import { useLatestRunForTestCase } from '../../../../hooks/useLatestRunForTestCa
 import { useEvalSettings } from '../../../../hooks/useEvalSettings';
 import { parseEvalSvcError } from '../../../../errors/parseEvalSvcError';
 import { ModelResultRow } from './ModelResultRow';
-import { EvalRunStatusENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-run-status.enum';
-import { EvalRunCellStatusENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-run-cell-status.enum';
-import type { EvalProviderENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-provider.enum';
-import type { EvalTypeENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-type.enum';
-import type { RunCellDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/run-cell.dto';
+import { EvalRunStatusENUM } from '@redbricksoftware/eval-svc-sdk/types';
+import { EvalRunCellStatusENUM } from '@redbricksoftware/eval-svc-sdk/types';
+import type { EvalProviderENUM } from '@redbricksoftware/eval-svc-sdk/types';
+import type { EvalTypeENUM } from '@redbricksoftware/eval-svc-sdk/types';
+import type { RunCellDTO } from '@redbricksoftware/eval-svc-sdk/types';
 import {
   parseTestCaseSnapshot,
   buildMergedRows,

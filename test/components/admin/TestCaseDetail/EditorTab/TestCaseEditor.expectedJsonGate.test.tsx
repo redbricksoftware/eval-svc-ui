@@ -5,8 +5,8 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../../../setup';
 import { makeWrapper } from '../../../../test-utils';
 import { TestCaseEditor } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/TestCaseEditor';
-import { EvalTypeENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-type.enum';
-import { EvalProviderENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-provider.enum';
+import { EvalTypeENUM } from '@redbricksoftware/eval-svc-sdk/types';
+import { EvalProviderENUM } from '@redbricksoftware/eval-svc-sdk/types';
 import { baseUrl } from '../../../../msw-handlers';
 
 // CodeMirror's contenteditable is not reliably editable under jsdom (its
