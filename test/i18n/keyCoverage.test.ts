@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { EvalTypeENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-type.enum';
+import { EvalTypeENUM } from '@redbricksoftware/eval-svc-sdk/types';
 import en from '../../src/i18n/evalSvc.en.json';
 
 const SRC = resolve(process.cwd(), 'src');

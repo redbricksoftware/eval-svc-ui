@@ -1,8 +1,8 @@
 import type React from 'react';
 import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { EvalProviderENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-provider.enum';
-import type { ModelSelectionDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/model-selection.dto';
+import type { EvalProviderENUM } from '@redbricksoftware/eval-svc-sdk/types';
+import type { ModelSelectionDTO } from '@redbricksoftware/eval-svc-sdk/types';
 import { useCatalogModels } from '../../../../hooks/useCatalogModels';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 

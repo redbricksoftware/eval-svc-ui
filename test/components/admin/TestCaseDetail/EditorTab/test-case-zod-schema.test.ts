@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { testCaseEditSchema, evalTypeRequiresJudge, evalTypeShowsEvalPrompt, evalTypeRequiresExpectedJson, evalTypeRequiresExpectedText, evalTypeIsProgrammaticOnly } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/test-case-zod-schema';
-import { EvalTypeENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-type.enum';
-import { EvalProviderENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-provider.enum';
+import { EvalTypeENUM } from '@redbricksoftware/eval-svc-sdk/types';
+import { EvalProviderENUM } from '@redbricksoftware/eval-svc-sdk/types';
 
 const validModel = { provider: EvalProviderENUM.ANTHROPIC, modelId: 'claude-3-5-sonnet' };
 

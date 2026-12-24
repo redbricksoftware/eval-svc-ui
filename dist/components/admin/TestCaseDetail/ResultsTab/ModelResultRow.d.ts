@@ -1,5 +1,4 @@
-import { RunCellDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/run-cell.dto';
-import { EvalTypeENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-type.enum';
+import { RunCellDTO, EvalTypeENUM } from '@redbricksoftware/eval-svc-sdk/types';
 export interface ModelResultRowProps {
     cell: RunCellDTO;
     expectedJson: unknown;

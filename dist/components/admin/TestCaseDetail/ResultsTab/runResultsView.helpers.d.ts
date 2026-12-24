@@ -1,7 +1,5 @@
 import { z } from 'zod';
-import { EvalTypeENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-type.enum';
-import { EvalProviderENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-provider.enum';
-import { RunCellDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/run-cell.dto';
+import { EvalTypeENUM, EvalProviderENUM, RunCellDTO } from '@redbricksoftware/eval-svc-sdk/types';
 export interface ParsedSnapshot {
     expectedJson: unknown;
     evalType: EvalTypeENUM;

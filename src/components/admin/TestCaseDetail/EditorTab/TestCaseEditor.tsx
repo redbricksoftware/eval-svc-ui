@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { useForm, Controller, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { EvalTypeENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-type.enum';
+import { EvalTypeENUM } from '@redbricksoftware/eval-svc-sdk/types';
 import { useTestCase } from '../../../../hooks/useTestCase';
 import { useCreateTestCase } from '../../../../hooks/useCreateTestCase';
 import { useUpdateTestCase } from '../../../../hooks/useUpdateTestCase';

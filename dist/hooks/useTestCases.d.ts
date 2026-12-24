@@ -1,4 +1,4 @@
-import { TestCaseDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/test-case.dto';
+import { TestCaseDTO } from '@redbricksoftware/eval-svc-sdk/types';
 export interface TestCasesListArgs {
     search?: string;
     evalType?: string;

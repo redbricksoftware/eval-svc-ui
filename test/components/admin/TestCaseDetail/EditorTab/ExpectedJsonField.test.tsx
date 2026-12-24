@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { useForm, useWatch } from 'react-hook-form';
-import { EvalTypeENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-type.enum';
+import { EvalTypeENUM } from '@redbricksoftware/eval-svc-sdk/types';
 import { ExpectedJsonField } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/ExpectedJsonField';
 import type { TestCaseEditForm } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/test-case-zod-schema';
 

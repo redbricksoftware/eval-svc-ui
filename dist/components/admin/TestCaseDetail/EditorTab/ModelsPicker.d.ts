@@ -1,5 +1,5 @@
 import { default as React } from 'react';
-import { ModelSelectionDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/model-selection.dto';
+import { ModelSelectionDTO } from '@redbricksoftware/eval-svc-sdk/types';
 export interface ModelsPickerProps {
     value: ModelSelectionDTO[];
     onChange: (models: ModelSelectionDTO[]) => void;

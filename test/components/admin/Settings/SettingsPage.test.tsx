@@ -7,7 +7,7 @@ import { makeWrapper, makeQueryClient } from '../../../test-utils';
 import { SettingsPage } from '../../../../src/components/admin/Settings/SettingsPage';
 import { useCatalogModels } from '../../../../src/hooks/useCatalogModels';
 import { baseUrl } from '../../../msw-handlers';
-import { EvalProviderENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-provider.enum';
+import { EvalProviderENUM } from '@redbricksoftware/eval-svc-sdk/types';
 
 const settings = {
   judgeModelProvider: EvalProviderENUM.ANTHROPIC,

@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { EvalProviderENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-provider.enum';
-import type { UpdateEvalSettingsDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/eval-settings.dto';
+import { EvalProviderENUM } from '@redbricksoftware/eval-svc-sdk/types';
+import type { UpdateEvalSettingsDTO } from '@redbricksoftware/eval-svc-sdk/types';
 import {
   useEvalSettings,
   useUpdateEvalSettings,

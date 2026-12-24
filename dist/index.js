@@ -187,7 +187,14 @@ function ConfirmDiscardDialog({ open, onOpenChange, onConfirm }) {
 		})] })
 	});
 }
-// node_modules/@redbricksoftware/eval-svc-shared-dto/dist/enums/eval-type.enum.js
+// node_modules/@redbricksoftware/eval-svc-sdk/dist/types/enums.js
+var EvalProviderENUM;
+(function(EvalProviderENUM) {
+	EvalProviderENUM["ANTHROPIC"] = "ANTHROPIC";
+	EvalProviderENUM["OPENAI"] = "OPENAI";
+	EvalProviderENUM["GEMINI"] = "GEMINI";
+	EvalProviderENUM["OLLAMA"] = "OLLAMA";
+})(EvalProviderENUM || (EvalProviderENUM = {}));
 var EvalTypeENUM;
 (function(EvalTypeENUM) {
 	EvalTypeENUM["JSON_EXACT"] = "JSON_EXACT";
@@ -198,6 +205,33 @@ var EvalTypeENUM;
 	EvalTypeENUM["RUBRIC"] = "RUBRIC";
 	EvalTypeENUM["TEXT_CLOSE"] = "TEXT_CLOSE";
 })(EvalTypeENUM || (EvalTypeENUM = {}));
+var EvalRunKindENUM;
+(function(EvalRunKindENUM) {
+	EvalRunKindENUM["SCHEDULED"] = "SCHEDULED";
+	EvalRunKindENUM["MANUAL"] = "MANUAL";
+	EvalRunKindENUM["DRY_RUN"] = "DRY_RUN";
+})(EvalRunKindENUM || (EvalRunKindENUM = {}));
+var EvalRunStatusENUM;
+(function(EvalRunStatusENUM) {
+	EvalRunStatusENUM["PENDING"] = "PENDING";
+	EvalRunStatusENUM["RUNNING"] = "RUNNING";
+	EvalRunStatusENUM["COMPLETED"] = "COMPLETED";
+	EvalRunStatusENUM["ABORTED"] = "ABORTED";
+	EvalRunStatusENUM["FAILED"] = "FAILED";
+})(EvalRunStatusENUM || (EvalRunStatusENUM = {}));
+var EvalRunCellStatusENUM;
+(function(EvalRunCellStatusENUM) {
+	EvalRunCellStatusENUM["PENDING"] = "PENDING";
+	EvalRunCellStatusENUM["RUNNING"] = "RUNNING";
+	EvalRunCellStatusENUM["PASSED"] = "PASSED";
+	EvalRunCellStatusENUM["FAILED"] = "FAILED";
+	EvalRunCellStatusENUM["ERRORED"] = "ERRORED";
+	EvalRunCellStatusENUM["SKIPPED"] = "SKIPPED";
+})(EvalRunCellStatusENUM || (EvalRunCellStatusENUM = {}));
+var EvalErrorCodeENUM;
+(function(EvalErrorCodeENUM) {
+	EvalErrorCodeENUM["JUDGE_UNAVAILABLE"] = "JUDGE_UNAVAILABLE";
+})(EvalErrorCodeENUM || (EvalErrorCodeENUM = {}));
 // src/hooks/useOneAtATime.ts
 /**
 * What starts something may be clicked again before React has disabled the button: until `done` is
@@ -248,19 +282,6 @@ function ModelsChips({ models, maxVisible = 2 }) {
 		})]
 	});
 }
-// node_modules/@redbricksoftware/eval-svc-shared-dto/dist/enums/eval-run-status.enum.js
-/**
-* Lifecycle of an eval run. PENDING → RUNNING → (COMPLETED | ABORTED | FAILED).
-* FAILED is reached at runtime when erroredCells == totalCells (e.g. all auth-failed).
-*/
-var EvalRunStatusENUM;
-(function(EvalRunStatusENUM) {
-	EvalRunStatusENUM["PENDING"] = "PENDING";
-	EvalRunStatusENUM["RUNNING"] = "RUNNING";
-	EvalRunStatusENUM["COMPLETED"] = "COMPLETED";
-	EvalRunStatusENUM["ABORTED"] = "ABORTED";
-	EvalRunStatusENUM["FAILED"] = "FAILED";
-})(EvalRunStatusENUM || (EvalRunStatusENUM = {}));
 // src/components/admin/TestCases/LastResultBadge.tsx
 function LastResultBadge({ run, isLoading }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
@@ -820,18 +841,6 @@ function CloneDialogBody({ defaultName, pending, error, onEdit, onConfirm }) {
 		]
 	});
 }
-// node_modules/@redbricksoftware/eval-svc-shared-dto/dist/enums/eval-provider.enum.js
-/**
-* LLM providers eval-svc supports for v1. Distinct from AssistProviderENUM
-* (which lists Assist-specific providers) and any token-svc provider tracking.
-*/
-var EvalProviderENUM;
-(function(EvalProviderENUM) {
-	EvalProviderENUM["ANTHROPIC"] = "ANTHROPIC";
-	EvalProviderENUM["OPENAI"] = "OPENAI";
-	EvalProviderENUM["GEMINI"] = "GEMINI";
-	EvalProviderENUM["OLLAMA"] = "OLLAMA";
-})(EvalProviderENUM || (EvalProviderENUM = {}));
 // src/components/admin/TestCaseDetail/EditorTab/test-case-zod-schema.ts
 var modelSelection = z.object({
 	provider: z.enum(EvalProviderENUM),
@@ -1994,20 +2003,6 @@ function SaveStatusPill({ saveState, isDirty }) {
 		children: text
 	});
 }
-// node_modules/@redbricksoftware/eval-svc-shared-dto/dist/enums/eval-run-cell-status.enum.js
-/**
-* Per-cell outcome. PASSED/FAILED are validation outcomes; ERRORED is a real
-* error in the provider/judge call; SKIPPED means CostGuard drained this cell.
-*/
-var EvalRunCellStatusENUM;
-(function(EvalRunCellStatusENUM) {
-	EvalRunCellStatusENUM["PENDING"] = "PENDING";
-	EvalRunCellStatusENUM["RUNNING"] = "RUNNING";
-	EvalRunCellStatusENUM["PASSED"] = "PASSED";
-	EvalRunCellStatusENUM["FAILED"] = "FAILED";
-	EvalRunCellStatusENUM["ERRORED"] = "ERRORED";
-	EvalRunCellStatusENUM["SKIPPED"] = "SKIPPED";
-})(EvalRunCellStatusENUM || (EvalRunCellStatusENUM = {}));
 // src/components/admin/TestCaseDetail/ResultsTab/ProgrammaticDiffView.tsx
 function prettyPrint(value) {
 	if (value === null || value === void 0) return "(empty)";
@@ -2147,26 +2142,6 @@ function ProgrammaticDiffView({ expectedJson, capturedJson, diffSummary }) {
 		}) : null]
 	});
 }
-// node_modules/@redbricksoftware/eval-svc-shared-dto/dist/eval/evalErrorCode.enum.js
-/**
-* Structured error codes the eval-svc cell worker stamps onto a run cell when an
-* evaluation could not be completed for a reason OTHER than a normal pass/fail
-* verdict. Consumers (eval-svc backend, eval-svc-ui) branch on these instead of
-* sniffing free-text reasoning strings.
-*
-* SYNC: producers live in `eval-svc/src/evaluator/evaluator.service.ts` and
-* `eval-svc/src/judge/judge.service.ts`; the UI consumer is
-* `eval-svc-ui/.../ResultsTab/JudgeVerdictView.tsx`.
-*/
-var EvalErrorCodeENUM;
-(function(EvalErrorCodeENUM) {
-	/**
-	* The judge model itself could not be reached or returned an unusable result
-	* (no API key, provider 5xx/down, malformed record_verdict tool args). This is
-	* NOT a verdict — the cell has no equivalent/not-equivalent answer.
-	*/
-	EvalErrorCodeENUM["JUDGE_UNAVAILABLE"] = "JUDGE_UNAVAILABLE";
-})(EvalErrorCodeENUM || (EvalErrorCodeENUM = {}));
 // src/components/admin/TestCaseDetail/ResultsTab/JudgeVerdictView.tsx
 function JudgeVerdictView({ verdict, judgeModel, errorCode }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);

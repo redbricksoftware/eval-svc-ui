@@ -1,0 +1,4 @@
+/* Preflight-free stylesheet so non-Tailwind hosts keep their own base styles. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "./components";

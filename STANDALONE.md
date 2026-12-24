@@ -4,7 +4,7 @@
 
 Its companion packages are:
 - **Backend service:** `@redbricksoftware/eval-svc` (`github:redbricksoftware/eval-svc`)
-- **Shared DTOs & enums:** `@redbricksoftware/eval-svc-shared-dto` (`github:redbricksoftware/eval-svc-shared-dto`)
+- **TypeScript SDK & proxy helpers:** `@redbricksoftware/eval-svc-sdk` (`github:redbricksoftware/eval-svc-sdk`)
 
 ---
 
@@ -30,8 +30,14 @@ npm i @codemirror/lang-json @codemirror/lint @microsoft/fetch-event-source \
       react-router zod
 ```
 
-### Tailwind CSS Scanning (Required for Full UI)
-`eval-svc-ui` ships **zero CSS** (`vite.config.ts` emits JS + `.d.ts` only). Components use standard Tailwind utility classes (light mode only — no custom CSS variables). Configure your host Tailwind scanner to include the package's `dist/` folder:
+### Styling (Precompiled CSS or Tailwind Scan)
+For **non-Tailwind hosts**, import the precompiled, **preflight-free** stylesheet once in your app entrypoint (it omits Tailwind Preflight so it won't reset your existing CSS):
+
+```ts
+import '@redbricksoftware/eval-svc-ui/styles.css';
+```
+
+For **Tailwind hosts**, skip `styles.css` and point your Tailwind scanner at the package's `dist/` folder:
 
 - **Tailwind v4** (in your root CSS file):
   ```css
@@ -115,7 +121,7 @@ The browser never calls `eval-svc` directly (`eval-svc` has no user auth and no 
 3. Blocks `/internal/*` (returns `403`).
 4. Streams `GET /runs/:id/events` as SSE without buffering or body timeouts.
 
-See **`STANDALONE.md` in `@redbricksoftware/eval-svc`** for the full proxy & SSE specification.
+See **`@redbricksoftware/eval-svc-sdk/proxy`** (and **`STANDALONE.md` in `@redbricksoftware/eval-svc`**) for drop-in Node/Express/Nest and Web Fetch/Next.js proxy handlers.
 
 ---
 
@@ -146,9 +152,10 @@ these steps:
      and all required peer deps listed in `STANDALONE.md` §2 (matching React 19,
      react-router v8, @tanstack/react-query v5, i18next v27, react-i18next v18,
      zod v4, etc.).
-   - If using Full UI mode, configure Tailwind to scan
+   - For Full UI mode, either `import '@redbricksoftware/eval-svc-ui/styles.css'`
+     (non-Tailwind hosts; preflight-free) or configure Tailwind to scan
      `node_modules/@redbricksoftware/eval-svc-ui/dist` (`@source` for Tailwind v4
-     or `content` for Tailwind v3), because the library ships no CSS.
+     or `content` for Tailwind v3).
    - If the app does NOT use Tailwind/react-router/Radix, use the headless
      `@redbricksoftware/eval-svc-ui/hooks` + `@redbricksoftware/eval-svc-ui/provider`
      entrypoints instead.

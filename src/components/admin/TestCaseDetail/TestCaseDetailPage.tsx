@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useLatestRunForTestCase } from '../../../hooks/useLatestRunForTestCase';
 import { useRunHistory } from '../../../hooks/useRunHistory';
-import { EvalRunStatusENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-run-status.enum';
+import { EvalRunStatusENUM } from '@redbricksoftware/eval-svc-sdk/types';
 import { EVAL_SVC_I18N_NS } from '../../../i18n';
 import { ConfirmDiscardDialog } from '../../shared/ConfirmDiscardDialog';
 

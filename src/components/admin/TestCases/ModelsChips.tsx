@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { ModelSelectionDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/model-selection.dto';
+import type { ModelSelectionDTO } from '@redbricksoftware/eval-svc-sdk/types';
 import { EVAL_SVC_I18N_NS } from '../../../i18n';
 
 export interface ModelsChipsProps {

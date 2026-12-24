@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { RunCellDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/run-cell.dto';
+import type { RunCellDTO } from '@redbricksoftware/eval-svc-sdk/types';
 import { useEvalSvc } from '../provider/evalSvcContext';
 import { cacheKeys } from './cacheKeys';
 

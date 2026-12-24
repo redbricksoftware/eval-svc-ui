@@ -4,8 +4,8 @@ import {
   EventStreamContentType,
   fetchEventSource,
 } from '@microsoft/fetch-event-source';
-import type { RunDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/run.dto';
-import type { RunCellDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/run-cell.dto';
+import type { RunDTO } from '@redbricksoftware/eval-svc-sdk/types';
+import type { RunCellDTO } from '@redbricksoftware/eval-svc-sdk/types';
 import { useEvalSvc } from '../provider/evalSvcContext';
 import { cacheKeys } from './cacheKeys';
 

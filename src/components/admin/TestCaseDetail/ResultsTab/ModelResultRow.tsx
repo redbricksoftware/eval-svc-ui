@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { RunCellDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/run-cell.dto';
-import { EvalRunCellStatusENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-run-cell-status.enum';
-import { EvalTypeENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-type.enum';
+import type { RunCellDTO } from '@redbricksoftware/eval-svc-sdk/types';
+import { EvalRunCellStatusENUM } from '@redbricksoftware/eval-svc-sdk/types';
+import { EvalTypeENUM } from '@redbricksoftware/eval-svc-sdk/types';
 import { ProgrammaticDiffView } from './ProgrammaticDiffView';
 import { JudgeVerdictView } from './JudgeVerdictView';
 import { diffSummarySchema, judgeVerdictSchema } from './runResultsView.helpers';

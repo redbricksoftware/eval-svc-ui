@@ -1,4 +1,4 @@
-import { TestCaseDTO, UpdateTestCaseDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/test-case.dto';
+import { TestCaseDTO, UpdateTestCaseDTO } from '@redbricksoftware/eval-svc-sdk/types';
 type ClearableField = 'description' | 'expectedText' | 'evalPrompt';
 export interface UpdateTestCaseMutationArgs {
     id: string;

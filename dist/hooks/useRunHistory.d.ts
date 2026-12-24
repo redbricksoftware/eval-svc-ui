@@ -1,4 +1,4 @@
-import { RunDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/run.dto';
+import { RunDTO } from '@redbricksoftware/eval-svc-sdk/types';
 export interface RunHistoryResponse {
     items: RunDTO[];
     nextCursor: string | null;
