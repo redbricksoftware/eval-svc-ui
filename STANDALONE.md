@@ -1,9 +1,9 @@
 # Standalone Integration Guide (`@redbricksoftware/eval-svc-ui`)
 
-`@redbricksoftware/eval-svc-ui` is a **standalone, domain-agnostic React component library + TanStack Query hooks** for [`@redbricksoftware/eval-svc`](https://github.com/redbricksoftware/kineticflux-eval-svc). It has **zero KineticFlux package or domain dependencies**.
+`@redbricksoftware/eval-svc-ui` is a **standalone, domain-agnostic React component library + TanStack Query hooks** for [`@redbricksoftware/eval-svc`](https://github.com/redbricksoftware/eval-svc). It has **zero KineticFlux package or domain dependencies**.
 
 Its companion packages are:
-- **Backend service:** `@redbricksoftware/eval-svc` (`github:redbricksoftware/kineticflux-eval-svc`)
+- **Backend service:** `@redbricksoftware/eval-svc` (`github:redbricksoftware/eval-svc`)
 - **Shared DTOs & enums:** `@redbricksoftware/eval-svc-shared-dto` (`github:redbricksoftware/eval-svc-shared-dto`)
 
 ---
@@ -142,7 +142,7 @@ Read `STANDALONE.md` and `README.md` in `eval-svc-ui` first, then execute
 these steps:
 
 1. Install package & peer dependencies:
-   - Install `@redbricksoftware/eval-svc-ui` (`github:redbricksoftware/kineticflux-eval-svc-ui`)
+   - Install `@redbricksoftware/eval-svc-ui` (`github:redbricksoftware/eval-svc-ui`)
      and all required peer deps listed in `STANDALONE.md` §2 (matching React 19,
      react-router v8, @tanstack/react-query v5, i18next v27, react-i18next v18,
      zod v4, etc.).
