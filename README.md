@@ -8,8 +8,8 @@ The eval service is never called from the browser directly; all traffic is
 **proxied through your backend** (e.g. `/admin/eval-svc/*`). This library's
 hooks issue requests against a `baseURL` you point at that proxy.
 
-Install via a GitHub URL dependency (`github:redbricksoftware/kineticflux-eval-svc-ui`).
-Companion packages: [`@redbricksoftware/eval-svc`](https://github.com/redbricksoftware/kineticflux-eval-svc)
+Install via a GitHub URL dependency (`github:redbricksoftware/eval-svc-ui`).
+Companion packages: [`@redbricksoftware/eval-svc`](https://github.com/redbricksoftware/eval-svc)
 and [`@redbricksoftware/eval-svc-shared-dto`](https://github.com/redbricksoftware/eval-svc-shared-dto).
 
 ## Standalone & External Use
