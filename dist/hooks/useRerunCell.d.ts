@@ -1,4 +1,4 @@
-import { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';
+import { RunCellDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/run-cell.dto';
 export interface RerunCellArgs {
     runId: string;
     cellId: string;

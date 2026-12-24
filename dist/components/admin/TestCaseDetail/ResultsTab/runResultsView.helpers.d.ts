@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
-import { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
-import { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';
+import { EvalTypeENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-type.enum';
+import { EvalProviderENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-provider.enum';
+import { RunCellDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/run-cell.dto';
 export interface ParsedSnapshot {
     expectedJson: unknown;
     evalType: EvalTypeENUM;
