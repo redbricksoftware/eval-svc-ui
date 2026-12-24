@@ -3,10 +3,10 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { makeWrapper } from '../../../../test-utils';
 import { ModelResultRow } from '../../../../../src/components/admin/TestCaseDetail/ResultsTab/ModelResultRow';
-import { EvalRunCellStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-cell-status.enum';
-import { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
-import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
-import type { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';
+import { EvalRunCellStatusENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-run-cell-status.enum';
+import { EvalProviderENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-provider.enum';
+import { EvalTypeENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-type.enum';
+import type { RunCellDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/run-cell.dto';
 
 function makeCell(overrides: Partial<RunCellDTO> = {}): RunCellDTO {
   return {

@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { EvalTypePicker } from '../../../../../src/components/admin/TestCaseDetail/EditorTab/EvalTypePicker';
-import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
+import { EvalTypeENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-type.enum';
 
 const ALL_TYPES = [
   EvalTypeENUM.JSON_EXACT,

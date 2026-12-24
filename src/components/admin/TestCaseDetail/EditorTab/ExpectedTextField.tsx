@@ -1,6 +1,6 @@
 import type { UseFormRegister, FieldErrors } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import type { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
+import type { EvalTypeENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-type.enum';
 import { evalTypeRequiresExpectedText } from './test-case-zod-schema';
 import type { TestCaseEditForm } from './test-case-zod-schema';
 import { FieldError } from '../../../shared/FieldError';

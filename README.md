@@ -1,16 +1,47 @@
-# @kineticflux/eval-svc-ui
+# @redbricksoftware/eval-svc-ui
 
-React component library + [react-query](https://tanstack.com/query) hooks for the
-**kineticflux eval-svc admin UI** — the `PLATFORM_ADMIN`-only ops surface for
-authoring LLM mapping-accuracy test cases, triggering eval runs, dry-running
-against models, and viewing results/history.
+Standalone React component library + [react-query](https://tanstack.com/query)
+hooks for the **`eval-svc` admin UI** — authoring LLM test cases, triggering
+eval runs, streaming live SSE results, and inspecting history and settings.
 
 The eval service is never called from the browser directly; all traffic is
-**proxied through `svc` at `/admin/eval-svc/*`**. This library's hooks issue
-requests against a `baseURL` you point at that proxy.
+**proxied through your backend** (e.g. `/admin/eval-svc/*`). This library's
+hooks issue requests against a `baseURL` you point at that proxy.
 
-It is consumed by `web/` as `@kineticflux/eval-svc-ui` (installed via a GitHub
-URL, like the other kineticflux sibling packages).
+Install via a GitHub URL dependency (`github:redbricksoftware/kineticflux-eval-svc-ui`).
+Companion packages: [`@redbricksoftware/eval-svc`](https://github.com/redbricksoftware/kineticflux-eval-svc)
+and [`@redbricksoftware/eval-svc-shared-dto`](https://github.com/redbricksoftware/eval-svc-shared-dto).
+
+## Standalone & External Use
+
+This library is **fully standalone and domain-agnostic** — it has zero
+KineticFlux package or domain dependencies.
+
+See **[`STANDALONE.md`](./STANDALONE.md)** for the complete integration guide:
+Full UI vs. headless `/hooks` mode, **required Tailwind CSS scanning** (no CSS
+is bundled), `i18next` initialization, splat-route mounting, `EvalSvcConfig`
+options, backend proxy requirements, and Vitest setup.
+
+### Quick Agent Prompt (Pickup Consumers)
+
+Paste this prompt into a coding agent inside the consuming React project:
+
+```text
+Integrate `@redbricksoftware/eval-svc-ui` into this React project using its
+`STANDALONE.md` guide:
+1. Install `@redbricksoftware/eval-svc-ui` and its peer dependencies (or use
+   `@redbricksoftware/eval-svc-ui/hooks` + `/provider` for headless mode).
+2. Configure Tailwind to scan `node_modules/@redbricksoftware/eval-svc-ui/dist`
+   (`@source` in v4 / `content` in v3) — the package ships zero CSS.
+3. Ensure `i18next` is initialized with `initReactI18next` before render.
+4. Wrap the eval section in `<EvalSvcProvider config={{ baseURL, auth, onError }}>`
+   pointing `baseURL` at your authenticated backend proxy (never directly at
+   `eval-svc`), and mount `<EvalAdminConsole />` on a splat route (`/eval/*`)
+   behind your own auth guard (omit `requirePermission`).
+5. For Vitest, inline `['i18next', '@redbricksoftware/eval-svc-ui']` in
+   `test.server.deps.inline`. Verify typecheck, build, styling, and live SSE
+   updates.
+```
 
 ## Installation
 

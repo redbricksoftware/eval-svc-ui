@@ -11,7 +11,7 @@ export { NotAuthorized } from './components/shared/NotAuthorized';
 
 // Hooks — re-exported for consumers that want to compose their own UI. The
 // curated list lives in ./hooks (the slim hooks-only entry); index re-exports
-// it so `@kineticflux/eval-svc-ui` and `@kineticflux/eval-svc-ui/hooks` never
+// it so `@redbricksoftware/eval-svc-ui` and `@redbricksoftware/eval-svc-ui/hooks` never
 // drift and neither leaks internal symbols via `export *`.
 // Note: `useSaveAndRun` was removed in this version — it was dead code with no
 // internal callers and no partial-error handling. Use `useUpdateTestCase` +

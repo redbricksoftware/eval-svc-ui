@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../../../setup';
 import { makeWrapper } from '../../../../test-utils';
 import { RunHistoryTable } from '../../../../../src/components/admin/TestCaseDetail/HistoryTab/RunHistoryTable';
-import { EvalRunStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-status.enum';
+import { EvalRunStatusENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-run-status.enum';
 import { baseUrl } from '../../../../msw-handlers';
 import { fr } from 'date-fns/locale';
 import { TEST_CONFIG } from '../../../../test-utils';

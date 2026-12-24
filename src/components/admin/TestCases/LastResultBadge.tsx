@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import type { RunDTO } from '@kineticflux/shared-dto/eval/run.dto';
-import { EvalRunStatusENUM } from '@kineticflux/shared-dto/enums/eval-run-status.enum';
+import type { RunDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/run.dto';
+import { EvalRunStatusENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-run-status.enum';
 import { EVAL_SVC_I18N_NS } from '../../../i18n';
 
 export interface LastResultBadgeProps {

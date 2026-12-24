@@ -1,9 +1,9 @@
 {
-  "name": "@kineticflux/eval-svc-ui",
+  "name": "@redbricksoftware/eval-svc-ui",
   "version": "0.1.93",
   "private": true,
   "type": "module",
-  "description": "React component library + react-query hooks for kineticflux eval-svc.",
+  "description": "Standalone React component library + react-query hooks for eval-svc.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
@@ -36,7 +36,7 @@
     "hooks:install": "git config core.hooksPath .githooks"
   },
   "dependencies": {
-    "@kineticflux/shared-dto": "github:redbricksoftware/kineticflux-shared-dto",
+    "@redbricksoftware/eval-svc-shared-dto": "github:redbricksoftware/eval-svc-shared-dto",
     "date-fns": "^4.3.0"
   },
   "peerDependencies": {
@@ -58,8 +58,8 @@
   "devDependencies": {
     "@codemirror/lang-json": "^6.0.2",
     "@codemirror/lint": "^6.9.6",
+    "@eslint/js": "^10.0.1",
     "@hookform/resolvers": "^7.0.16",
-    "@kineticflux/eslint-config": "github:redbricksoftware/kineticflux-eslint-config",
     "@microsoft/fetch-event-source": "^2.0.1",
     "@radix-ui/react-dialog": "^1.1.15",
     "@tanstack/react-query": "^5.100.14",
@@ -74,6 +74,9 @@
     "axe-core": "^4.11.4",
     "axios": "^1.16.1",
     "eslint": "^10.4.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.2",
+    "eslint-plugin-unused-imports": "^4.4.1",
     "globals": "^17.6.0",
     "i18next": "^27.2.12",
     "jsdom": "^29.1.1",
@@ -84,6 +87,7 @@
     "react-i18next": "^18.0.3",
     "react-router": "^8.2.0",
     "typescript": "^6.0.3",
+    "typescript-eslint": "^8.60.0",
     "vite": "^8.0.14",
     "vite-plugin-dts": "^5.0.1",
     "vitest": "^5.1.2",
