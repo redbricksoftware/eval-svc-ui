@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import type { TestCaseDTO } from '@kineticflux/shared-dto/eval/test-case.dto';
+import type { TestCaseDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/test-case.dto';
 import { useEvalSvc } from '../provider/evalSvcContext';
 import { cacheKeys } from './cacheKeys';
 

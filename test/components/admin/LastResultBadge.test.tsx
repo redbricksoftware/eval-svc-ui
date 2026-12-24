@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { LastResultBadge } from '../../../src/components/admin/TestCases/LastResultBadge';
-import type { RunDTO } from '@kineticflux/shared-dto/eval/run.dto';
+import type { RunDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/run.dto';
 
 // LastResultBadge is now presentational: the parent table resolves the latest
 // run for every row in ONE batch request and passes each result down as props

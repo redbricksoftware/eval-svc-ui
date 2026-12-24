@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Controller, useWatch, type Control, type FieldErrors } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import type { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
+import type { EvalTypeENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-type.enum';
 import { JsonEditor } from '../../../shared/JsonEditor';
 import { InvalidJson, type TestCaseEditForm, evalTypeIsTextEval } from './test-case-zod-schema';
 import { FieldError } from '../../../shared/FieldError';

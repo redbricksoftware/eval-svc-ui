@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { TestCaseDTO } from '@kineticflux/shared-dto/eval/test-case.dto';
+import type { TestCaseDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/test-case.dto';
 import { useLatestRunsForTestCases } from '../../../hooks/useLatestRunsForTestCases';
 import { EVAL_SVC_I18N_NS } from '../../../i18n';
 import { ModelsChips } from './ModelsChips';

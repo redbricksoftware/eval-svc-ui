@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
-import type { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
-import type { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';
+import { EvalTypeENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-type.enum';
+import type { EvalProviderENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-provider.enum';
+import type { RunCellDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/run-cell.dto';
 
 // Pure (non-component) helpers extracted from RunResultsView so that file
 // exports only components (react-refresh/only-export-components). These are the

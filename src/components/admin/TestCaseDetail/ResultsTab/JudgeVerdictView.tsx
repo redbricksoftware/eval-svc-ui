@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { EvalErrorCodeENUM } from '@kineticflux/shared-dto/enums/evalErrorCode.enum';
+import { EvalErrorCodeENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/evalErrorCode.enum';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 export interface JudgeVerdict {
