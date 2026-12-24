@@ -187,7 +187,7 @@ function ConfirmDiscardDialog({ open, onOpenChange, onConfirm }) {
 		})] })
 	});
 }
-// node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-type.enum.js
+// node_modules/@redbricksoftware/eval-svc-shared-dto/dist/enums/eval-type.enum.js
 var EvalTypeENUM;
 (function(EvalTypeENUM) {
 	EvalTypeENUM["JSON_EXACT"] = "JSON_EXACT";
@@ -248,7 +248,7 @@ function ModelsChips({ models, maxVisible = 2 }) {
 		})]
 	});
 }
-// node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-run-status.enum.js
+// node_modules/@redbricksoftware/eval-svc-shared-dto/dist/enums/eval-run-status.enum.js
 /**
 * Lifecycle of an eval run. PENDING → RUNNING → (COMPLETED | ABORTED | FAILED).
 * FAILED is reached at runtime when erroredCells == totalCells (e.g. all auth-failed).
@@ -820,7 +820,7 @@ function CloneDialogBody({ defaultName, pending, error, onEdit, onConfirm }) {
 		]
 	});
 }
-// node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-provider.enum.js
+// node_modules/@redbricksoftware/eval-svc-shared-dto/dist/enums/eval-provider.enum.js
 /**
 * LLM providers eval-svc supports for v1. Distinct from AssistProviderENUM
 * (which lists Assist-specific providers) and any token-svc provider tracking.
@@ -1994,7 +1994,7 @@ function SaveStatusPill({ saveState, isDirty }) {
 		children: text
 	});
 }
-// node_modules/@kineticflux/shared-dto/dist/shared/enums/eval-run-cell-status.enum.js
+// node_modules/@redbricksoftware/eval-svc-shared-dto/dist/enums/eval-run-cell-status.enum.js
 /**
 * Per-cell outcome. PASSED/FAILED are validation outcomes; ERRORED is a real
 * error in the provider/judge call; SKIPPED means CostGuard drained this cell.
@@ -2147,7 +2147,7 @@ function ProgrammaticDiffView({ expectedJson, capturedJson, diffSummary }) {
 		}) : null]
 	});
 }
-// node_modules/@kineticflux/shared-dto/dist/eval/evalErrorCode.enum.js
+// node_modules/@redbricksoftware/eval-svc-shared-dto/dist/eval/evalErrorCode.enum.js
 /**
 * Structured error codes the eval-svc cell worker stamps onto a run cell when an
 * evaluation could not be completed for a reason OTHER than a normal pass/fail

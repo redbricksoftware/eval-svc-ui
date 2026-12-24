@@ -1,4 +1,4 @@
-import { RunDTO } from '@kineticflux/shared-dto/eval/run.dto';
+import { RunDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/run.dto';
 export interface LastResultBadgeProps {
     run: RunDTO | null | undefined;
     isLoading: boolean;

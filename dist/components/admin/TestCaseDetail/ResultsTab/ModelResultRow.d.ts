@@ -1,5 +1,5 @@
-import { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';
-import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
+import { RunCellDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/run-cell.dto';
+import { EvalTypeENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-type.enum';
 export interface ModelResultRowProps {
     cell: RunCellDTO;
     expectedJson: unknown;

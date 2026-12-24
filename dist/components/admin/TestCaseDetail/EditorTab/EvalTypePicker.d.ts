@@ -1,5 +1,5 @@
 import { default as React } from 'react';
-import { EvalTypeENUM } from '@kineticflux/shared-dto/enums/eval-type.enum';
+import { EvalTypeENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-type.enum';
 export interface EvalTypePickerProps {
     value: EvalTypeENUM;
     onChange: (value: EvalTypeENUM) => void;

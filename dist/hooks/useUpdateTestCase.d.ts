@@ -1,4 +1,4 @@
-import { TestCaseDTO, UpdateTestCaseDTO } from '@kineticflux/shared-dto/eval/test-case.dto';
+import { TestCaseDTO, UpdateTestCaseDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/test-case.dto';
 type ClearableField = 'description' | 'expectedText' | 'evalPrompt';
 export interface UpdateTestCaseMutationArgs {
     id: string;

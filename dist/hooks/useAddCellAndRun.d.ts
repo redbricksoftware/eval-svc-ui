@@ -1,5 +1,5 @@
-import { RunCellDTO } from '@kineticflux/shared-dto/eval/run-cell.dto';
-import { EvalProviderENUM } from '@kineticflux/shared-dto/enums/eval-provider.enum';
+import { RunCellDTO } from '@redbricksoftware/eval-svc-shared-dto/eval/run-cell.dto';
+import { EvalProviderENUM } from '@redbricksoftware/eval-svc-shared-dto/enums/eval-provider.enum';
 export interface AddCellAndRunArgs {
     runId: string;
     provider: EvalProviderENUM;
