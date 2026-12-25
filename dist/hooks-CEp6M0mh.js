@@ -619,6 +619,15 @@ function useRevokeWebhookToken() {
 		}
 	});
 }
-export { useTestCases as C, useTestCasePages as S, useCloneTestCase as _, useUpdateEvalSettings as a, useCreateTestCase as b, useRefreshOllamaModels as c, useRerunCell as d, useLatestRunsForTestCases as f, useRun as g, useRunCells as h, useTestProviderKey as i, useAddCellAndRun as l, useRunHistory as m, useRotateWebhookToken as n, useRunEventsSse as o, useLatestRunForTestCase as p, useEvalSettings as r, useCatalogModels as s, useRevokeWebhookToken as t, useRerunRun as u, useDeleteTestCase as v, cacheKeys as w, useTestCase as x, useUpdateTestCase as y };
+// src/hooks/useUploadAttachment.ts
+function useUploadAttachment() {
+	const { http } = useEvalSvc();
+	return useMutation({ mutationFn: async (file) => {
+		const form = new FormData();
+		form.append("file", file, file.name);
+		return (await http.post("/attachments", form)).data;
+	} });
+}
+export { useTestCasePages as C, useTestCase as S, cacheKeys as T, useRun as _, useTestProviderKey as a, useUpdateTestCase as b, useCatalogModels as c, useRerunRun as d, useRerunCell as f, useRunCells as g, useRunHistory as h, useEvalSettings as i, useRefreshOllamaModels as l, useLatestRunForTestCase as m, useRevokeWebhookToken as n, useUpdateEvalSettings as o, useLatestRunsForTestCases as p, useRotateWebhookToken as r, useRunEventsSse as s, useUploadAttachment as t, useAddCellAndRun as u, useCloneTestCase as v, useTestCases as w, useCreateTestCase as x, useDeleteTestCase as y };
 
-//# sourceMappingURL=hooks-BRHy3Shz.js.map
+//# sourceMappingURL=hooks-CEp6M0mh.js.map

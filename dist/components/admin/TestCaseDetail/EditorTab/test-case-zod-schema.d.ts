@@ -36,6 +36,16 @@ export declare const testCaseEditSchema: z.ZodObject<{
         modelId: z.ZodString;
     }, z.core.$strip>>;
     tags: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    attachments: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        sha256: z.ZodString;
+        mimeType: z.ZodEnum<{
+            "image/jpeg": "image/jpeg";
+            "image/png": "image/png";
+            "image/webp": "image/webp";
+        }>;
+        filename: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>>>;
     enabled: z.ZodDefault<z.ZodBoolean>;
 }, z.core.$strip>;
 export type TestCaseEditForm = z.infer<typeof testCaseEditSchema>;

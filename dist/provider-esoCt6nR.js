@@ -141,7 +141,9 @@ var evalSvc_en_default = {
 		"openAria": "Open {{name}}",
 		"runAria": "Run {{name}}",
 		"enabled": "Enabled",
-		"disabled": "Disabled"
+		"disabled": "Disabled",
+		"attachmentsBadgeOne": "1 image",
+		"attachmentsBadgeMany": "{{count}} images"
 	},
 	modelsChips: { "overflowLabel": "+{{n}}" },
 	lastResult: {
@@ -207,6 +209,19 @@ var evalSvc_en_default = {
 		"beforeUnloadPrompt": "You have unsaved changes. Leave anyway?",
 		"loading": "Loading…",
 		"retry": "Retry",
+		"attachments": {
+			"label": "Image Attachments",
+			"count": "{{count}} / {{max}}",
+			"addButton": "+ Add image",
+			"uploading": "Uploading…",
+			"inputAria": "Upload image attachment",
+			"hint": "Optional JPEG, PNG, or WebP images (up to 5) sent to vision-capable models.",
+			"removeAria": "Remove {{name}}",
+			"errors": {
+				"unsupportedType": "Only JPEG, PNG, and WebP images are supported.",
+				"uploadFailed": "Failed to upload image."
+			}
+		},
 		"advanced": {
 			"heading": "Advanced",
 			"judgeOverrideLabel": "Judge model",
@@ -533,7 +548,8 @@ var evalSvc_en_default = {
 		"judgeModelRequired": "Select or enter a judge model ID",
 		"judgeProviderRequired": "Select a judge provider",
 		"scheduleCronRequired": "Enter a 5-field cron expression when scheduling is enabled",
-		"scheduleCronInvalid": "Cron expression must have 5 space-separated fields (UTC)"
+		"scheduleCronInvalid": "Cron expression must have 5 space-separated fields (UTC)",
+		"attachmentsTooMany": "A test case can have at most 5 image attachments"
 	},
 	notAuthorized: {
 		"heading": "You do not have access to this page.",
@@ -611,4 +627,4 @@ function EvalSvcProvider({ config, queryClient, children }) {
 }
 export { registerEvalSvcI18n as i, EVAL_SVC_I18N_NS as n, evalSvcEnResources as r, EvalSvcProvider as t };
 
-//# sourceMappingURL=provider-CZMSStmw.js.map
+//# sourceMappingURL=provider-esoCt6nR.js.map

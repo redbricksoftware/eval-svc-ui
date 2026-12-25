@@ -40,3 +40,4 @@ export {
   useRotateWebhookToken,
   useRevokeWebhookToken,
 } from './hooks/useWebhookToken';
+export { useUploadAttachment } from './hooks/useUploadAttachment';

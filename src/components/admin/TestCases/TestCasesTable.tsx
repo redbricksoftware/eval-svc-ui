@@ -64,8 +64,15 @@ export function TestCasesTable({ items, onRowClick, onRunClick, startingRunOf }:
                   >
                     {item.name}
                   </button>
-                  {(item.scheduleEnabled || item.webhookEnabled) && (
+                  {(item.scheduleEnabled || item.webhookEnabled || (item.attachments?.length ?? 0) > 0) && (
                     <div className="flex flex-wrap gap-1">
+                      {(item.attachments?.length ?? 0) > 0 && (
+                        <span className="inline-flex items-center rounded-full bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-700 ring-1 ring-inset ring-sky-200">
+                          {item.attachments!.length === 1
+                            ? t('table.attachmentsBadgeOne')
+                            : t('table.attachmentsBadgeMany', { count: item.attachments!.length })}
+                        </span>
+                      )}
                       {item.scheduleEnabled && (
                         <span className="inline-flex items-center rounded-full bg-purple-50 px-1.5 py-0.5 text-[11px] font-medium text-purple-700 ring-1 ring-inset ring-purple-200">
                           {t('editor.triggers.badgeScheduled')}

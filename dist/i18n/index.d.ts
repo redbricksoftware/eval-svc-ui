@@ -54,6 +54,8 @@ export declare const evalSvcEnResources: {
         runAria: string;
         enabled: string;
         disabled: string;
+        attachmentsBadgeOne: string;
+        attachmentsBadgeMany: string;
     };
     modelsChips: {
         overflowLabel: string;
@@ -121,6 +123,19 @@ export declare const evalSvcEnResources: {
         beforeUnloadPrompt: string;
         loading: string;
         retry: string;
+        attachments: {
+            label: string;
+            count: string;
+            addButton: string;
+            uploading: string;
+            inputAria: string;
+            hint: string;
+            removeAria: string;
+            errors: {
+                unsupportedType: string;
+                uploadFailed: string;
+            };
+        };
         advanced: {
             heading: string;
             judgeOverrideLabel: string;
@@ -448,6 +463,7 @@ export declare const evalSvcEnResources: {
         judgeProviderRequired: string;
         scheduleCronRequired: string;
         scheduleCronInvalid: string;
+        attachmentsTooMany: string;
     };
     notAuthorized: {
         heading: string;

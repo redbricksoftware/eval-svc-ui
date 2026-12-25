@@ -26,4 +26,5 @@ export { useCatalogModels, useRefreshOllamaModels } from './hooks/useCatalogMode
 export { useRunEventsSse } from './hooks/useRunEventsSse';
 export { useEvalSettings, useUpdateEvalSettings, useTestProviderKey, } from './hooks/useEvalSettings';
 export { useRotateWebhookToken, useRevokeWebhookToken, } from './hooks/useWebhookToken';
+export { useUploadAttachment } from './hooks/useUploadAttachment';
 //# sourceMappingURL=hooks.d.ts.map
