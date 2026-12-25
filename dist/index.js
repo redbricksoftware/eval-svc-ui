@@ -1,5 +1,5 @@
 import axios from "axios";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { json, jsonParseLinter } from "@codemirror/lang-json";
 import { linter } from "@codemirror/lint";
@@ -10,8 +10,9 @@ import { useTranslation } from "react-i18next";
 import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import * as Dialog from "@radix-ui/react-dialog";
 import { n as useEvalSvc } from "./evalSvcContext-DXna1gjv.js";
-import { _ as useTestCase, a as useAddCellAndRun, b as cacheKeys, c as useLatestRunsForTestCases, d as useRunCells, f as useRun, g as useCreateTestCase, h as useUpdateTestCase, i as useCatalogModels, l as useLatestRunForTestCase, m as useDeleteTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useCloneTestCase, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunHistory, v as useTestCasePages, y as useTestCases } from "./hooks-DvvLOR2h.js";
-import { Controller, appendErrors, get, set, useForm, useWatch } from "react-hook-form";
+import { _ as useTestCase, a as useAddCellAndRun, b as cacheKeys, c as useLatestRunsForTestCases, d as useRunCells, f as useRun, g as useCreateTestCase, h as useUpdateTestCase, i as useCatalogModels, l as useLatestRunForTestCase, m as useDeleteTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useCloneTestCase, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunHistory, v as useTestCasePages, y as useTestCases } from "./hooks-BGOqopkk.js";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 // src/errors/parseEvalSvcError.ts
 function parseEvalSvcError(err) {
@@ -450,7 +451,7 @@ function TestCasesListPage({ onCreateNew }) {
 	const [tagsInput, setTagsInput] = useState("");
 	const [enabledOnly, setEnabledOnly] = useState(false);
 	const debouncedSearch = useDebounce(search, 300);
-	const tags = tagsInput.split(",").map((tag) => tag.trim()).filter(Boolean);
+	const tags = useDebounce(tagsInput, 300).split(",").map((tag) => tag.trim()).filter(Boolean);
 	const { data, isPending, isError, hasNextPage, isFetchingNextPage, fetchNextPage } = useTestCasePages({
 		search: debouncedSearch || void 0,
 		evalType: evalType || void 0,
@@ -575,172 +576,6 @@ function TestCasesListPage({ onCreateNew }) {
 			})
 		]
 	});
-}
-// node_modules/@hookform/resolvers/dist/resolvers.mjs
-var s$1 = (r, s, t) => {
-	if (r && "reportValidity" in r) {
-		var o;
-		const n = null != (o = get(t, s)) ? o : t[s.replace(/\.(\d+)(?=\.|$)/g, "[$1]")];
-		r.setCustomValidity(n && n.message || ""), r.reportValidity();
-	}
-};
-var t$1 = (r, t) => {
-	(t.names || Object.keys(t.fields)).forEach((o) => {
-		const n = t.names ? get(t.fields, o) : t.fields[o];
-		n && n.ref && "reportValidity" in n.ref ? s$1(n.ref, o, r) : n && n.refs && n.refs.forEach((e) => s$1(e, o, r));
-	});
-};
-var o$1 = (s, o) => {
-	o.shouldUseNativeValidation && t$1(s, o);
-	const f = {}, c = n(o.names || Object.keys(s));
-	for (const t in s) {
-		const n = get(o.fields, t), a = Object.assign(s[t] || {}, { ref: n && n.refs ? n.refs[0] : n && n.ref });
-		if (c.has(i$1(t))) {
-			const s = Object.assign({}, get(f, t));
-			set(s, "root", a), set(f, t, s);
-		} else set(f, t, a);
-	}
-	return f;
-};
-var n = (e) => {
-	const r = /* @__PURE__ */ new Set();
-	for (const s of e) {
-		const e = i$1(s);
-		for (let s = e.indexOf("."); -1 !== s; s = e.indexOf(".", s + 1)) {
-			const t = e.charCodeAt(s + 1);
-			t >= 48 && t <= 57 && r.add(e.slice(0, s));
-		}
-	}
-	return r;
-};
-function i$1(e) {
-	return e.replace(/\[(\d+)]/g, ".$1").replace(/[[\]]/g, "");
-}
-// node_modules/@hookform/resolvers/zod/dist/zod.mjs
-function o() {
-	return o = Object.assign ? Object.assign.bind() : function(r) {
-		for (var e = 1; e < arguments.length; e++) {
-			var n = arguments[e];
-			for (var o in n) ({}).hasOwnProperty.call(n, o) && (r[o] = n[o]);
-		}
-		return r;
-	}, o.apply(null, arguments);
-}
-function t(r, e) {
-	try {
-		var n = r();
-	} catch (r) {
-		return e(r);
-	}
-	return n && n.then ? n.then(void 0, e) : n;
-}
-function s(r, e) {
-	for (var o = Object.create(null); r.length;) {
-		var t = r[0], s = t.code, i = t.message, u = t.path.join(".");
-		if (!o[u]) if ("unionErrors" in t) {
-			var a, c, l = t.unionErrors.reduce(function(r, e) {
-				return e.errors.length < r.errors.length ? e : r;
-			}).errors[0];
-			o[u] = {
-				message: null != (a = null == l ? void 0 : l.message) ? a : i,
-				type: null != (c = null == l ? void 0 : l.code) ? c : s
-			};
-		} else o[u] = {
-			message: i,
-			type: s
-		};
-		if ("unionErrors" in t && t.unionErrors.forEach(function(e) {
-			return e.errors.forEach(function(e) {
-				return r.push(e);
-			});
-		}), e) {
-			var f = o[u].types, d = f && f[t.code];
-			o[u] = appendErrors(u, e, o, s, d ? [].concat(d, t.message) : t.message);
-		}
-		r.shift();
-	}
-	return o;
-}
-function i(r, e) {
-	for (var t = Object.create(null), s = function() {
-		var s = r[0], i = s.code, u = s.message, a = s.path.join(".");
-		if (!t[a]) if ("invalid_union" === s.code && s.errors.length > 0) {
-			var c, l, f = s.errors.reduce(function(r, e) {
-				return e.length < r.length ? e : r;
-			})[0];
-			t[a] = {
-				message: null != (c = null == f ? void 0 : f.message) ? c : u,
-				type: null != (l = null == f ? void 0 : f.code) ? l : i
-			};
-		} else t[a] = {
-			message: u,
-			type: i
-		};
-		if ("invalid_union" === s.code && s.errors.forEach(function(e) {
-			return e.forEach(function(e) {
-				return r.push(o({}, e, { path: [].concat(s.path, e.path) }));
-			});
-		}), e) {
-			var d = t[a].types, h = d && d[s.code];
-			t[a] = appendErrors(a, e, t, i, h ? [].concat(h, s.message) : s.message);
-		}
-		r.shift();
-	}; r.length;) s();
-	return t;
-}
-function u(n, o, u) {
-	if (void 0 === u && (u = {}), function(r) {
-		return "_zod" in r && "object" == typeof r._zod;
-	}(n)) return function(s, a, c) {
-		try {
-			return Promise.resolve(t(function() {
-				function e(e) {
-					return c.shouldUseNativeValidation && t$1({}, c), {
-						errors: {},
-						values: u.raw ? Object.assign({}, s) : e
-					};
-				}
-				var t = n;
-				return "sync" === u.mode ? e(t.parse(s, o)) : Promise.resolve(t.parseAsync(s, o)).then(e);
-			}, function(r) {
-				if (function(r) {
-					var e;
-					return !(null == r || null == (e = r._zod) || null == (e = e.traits) || !e.has("$ZodError"));
-				}(r)) return {
-					values: {},
-					errors: o$1(i(r.issues, !c.shouldUseNativeValidation && "all" === c.criteriaMode), c)
-				};
-				throw r;
-			}));
-		} catch (r) {
-			return Promise.reject(r);
-		}
-	};
-	if (function(r) {
-		return "_def" in r && "object" == typeof r._def;
-	}(n)) return function(i, a, c) {
-		try {
-			return Promise.resolve(t(function() {
-				return Promise.resolve(n["sync" === u.mode ? "parse" : "parseAsync"](i, o)).then(function(e) {
-					return c.shouldUseNativeValidation && t$1({}, c), {
-						errors: {},
-						values: u.raw ? Object.assign({}, i) : e
-					};
-				});
-			}, function(r) {
-				if (function(r) {
-					return Array.isArray(null == r ? void 0 : r.issues);
-				}(r)) return {
-					values: {},
-					errors: o$1(s(r.errors, !c.shouldUseNativeValidation && "all" === c.criteriaMode), c)
-				};
-				throw r;
-			}));
-		} catch (r) {
-			return Promise.reject(r);
-		}
-	};
-	throw new Error("Invalid input: not a Zod schema");
 }
 // src/components/admin/TestCaseDetail/EditorTab/CloneDialog.tsx
 /** As eval-svc has it. */
@@ -1500,7 +1335,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 	const isEdit = mode === "edit" && Boolean(testCaseId) || Boolean(createdId);
 	const { data: existing, isLoading, isError: existingLoadFailed, refetch: refetchExisting } = useTestCase(testCaseId ?? "");
 	const { register, control, handleSubmit, reset, setValue, setError, formState: { errors, isSubmitting, isDirty } } = useForm({
-		resolver: u(testCaseEditSchema),
+		resolver: zodResolver(testCaseEditSchema),
 		defaultValues: DEFAULT_VALUES
 	});
 	const [tagsText, setTagsText] = useState("");
@@ -2046,16 +1881,38 @@ function buildLinePaths(json) {
 		return null;
 	});
 }
-function lineMatchesDiff(linePath, diffPaths) {
-	if (!linePath) return false;
-	return diffPaths.some((p) => linePath === p || linePath.startsWith(`${p}.`) || p.startsWith(`${linePath}.`));
+function buildDiffPathSets(diffPaths) {
+	const exact = /* @__PURE__ */ new Set();
+	const ancestors = /* @__PURE__ */ new Set();
+	for (const p of diffPaths) {
+		exact.add(p);
+		let dot = p.lastIndexOf(".");
+		while (dot > 0) {
+			ancestors.add(p.slice(0, dot));
+			dot = p.lastIndexOf(".", dot - 1);
+		}
+	}
+	return {
+		exact,
+		ancestors
+	};
 }
-function highlightDiffPaths(json, diffPaths) {
-	if (!diffPaths.length) return /* @__PURE__ */ jsx(Fragment, { children: json });
+function lineMatchesDiff(linePath, sets) {
+	if (!linePath) return false;
+	if (sets.exact.has(linePath) || sets.ancestors.has(linePath)) return true;
+	let dot = linePath.lastIndexOf(".");
+	while (dot > 0) {
+		if (sets.exact.has(linePath.slice(0, dot))) return true;
+		dot = linePath.lastIndexOf(".", dot - 1);
+	}
+	return false;
+}
+function highlightDiffPaths(json, sets) {
+	if (sets.exact.size === 0) return /* @__PURE__ */ jsx(Fragment, { children: json });
 	const lines = json.split("\n");
 	const linePaths = buildLinePaths(json);
 	return /* @__PURE__ */ jsx(Fragment, { children: lines.map((line, i) => {
-		const isDiff = lineMatchesDiff(linePaths[i], diffPaths);
+		const isDiff = lineMatchesDiff(linePaths[i], sets);
 		return /* @__PURE__ */ jsxs("span", { children: [isDiff ? /* @__PURE__ */ jsx("span", {
 			className: "bg-red-100 text-red-800",
 			children: line
@@ -2064,9 +1921,10 @@ function highlightDiffPaths(json, diffPaths) {
 }
 function ProgrammaticDiffView({ expectedJson, capturedJson, diffSummary }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
-	const expectedStr = prettyPrint(expectedJson);
-	const capturedStr = prettyPrint(capturedJson);
-	const paths = diffSummary?.diffPaths ?? [];
+	const paths = diffSummary?.diffPaths;
+	const diffSets = useMemo(() => buildDiffPathSets(paths ?? []), [paths]);
+	const expectedNode = useMemo(() => highlightDiffPaths(prettyPrint(expectedJson), diffSets), [expectedJson, diffSets]);
+	const capturedNode = useMemo(() => highlightDiffPaths(prettyPrint(capturedJson), diffSets), [capturedJson, diffSets]);
 	return /* @__PURE__ */ jsxs("div", {
 		className: "space-y-3",
 		children: [/* @__PURE__ */ jsxs("div", {
@@ -2080,7 +1938,7 @@ function ProgrammaticDiffView({ expectedJson, capturedJson, diffSummary }) {
 					className: "overflow-auto max-h-64 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-mono whitespace-pre",
 					tabIndex: 0,
 					"aria-label": t("diff.expected"),
-					children: highlightDiffPaths(expectedStr, paths)
+					children: expectedNode
 				})]
 			}), /* @__PURE__ */ jsxs("div", {
 				className: "space-y-1",
@@ -2091,7 +1949,7 @@ function ProgrammaticDiffView({ expectedJson, capturedJson, diffSummary }) {
 					className: "overflow-auto max-h-64 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-mono whitespace-pre",
 					tabIndex: 0,
 					"aria-label": t("diff.captured"),
-					children: highlightDiffPaths(capturedStr, paths)
+					children: capturedNode
 				})]
 			})]
 		}), diffSummary ? /* @__PURE__ */ jsxs("div", {

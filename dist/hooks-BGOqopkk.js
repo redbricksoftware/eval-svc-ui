@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { n as useEvalSvc } from "./evalSvcContext-DXna1gjv.js";
 import axios from "axios";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
@@ -149,7 +149,7 @@ function useDeleteTestCase() {
 	const qc = useQueryClient();
 	return useMutation({
 		mutationFn: async (id) => {
-			await http.delete(`/test-cases/${id}`);
+			await http.delete(`/test-cases/${encodeURIComponent(id)}`);
 		},
 		onSuccess: () => {
 			qc.invalidateQueries({ queryKey: cacheKeys.testCases.all });
@@ -231,25 +231,39 @@ function useLatestRunForTestCase(testCaseId) {
 }
 // src/hooks/useLatestRunsForTestCases.ts
 var LATEST_RUNS_STALE_MS = 15e3;
+var MAX_BATCH_IDS = 200;
 function useLatestRunsForTestCases(testCaseIds) {
 	const { http } = useEvalSvc();
-	const ids = [...new Set(testCaseIds)].sort();
-	const query = useQuery({
-		queryKey: cacheKeys.testCases.latestRunsBatch(ids),
-		queryFn: async () => {
-			return (await http.get("/runs/latest", { params: { testCaseIds: ids.join(",") } })).data;
-		},
-		enabled: ids.length > 0,
-		staleTime: LATEST_RUNS_STALE_MS,
-		refetchOnWindowFocus: false
-	});
+	const batches = useMemo(() => {
+		const seen = /* @__PURE__ */ new Set();
+		const unique = [];
+		for (const id of testCaseIds) if (!seen.has(id)) {
+			seen.add(id);
+			unique.push(id);
+		}
+		const chunks = [];
+		for (let i = 0; i < unique.length; i += MAX_BATCH_IDS) chunks.push(unique.slice(i, i + MAX_BATCH_IDS));
+		return chunks;
+	}, [testCaseIds]);
+	const queries = useQueries({ queries: batches.map((ids) => {
+		const sorted = [...ids].sort();
+		return {
+			queryKey: cacheKeys.testCases.latestRunsBatch(sorted),
+			queryFn: async () => {
+				return (await http.get("/runs/latest", { params: { testCaseIds: sorted.join(",") } })).data;
+			},
+			staleTime: LATEST_RUNS_STALE_MS,
+			refetchOnWindowFocus: false
+		};
+	}) });
+	const dataKey = queries.map((q) => q.dataUpdatedAt).join(",");
 	return {
 		byTestCaseId: useMemo(() => {
 			const m = /* @__PURE__ */ new Map();
-			for (const run of query.data ?? []) m.set(run.testCaseId, run);
+			for (const q of queries) for (const run of q.data ?? []) m.set(run.testCaseId, run);
 			return m;
-		}, [query.data]),
-		isLoading: ids.length > 0 && query.isLoading
+		}, [dataKey, batches]),
+		isLoading: queries.some((q) => q.isLoading)
 	};
 }
 // src/hooks/useRerunCell.ts
@@ -562,4 +576,4 @@ function useUpdateEvalSettings() {
 }
 export { useTestCase as _, useAddCellAndRun as a, cacheKeys as b, useLatestRunsForTestCases as c, useRunCells as d, useRun as f, useCreateTestCase as g, useUpdateTestCase as h, useCatalogModels as i, useLatestRunForTestCase as l, useDeleteTestCase as m, useUpdateEvalSettings as n, useRerunRun as o, useCloneTestCase as p, useRunEventsSse as r, useRerunCell as s, useEvalSettings as t, useRunHistory as u, useTestCasePages as v, useTestCases as y };
 
-//# sourceMappingURL=hooks-DvvLOR2h.js.map
+//# sourceMappingURL=hooks-BGOqopkk.js.map

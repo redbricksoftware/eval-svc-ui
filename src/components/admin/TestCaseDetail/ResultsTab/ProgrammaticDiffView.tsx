@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
@@ -69,21 +69,44 @@ function buildLinePaths(json: string): (string | null)[] {
   });
 }
 
-function lineMatchesDiff(linePath: string | null, diffPaths: string[]): boolean {
-  if (!linePath) return false;
-  return diffPaths.some(
-    (p) => linePath === p || linePath.startsWith(`${p}.`) || p.startsWith(`${linePath}.`),
-  );
+interface DiffPathSets {
+  exact: Set<string>;
+  ancestors: Set<string>;
 }
 
-function highlightDiffPaths(json: string, diffPaths: string[]): React.ReactNode {
-  if (!diffPaths.length) return <>{json}</>;
+function buildDiffPathSets(diffPaths: string[]): DiffPathSets {
+  const exact = new Set<string>();
+  const ancestors = new Set<string>();
+  for (const p of diffPaths) {
+    exact.add(p);
+    let dot = p.lastIndexOf('.');
+    while (dot > 0) {
+      ancestors.add(p.slice(0, dot));
+      dot = p.lastIndexOf('.', dot - 1);
+    }
+  }
+  return { exact, ancestors };
+}
+
+function lineMatchesDiff(linePath: string | null, sets: DiffPathSets): boolean {
+  if (!linePath) return false;
+  if (sets.exact.has(linePath) || sets.ancestors.has(linePath)) return true;
+  let dot = linePath.lastIndexOf('.');
+  while (dot > 0) {
+    if (sets.exact.has(linePath.slice(0, dot))) return true;
+    dot = linePath.lastIndexOf('.', dot - 1);
+  }
+  return false;
+}
+
+function highlightDiffPaths(json: string, sets: DiffPathSets): React.ReactNode {
+  if (sets.exact.size === 0) return <>{json}</>;
   const lines = json.split('\n');
   const linePaths = buildLinePaths(json);
   return (
     <>
       {lines.map((line, i) => {
-        const isDiff = lineMatchesDiff(linePaths[i], diffPaths);
+        const isDiff = lineMatchesDiff(linePaths[i], sets);
         return (
           <span key={i}>
             {isDiff ? (
@@ -105,9 +128,16 @@ export function ProgrammaticDiffView({
   diffSummary,
 }: ProgrammaticDiffViewProps) {
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
-  const expectedStr = prettyPrint(expectedJson);
-  const capturedStr = prettyPrint(capturedJson);
-  const paths = diffSummary?.diffPaths ?? [];
+  const paths = diffSummary?.diffPaths;
+  const diffSets = useMemo(() => buildDiffPathSets(paths ?? []), [paths]);
+  const expectedNode = useMemo(
+    () => highlightDiffPaths(prettyPrint(expectedJson), diffSets),
+    [expectedJson, diffSets],
+  );
+  const capturedNode = useMemo(
+    () => highlightDiffPaths(prettyPrint(capturedJson), diffSets),
+    [capturedJson, diffSets],
+  );
 
   return (
     <div className="space-y-3">
@@ -122,7 +152,7 @@ export function ProgrammaticDiffView({
             tabIndex={0}
             aria-label={t('diff.expected')}
           >
-            {highlightDiffPaths(expectedStr, paths)}
+            {expectedNode}
           </pre>
         </div>
         <div className="space-y-1">
@@ -134,7 +164,7 @@ export function ProgrammaticDiffView({
             tabIndex={0}
             aria-label={t('diff.captured')}
           >
-            {highlightDiffPaths(capturedStr, paths)}
+            {capturedNode}
           </pre>
         </div>
       </div>
