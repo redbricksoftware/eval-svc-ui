@@ -2,7 +2,11 @@ import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { useForm, Controller, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { EvalTypeENUM } from '@redbricksoftware/eval-svc-sdk/types';
+import {
+  EvalOutputEnforcementENUM,
+  EvalOutputFormatENUM,
+  EvalTypeENUM,
+} from '@redbricksoftware/eval-svc-sdk/types';
 import { useTestCase } from '../../../../hooks/useTestCase';
 import { useCreateTestCase } from '../../../../hooks/useCreateTestCase';
 import { useUpdateTestCase } from '../../../../hooks/useUpdateTestCase';
@@ -21,6 +25,7 @@ import {
 import { EvalTypePicker } from './EvalTypePicker';
 import { ExpectedJsonField } from './ExpectedJsonField';
 import { ExpectedTextField } from './ExpectedTextField';
+import { OutputContractSection } from './OutputContractSection';
 import { EvalPromptField } from './EvalPromptField';
 import { ModelsPicker } from './ModelsPicker';
 import { InputDataField } from './InputDataField';
@@ -35,6 +40,10 @@ const DEFAULT_VALUES: Partial<TestCaseEditForm> = {
   userPrompt: '',
   inputData: '',
   evalType: EvalTypeENUM.JSON_REQUIRED_CLOSE,
+  outputFormat: null,
+  outputSchema: null,
+  outputSample: null,
+  outputEnforcement: EvalOutputEnforcementENUM.NONE,
   expectedJson: null,
   expectedText: null,
   evalPrompt: null,
@@ -57,6 +66,8 @@ const FIELD_ERROR_RENDERED: ReadonlySet<string> = new Set<keyof TestCaseEditForm
   'inputData',
   'systemPrompt',
   'userPrompt',
+  'outputSchema',
+  'outputSample',
   'expectedJson',
   'expectedText',
   'evalPrompt',
@@ -143,6 +154,10 @@ export function TestCaseEditor({
         userPrompt: existing.userPrompt,
         inputData: existing.inputData,
         evalType: existing.evalType,
+        outputFormat: existing.outputFormat ?? null,
+        outputSchema: existing.outputSchema ?? null,
+        outputSample: existing.outputSample ?? null,
+        outputEnforcement: existing.outputEnforcement ?? EvalOutputEnforcementENUM.NONE,
         expectedJson: existing.expectedJson ?? null,
         expectedText: existing.expectedText ?? null,
         evalPrompt: existing.evalPrompt ?? null,
@@ -234,14 +249,33 @@ export function TestCaseEditor({
    * type does not use and the form hides: eval-svc leaves an absent field as it
    * is, and then refuses the old value for the new eval type.
    */
-  const toUpdateDto = (data: TestCaseEditForm) => ({
-    ...data,
-    // An emptied text field holds '', which eval-svc refuses as a prompt.
-    description: data.description?.trim() ? data.description : null,
-    evalPrompt: evalTypeShowsEvalPrompt(data.evalType) && data.evalPrompt?.trim() ? data.evalPrompt : null,
-    expectedJson: evalTypeIsTextEval(data.evalType) ? null : data.expectedJson,
-    expectedText: data.evalType === EvalTypeENUM.TEXT_CLOSE ? data.expectedText : null,
-  });
+  const toUpdateDto = (data: TestCaseEditForm) => {
+    const isText = evalTypeIsTextEval(data.evalType);
+    const effectiveFormat =
+      data.outputFormat ??
+      (isText ? EvalOutputFormatENUM.TEXT : EvalOutputFormatENUM.JSON);
+    const normalizedSchema =
+      effectiveFormat === EvalOutputFormatENUM.JSON &&
+      data.outputSchema &&
+      !(data.outputSchema instanceof InvalidJson)
+        ? (data.outputSchema as Record<string, unknown>)
+        : null;
+    const normalizedSample = data.outputSample?.trim()
+      ? data.outputSample
+      : null;
+    return {
+      ...data,
+      // An emptied text field holds '', which eval-svc refuses as a prompt.
+      description: data.description?.trim() ? data.description : null,
+      outputFormat: effectiveFormat,
+      outputSchema: normalizedSchema,
+      outputSample: normalizedSample,
+      outputEnforcement: data.outputEnforcement,
+      evalPrompt: evalTypeShowsEvalPrompt(data.evalType) && data.evalPrompt?.trim() ? data.evalPrompt : null,
+      expectedJson: isText ? null : data.expectedJson,
+      expectedText: data.evalType === EvalTypeENUM.TEXT_CLOSE ? data.expectedText : null,
+    };
+  };
 
   /** Form values as a new test case, where an empty field is absent. */
   const toCreateDto = (data: TestCaseEditForm) => {
@@ -249,6 +283,9 @@ export function TestCaseEditor({
     return {
       ...dto,
       description: dto.description ?? undefined,
+      outputFormat: dto.outputFormat ?? undefined,
+      outputSchema: dto.outputSchema ?? undefined,
+      outputSample: dto.outputSample ?? undefined,
       evalPrompt: dto.evalPrompt ?? undefined,
       expectedJson: dto.expectedJson ?? undefined,
       expectedText: dto.expectedText ?? undefined,
@@ -500,7 +537,15 @@ export function TestCaseEditor({
           render={({ field }) => (
             <EvalTypePicker
               value={field.value}
-              onChange={field.onChange}
+              onChange={(next) => {
+                field.onChange(next);
+                if (!evalTypeIsTextEval(next)) {
+                  setValue('outputFormat', EvalOutputFormatENUM.JSON, {
+                    shouldValidate: true,
+                    shouldDirty: true,
+                  });
+                }
+              }}
               disabled={isBusy}
             />
           )}
@@ -528,6 +573,17 @@ export function TestCaseEditor({
         register={register}
         errors={errors}
         evalType={evalType}
+        disabled={isBusy}
+      />
+
+      {/* Output Format, JSON Schema & Sample Output */}
+      <OutputContractSection
+        control={control}
+        register={register}
+        setValue={setValue}
+        errors={errors}
+        evalType={evalType}
+        expectedJson={expectedJson}
         disabled={isBusy}
       />
 
