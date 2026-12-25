@@ -154,8 +154,8 @@ function ConfirmDiscardDialog({ open, onOpenChange, onConfirm }) {
 	return /* @__PURE__ */ jsx(Dialog.Root, {
 		open,
 		onOpenChange,
-		children: /* @__PURE__ */ jsxs(Dialog.Portal, { children: [/* @__PURE__ */ jsx(Dialog.Overlay, { className: "fixed inset-0 bg-black/40" }), /* @__PURE__ */ jsxs(Dialog.Content, {
-			className: "fixed left-1/2 top-1/2 w-[28rem] max-w-[90vw] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-white p-6 shadow-xl focus:outline-none",
+		children: /* @__PURE__ */ jsxs(Dialog.Portal, { children: [/* @__PURE__ */ jsx(Dialog.Overlay, { className: "fixed inset-0 z-40 bg-black/40" }), /* @__PURE__ */ jsxs(Dialog.Content, {
+			className: "fixed left-1/2 top-1/2 z-50 w-[28rem] max-w-[90vw] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-white p-6 shadow-xl focus:outline-none",
 			children: [
 				/* @__PURE__ */ jsx(Dialog.Title, {
 					className: "text-lg font-semibold text-gray-900",
@@ -589,7 +589,7 @@ function CloneDialog({ open, onOpenChange, defaultName, pending, error, onEdit, 
 	return /* @__PURE__ */ jsx(Dialog.Root, {
 		open,
 		onOpenChange,
-		children: /* @__PURE__ */ jsxs(Dialog.Portal, { children: [/* @__PURE__ */ jsx(Dialog.Overlay, { className: "fixed inset-0 bg-black/40" }), open && /* @__PURE__ */ jsx(CloneDialogBody, {
+		children: /* @__PURE__ */ jsxs(Dialog.Portal, { children: [/* @__PURE__ */ jsx(Dialog.Overlay, { className: "fixed inset-0 z-40 bg-black/40" }), open && /* @__PURE__ */ jsx(CloneDialogBody, {
 			defaultName,
 			pending,
 			error,
@@ -607,7 +607,7 @@ function CloneDialogBody({ defaultName, pending, error, onEdit, onConfirm }) {
 		if (canConfirm) onConfirm(trimmed);
 	};
 	return /* @__PURE__ */ jsxs(Dialog.Content, {
-		className: "fixed left-1/2 top-1/2 w-[28rem] max-w-[90vw] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-white p-6 shadow-xl focus:outline-none",
+		className: "fixed left-1/2 top-1/2 z-50 w-[28rem] max-w-[90vw] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-white p-6 shadow-xl focus:outline-none",
 		children: [
 			/* @__PURE__ */ jsx(Dialog.Title, {
 				className: "text-lg font-semibold text-gray-900",

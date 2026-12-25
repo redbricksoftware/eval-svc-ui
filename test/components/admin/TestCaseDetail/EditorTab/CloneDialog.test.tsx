@@ -99,4 +99,13 @@ describe('CloneDialog', () => {
     fireEvent.change(input, { target: { value: 'Another' } });
     expect(onEdit).toHaveBeenCalled();
   });
+
+  it('stacks dialog content (z-50) above the backdrop overlay (z-40)', () => {
+    renderDialog();
+    const dialog = screen.getByRole('dialog');
+    const overlay = document.body.querySelector('.fixed.inset-0');
+    expect(overlay).not.toBeNull();
+    expect(overlay).toHaveClass('z-40');
+    expect(dialog).toHaveClass('z-50');
+  });
 });
