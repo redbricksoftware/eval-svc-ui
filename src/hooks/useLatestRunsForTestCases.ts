@@ -1,18 +1,14 @@
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries } from '@tanstack/react-query';
 import type { RunDTO } from '@redbricksoftware/eval-svc-sdk/types';
 import { useEvalSvc } from '../provider/evalSvcContext';
 import { cacheKeys } from './cacheKeys';
 
-// Batch latest-run lookup: ONE request for the whole list page instead of one
-// per row (the prior N+1 that issued 20-100 parallel GETs and could exhaust
-// eval-svc's connection pool at scale). The single GET /runs/latest?testCaseIds
-// resolves the latest run per test case in a single DISTINCT ON query backend
-// side, and react-query caches it under a key derived from the (sorted) id set.
-//
-// Returns a Map<testCaseId, RunDTO> so callers do an O(1) lookup per row.
-// Test cases with no runs are simply absent from the map.
+// Batch latest-run lookup: chunk IDs into stable batches of <= 200 (the server
+// MAX_LATEST_BATCH_IDS cap) so infinite-scroll lists past 200 items never hit
+// HTTP 400 and loading a new page only fetches the new chunk (O(N) vs O(P^2)).
 const LATEST_RUNS_STALE_MS = 15_000;
+const MAX_BATCH_IDS = 200;
 
 export interface LatestRunsResult {
   byTestCaseId: Map<string, RunDTO>;
@@ -22,32 +18,51 @@ export interface LatestRunsResult {
 export function useLatestRunsForTestCases(testCaseIds: string[]): LatestRunsResult {
   const { http } = useEvalSvc();
 
-  // Sort + dedupe so the cache key is stable regardless of row order and so two
-  // pages with the same ids share one cache entry.
-  const ids = [...new Set(testCaseIds)].sort();
+  const batches = useMemo(() => {
+    const seen = new Set<string>();
+    const unique: string[] = [];
+    for (const id of testCaseIds) {
+      if (!seen.has(id)) {
+        seen.add(id);
+        unique.push(id);
+      }
+    }
+    const chunks: string[][] = [];
+    for (let i = 0; i < unique.length; i += MAX_BATCH_IDS) {
+      chunks.push(unique.slice(i, i + MAX_BATCH_IDS));
+    }
+    return chunks;
+  }, [testCaseIds]);
 
-  const query = useQuery<RunDTO[]>({
-    queryKey: cacheKeys.testCases.latestRunsBatch(ids),
-    queryFn: async () => {
-      const res = await http.get<RunDTO[]>('/runs/latest', {
-        params: { testCaseIds: ids.join(',') },
-      });
-      return res.data;
-    },
-    enabled: ids.length > 0,
-    staleTime: LATEST_RUNS_STALE_MS,
-    refetchOnWindowFocus: false,
+  const queries = useQueries({
+    queries: batches.map((ids) => {
+      const sorted = [...ids].sort();
+      return {
+        queryKey: cacheKeys.testCases.latestRunsBatch(sorted),
+        queryFn: async () => {
+          const res = await http.get<RunDTO[]>('/runs/latest', {
+            params: { testCaseIds: sorted.join(',') },
+          });
+          return res.data;
+        },
+        staleTime: LATEST_RUNS_STALE_MS,
+        refetchOnWindowFocus: false,
+      };
+    }),
   });
 
+  const dataKey = queries.map((q) => q.dataUpdatedAt).join(',');
   const byTestCaseId = useMemo(() => {
     const m = new Map<string, RunDTO>();
-    for (const run of query.data ?? []) m.set(run.testCaseId, run);
+    for (const q of queries) {
+      for (const run of q.data ?? []) m.set(run.testCaseId, run);
+    }
     return m;
-  }, [query.data]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataKey, batches]);
 
   return {
     byTestCaseId,
-    // No ids → nothing to load. Otherwise mirror the underlying query.
-    isLoading: ids.length > 0 && query.isLoading,
+    isLoading: queries.some((q) => q.isLoading),
   };
 }

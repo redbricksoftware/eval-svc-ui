@@ -28,7 +28,8 @@ export function TestCasesListPage({ onCreateNew }: TestCasesListPageProps) {
   const [enabledOnly, setEnabledOnly] = useState(false);
 
   const debouncedSearch = useDebounce(search, 300);
-  const tags = tagsInput
+  const debouncedTagsInput = useDebounce(tagsInput, 300);
+  const tags = debouncedTagsInput
     .split(',')
     .map((tag) => tag.trim())
     .filter(Boolean);

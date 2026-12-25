@@ -16,7 +16,7 @@ export function useDeleteTestCase() {
 
   return useMutation<void, unknown, string>({
     mutationFn: async (id) => {
-      await http.delete(`/test-cases/${id}`);
+      await http.delete(`/test-cases/${encodeURIComponent(id)}`);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: cacheKeys.testCases.all });
