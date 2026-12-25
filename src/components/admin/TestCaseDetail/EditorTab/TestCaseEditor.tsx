@@ -31,6 +31,7 @@ import { AdvancedJudgeSection } from './AdvancedJudgeSection';
 import { EvalPromptField } from './EvalPromptField';
 import { ModelsPicker } from './ModelsPicker';
 import { InputDataField } from './InputDataField';
+import { AttachmentsField } from './AttachmentsField';
 import { FieldError } from '../../../shared/FieldError';
 import { translateFieldError } from '../../../shared/translateFieldError';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
@@ -56,6 +57,7 @@ const DEFAULT_VALUES: Partial<TestCaseEditForm> = {
   evalPrompt: null,
   models: [],
   tags: [],
+  attachments: [],
   enabled: true,
 };
 
@@ -82,6 +84,7 @@ const FIELD_ERROR_RENDERED: ReadonlySet<string> = new Set<keyof TestCaseEditForm
   'expectedText',
   'evalPrompt',
   'models',
+  'attachments',
 ]);
 
 export interface TestCaseEditorProps {
@@ -178,6 +181,7 @@ export function TestCaseEditor({
         evalPrompt: existing.evalPrompt ?? null,
         models: existing.models ?? [],
         tags: existing.tags ?? [],
+        attachments: existing.attachments ?? [],
         enabled: existing.enabled,
       });
       setTagsText((existing.tags ?? []).join(', '));
@@ -197,6 +201,7 @@ export function TestCaseEditor({
 
   const evalType = useWatch({ control, name: 'evalType' });
   const inputDataValue = useWatch({ control, name: 'inputData' });
+  const attachmentsValue = useWatch({ control, name: 'attachments' }) ?? [];
   const nameValue = useWatch({ control, name: 'name' });
   const expectedJson = useWatch({ control, name: 'expectedJson' });
 
@@ -294,6 +299,7 @@ export function TestCaseEditor({
       evalPrompt: evalTypeShowsEvalPrompt(data.evalType) && data.evalPrompt?.trim() ? data.evalPrompt : null,
       expectedJson: isText ? null : data.expectedJson,
       expectedText: data.evalType === EvalTypeENUM.TEXT_CLOSE ? data.expectedText : null,
+      attachments: data.attachments ?? [],
     };
   };
 
@@ -580,6 +586,14 @@ export function TestCaseEditor({
         value={inputDataValue}
         onChange={(v) => setValue('inputData', v, { shouldValidate: true, shouldDirty: true })}
         error={translateFieldError(t, errors.inputData?.message)}
+        disabled={isBusy}
+      />
+
+      {/* Image Attachments */}
+      <AttachmentsField
+        value={attachmentsValue}
+        onChange={(next) => setValue('attachments', next, { shouldValidate: true, shouldDirty: true })}
+        error={translateFieldError(t, errors.attachments?.message)}
         disabled={isBusy}
       />
 

@@ -5,12 +5,12 @@ import { json, jsonParseLinter } from "@codemirror/lang-json";
 import { linter } from "@codemirror/lint";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import i18next from "i18next";
-import { i as registerEvalSvcI18n, n as EVAL_SVC_I18N_NS, r as evalSvcEnResources, t as EvalSvcProvider } from "./provider-CZMSStmw.js";
+import { i as registerEvalSvcI18n, n as EVAL_SVC_I18N_NS, r as evalSvcEnResources, t as EvalSvcProvider } from "./provider-esoCt6nR.js";
 import { useTranslation } from "react-i18next";
 import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import * as Dialog from "@radix-ui/react-dialog";
 import { n as useEvalSvc } from "./evalSvcContext-DXna1gjv.js";
-import { C as useTestCases, S as useTestCasePages, _ as useCloneTestCase, a as useUpdateEvalSettings, b as useCreateTestCase, c as useRefreshOllamaModels, d as useRerunCell, f as useLatestRunsForTestCases, g as useRun, h as useRunCells, i as useTestProviderKey, l as useAddCellAndRun, m as useRunHistory, n as useRotateWebhookToken, o as useRunEventsSse, p as useLatestRunForTestCase, r as useEvalSettings, s as useCatalogModels, t as useRevokeWebhookToken, u as useRerunRun, v as useDeleteTestCase, w as cacheKeys, x as useTestCase, y as useUpdateTestCase } from "./hooks-BRHy3Shz.js";
+import { C as useTestCasePages, S as useTestCase, T as cacheKeys, _ as useRun, a as useTestProviderKey, b as useUpdateTestCase, c as useCatalogModels, d as useRerunRun, f as useRerunCell, g as useRunCells, h as useRunHistory, i as useEvalSettings, l as useRefreshOllamaModels, m as useLatestRunForTestCase, n as useRevokeWebhookToken, o as useUpdateEvalSettings, p as useLatestRunsForTestCases, r as useRotateWebhookToken, s as useRunEventsSse, t as useUploadAttachment, u as useAddCellAndRun, v as useCloneTestCase, w as useTestCases, x as useCreateTestCase, y as useDeleteTestCase } from "./hooks-CEp6M0mh.js";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -393,15 +393,22 @@ function TestCasesTable({ items, onRowClick, onRunClick, startingRunOf }) {
 									onClick: () => onRowClick(item.id),
 									className: "font-medium text-blue-600 hover:underline text-left",
 									children: item.name
-								}), (item.scheduleEnabled || item.webhookEnabled) && /* @__PURE__ */ jsxs("div", {
+								}), (item.scheduleEnabled || item.webhookEnabled || (item.attachments?.length ?? 0) > 0) && /* @__PURE__ */ jsxs("div", {
 									className: "flex flex-wrap gap-1",
-									children: [item.scheduleEnabled && /* @__PURE__ */ jsx("span", {
-										className: "inline-flex items-center rounded-full bg-purple-50 px-1.5 py-0.5 text-[11px] font-medium text-purple-700 ring-1 ring-inset ring-purple-200",
-										children: t("editor.triggers.badgeScheduled")
-									}), item.webhookEnabled && /* @__PURE__ */ jsx("span", {
-										className: "inline-flex items-center rounded-full bg-teal-50 px-1.5 py-0.5 text-[11px] font-medium text-teal-700 ring-1 ring-inset ring-teal-200",
-										children: t("editor.triggers.badgeWebhook")
-									})]
+									children: [
+										(item.attachments?.length ?? 0) > 0 && /* @__PURE__ */ jsx("span", {
+											className: "inline-flex items-center rounded-full bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-700 ring-1 ring-inset ring-sky-200",
+											children: item.attachments.length === 1 ? t("table.attachmentsBadgeOne") : t("table.attachmentsBadgeMany", { count: item.attachments.length })
+										}),
+										item.scheduleEnabled && /* @__PURE__ */ jsx("span", {
+											className: "inline-flex items-center rounded-full bg-purple-50 px-1.5 py-0.5 text-[11px] font-medium text-purple-700 ring-1 ring-inset ring-purple-200",
+											children: t("editor.triggers.badgeScheduled")
+										}),
+										item.webhookEnabled && /* @__PURE__ */ jsx("span", {
+											className: "inline-flex items-center rounded-full bg-teal-50 px-1.5 py-0.5 text-[11px] font-medium text-teal-700 ring-1 ring-inset ring-teal-200",
+											children: t("editor.triggers.badgeWebhook")
+										})
+									]
 								})]
 							})
 						}),
@@ -706,6 +713,16 @@ var modelSelection = z.object({
 	provider: z.enum(EvalProviderENUM),
 	modelId: z.string().min(1).max(200)
 });
+var attachmentRefSchema = z.object({
+	id: z.string().uuid(),
+	sha256: z.string().min(1),
+	mimeType: z.enum([
+		"image/jpeg",
+		"image/png",
+		"image/webp"
+	]),
+	filename: z.string().max(255).optional()
+});
 /** Eval types that use only programmatic comparison — no judge required. */
 var PROGRAMMATIC_ONLY = /* @__PURE__ */ new Set([
 	EvalTypeENUM.JSON_EXACT,
@@ -755,6 +772,7 @@ var testCaseEditObject = z.object({
 	evalPrompt: z.string().nullable().default(null),
 	models: z.array(modelSelection).min(1, "validation.modelsRequired"),
 	tags: z.array(z.string()).default([]),
+	attachments: z.array(attachmentRefSchema).max(5, "validation.attachmentsTooMany").default([]),
 	enabled: z.boolean().default(true)
 });
 new Set(Object.keys(testCaseEditObject.shape));
@@ -2137,6 +2155,170 @@ function InputDataField({ value, onChange, error, disabled }) {
 		]
 	});
 }
+// src/components/admin/TestCaseDetail/EditorTab/AttachmentsField.tsx
+var ALLOWED_MIME_TYPES = /* @__PURE__ */ new Set([
+	"image/jpeg",
+	"image/png",
+	"image/webp"
+]);
+var MAX_ATTACHMENTS = 5;
+function AttachmentsField({ value, onChange, error, disabled = false }) {
+	const { t } = useTranslation(EVAL_SVC_I18N_NS);
+	const fileInputRef = useRef(null);
+	const uploadMutation = useUploadAttachment();
+	const [uploadError, setUploadError] = useState(null);
+	const atLimit = value.length >= MAX_ATTACHMENTS;
+	const isBusy = disabled || uploadMutation.isPending;
+	const handleFiles = async (e) => {
+		const files = Array.from(e.target.files ?? []);
+		e.target.value = "";
+		if (files.length === 0) return;
+		setUploadError(null);
+		const next = [...value];
+		const seenIds = new Set(next.map((a) => a.id));
+		for (const file of files) {
+			if (!ALLOWED_MIME_TYPES.has(file.type)) {
+				setUploadError(t("editor.attachments.errors.unsupportedType"));
+				continue;
+			}
+			if (next.length >= MAX_ATTACHMENTS) {
+				setUploadError(t("validation.attachmentsTooMany"));
+				break;
+			}
+			try {
+				const meta = await uploadMutation.mutateAsync(file);
+				if (!seenIds.has(meta.id)) {
+					seenIds.add(meta.id);
+					next.push({
+						id: meta.id,
+						sha256: meta.sha256,
+						mimeType: meta.mimeType,
+						filename: meta.filename ?? file.name
+					});
+				}
+			} catch (err) {
+				const parsed = parseEvalSvcError(err);
+				setUploadError(parsed.message || t("editor.attachments.errors.uploadFailed"));
+			}
+		}
+		if (next.length !== value.length) onChange(next);
+	};
+	const handleRemove = (id) => {
+		setUploadError(null);
+		onChange(value.filter((a) => a.id !== id));
+	};
+	return /* @__PURE__ */ jsxs("div", {
+		className: "space-y-2",
+		"data-testid": "attachments-field",
+		children: [
+			/* @__PURE__ */ jsxs("div", {
+				className: "flex items-center justify-between",
+				children: [/* @__PURE__ */ jsx("label", {
+					className: "block text-sm font-medium text-gray-700",
+					children: t("editor.attachments.label")
+				}), /* @__PURE__ */ jsxs("div", {
+					className: "flex items-center gap-2",
+					children: [
+						/* @__PURE__ */ jsx("span", {
+							className: "text-xs text-gray-500",
+							children: t("editor.attachments.count", {
+								count: value.length,
+								max: MAX_ATTACHMENTS
+							})
+						}),
+						/* @__PURE__ */ jsx("input", {
+							ref: fileInputRef,
+							type: "file",
+							accept: "image/jpeg,image/png,image/webp",
+							multiple: true,
+							className: "sr-only",
+							disabled: isBusy || atLimit,
+							"aria-label": t("editor.attachments.inputAria"),
+							onChange: (e) => void handleFiles(e)
+						}),
+						/* @__PURE__ */ jsx("button", {
+							type: "button",
+							disabled: isBusy || atLimit,
+							onClick: () => fileInputRef.current?.click(),
+							className: "rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50",
+							children: uploadMutation.isPending ? t("editor.attachments.uploading") : t("editor.attachments.addButton")
+						})
+					]
+				})]
+			}),
+			/* @__PURE__ */ jsx("p", {
+				className: "text-xs text-gray-500",
+				children: t("editor.attachments.hint")
+			}),
+			value.length > 0 && /* @__PURE__ */ jsx("ul", {
+				className: "grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5",
+				children: value.map((att) => /* @__PURE__ */ jsxs("li", {
+					className: "group relative flex flex-col overflow-hidden rounded-md border border-gray-200 bg-gray-50",
+					children: [/* @__PURE__ */ jsx(AttachmentThumbnail, { attachment: att }), /* @__PURE__ */ jsxs("div", {
+						className: "flex items-center justify-between gap-1 px-2 py-1",
+						children: [/* @__PURE__ */ jsxs("div", {
+							className: "min-w-0",
+							children: [/* @__PURE__ */ jsx("p", {
+								className: "truncate text-[11px] font-medium text-gray-700",
+								title: att.filename ?? att.id,
+								children: att.filename ?? att.id.slice(0, 8)
+							}), /* @__PURE__ */ jsx("p", {
+								className: "text-[10px] uppercase text-gray-400",
+								children: att.mimeType.replace("image/", "")
+							})]
+						}), /* @__PURE__ */ jsx("button", {
+							type: "button",
+							disabled,
+							onClick: () => handleRemove(att.id),
+							"aria-label": t("editor.attachments.removeAria", { name: att.filename ?? att.id }),
+							className: "shrink-0 rounded px-1.5 py-0.5 text-xs text-gray-500 hover:bg-red-50 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-40",
+							children: "×"
+						})]
+					})]
+				}, att.id))
+			}),
+			/* @__PURE__ */ jsx(FieldError, { message: uploadError ?? error })
+		]
+	});
+}
+function AttachmentThumbnail({ attachment }) {
+	const { config, http } = useEvalSvc();
+	const isCookieMode = config.auth.mode === "cookie";
+	const directSrc = `${config.baseURL.replace(/\/+$/, "")}/attachments/${encodeURIComponent(attachment.id)}`;
+	const [blobSrc, setBlobSrc] = useState(null);
+	useEffect(() => {
+		if (isCookieMode) return;
+		let cancelled = false;
+		let objectUrl = null;
+		http.get(`/attachments/${encodeURIComponent(attachment.id)}`, { responseType: "blob" }).then((res) => {
+			if (cancelled) return;
+			objectUrl = URL.createObjectURL(res.data);
+			setBlobSrc(objectUrl);
+		}).catch(() => {
+			if (!cancelled) setBlobSrc(null);
+		});
+		return () => {
+			cancelled = true;
+			if (objectUrl) URL.revokeObjectURL(objectUrl);
+		};
+	}, [
+		attachment.id,
+		http,
+		isCookieMode
+	]);
+	const src = isCookieMode ? directSrc : blobSrc;
+	return /* @__PURE__ */ jsx("div", {
+		className: "flex h-24 w-full items-center justify-center bg-gray-100",
+		children: src ? /* @__PURE__ */ jsx("img", {
+			src,
+			alt: attachment.filename ?? attachment.id,
+			className: "h-full w-full object-cover"
+		}) : /* @__PURE__ */ jsx("span", {
+			className: "text-[10px] text-gray-400",
+			children: "…"
+		})
+	});
+}
 // src/components/admin/TestCaseDetail/EditorTab/TestCaseEditor.tsx
 var DEFAULT_VALUES = {
 	name: "",
@@ -2159,6 +2341,7 @@ var DEFAULT_VALUES = {
 	evalPrompt: null,
 	models: [],
 	tags: [],
+	attachments: [],
 	enabled: true
 };
 /**
@@ -2183,7 +2366,8 @@ var FIELD_ERROR_RENDERED = /* @__PURE__ */ new Set([
 	"expectedJson",
 	"expectedText",
 	"evalPrompt",
-	"models"
+	"models",
+	"attachments"
 ]);
 function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSuccess, onDirtyChange }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
@@ -2221,6 +2405,7 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 				evalPrompt: existing.evalPrompt ?? null,
 				models: existing.models ?? [],
 				tags: existing.tags ?? [],
+				attachments: existing.attachments ?? [],
 				enabled: existing.enabled
 			});
 			setTagsText((existing.tags ?? []).join(", "));
@@ -2238,6 +2423,10 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 		control,
 		name: "inputData"
 	});
+	const attachmentsValue = useWatch({
+		control,
+		name: "attachments"
+	}) ?? [];
 	const nameValue = useWatch({
 		control,
 		name: "name"
@@ -2300,7 +2489,8 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 			webhookEnabled: data.webhookEnabled,
 			evalPrompt: evalTypeShowsEvalPrompt(data.evalType) && data.evalPrompt?.trim() ? data.evalPrompt : null,
 			expectedJson: isText ? null : data.expectedJson,
-			expectedText: data.evalType === EvalTypeENUM.TEXT_CLOSE ? data.expectedText : null
+			expectedText: data.evalType === EvalTypeENUM.TEXT_CLOSE ? data.expectedText : null,
+			attachments: data.attachments ?? []
 		};
 	};
 	/** Form values as a new test case, where an empty field is absent. */
@@ -2576,6 +2766,15 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 					shouldDirty: true
 				}),
 				error: translateFieldError(t, errors.inputData?.message),
+				disabled: isBusy
+			}),
+			/* @__PURE__ */ jsx(AttachmentsField, {
+				value: attachmentsValue,
+				onChange: (next) => setValue("attachments", next, {
+					shouldValidate: true,
+					shouldDirty: true
+				}),
+				error: translateFieldError(t, errors.attachments?.message),
 				disabled: isBusy
 			}),
 			/* @__PURE__ */ jsx(ExpectedJsonField, {
@@ -5725,6 +5924,6 @@ function EvalAdminConsole(props) {
 }
 // src/index.ts
 var evalSvcUiVersion = "0.1.93";
-export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRefreshOllamaModels, useRerunCell, useRerunRun, useRevokeWebhookToken, useRotateWebhookToken, useRun, useRunCells, useRunEventsSse, useRunHistory, useTestCase, useTestCases, useTestProviderKey, useUpdateEvalSettings, useUpdateTestCase };
+export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRefreshOllamaModels, useRerunCell, useRerunRun, useRevokeWebhookToken, useRotateWebhookToken, useRun, useRunCells, useRunEventsSse, useRunHistory, useTestCase, useTestCases, useTestProviderKey, useUpdateEvalSettings, useUpdateTestCase, useUploadAttachment };
 
 //# sourceMappingURL=index.js.map

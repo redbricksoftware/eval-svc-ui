@@ -11,6 +11,13 @@ const modelSelection = z.object({
   modelId: z.string().min(1).max(200),
 });
 
+const attachmentRefSchema = z.object({
+  id: z.string().uuid(),
+  sha256: z.string().min(1),
+  mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+  filename: z.string().max(255).optional(),
+});
+
 /** Eval types that use only programmatic comparison — no judge required. */
 const PROGRAMMATIC_ONLY = new Set<EvalTypeENUM>([
   EvalTypeENUM.JSON_EXACT,
@@ -67,6 +74,7 @@ const testCaseEditObject = z.object({
   evalPrompt: z.string().nullable().default(null),
   models: z.array(modelSelection).min(1, 'validation.modelsRequired'),
   tags: z.array(z.string()).default([]),
+  attachments: z.array(attachmentRefSchema).max(5, 'validation.attachmentsTooMany').default([]),
   enabled: z.boolean().default(true),
 });
 

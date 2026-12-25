@@ -117,4 +117,39 @@ describe('TestCasesTable', () => {
     // Only the header row
     expect(rows).toHaveLength(1);
   });
+
+  it('renders a compact image count badge only for rows with attachments', () => {
+    const withAttachments = [
+      {
+        ...items[0],
+        attachments: [
+          {
+            id: '01900000-0000-7000-8000-000000000001',
+            sha256: 'a'.repeat(64),
+            mimeType: 'image/png' as const,
+            filename: 'a.png',
+          },
+          {
+            id: '01900000-0000-7000-8000-000000000002',
+            sha256: 'b'.repeat(64),
+            mimeType: 'image/jpeg' as const,
+            filename: 'b.jpg',
+          },
+        ],
+      },
+      {
+        ...items[1],
+        attachments: [],
+      },
+    ];
+    render(
+      <TestCasesTable
+        items={withAttachments}
+        onRowClick={onRowClick}
+        onRunClick={onRunClick}
+      />,
+    );
+    expect(screen.getByText('2 images')).toBeInTheDocument();
+    expect(screen.queryByText('0 images')).toBeNull();
+  });
 });
