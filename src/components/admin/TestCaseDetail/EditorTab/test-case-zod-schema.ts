@@ -1,6 +1,10 @@
 import { z } from 'zod';
-import { EvalTypeENUM } from '@redbricksoftware/eval-svc-sdk/types';
-import { EvalProviderENUM } from '@redbricksoftware/eval-svc-sdk/types';
+import {
+  EvalOutputEnforcementENUM,
+  EvalOutputFormatENUM,
+  EvalProviderENUM,
+  EvalTypeENUM,
+} from '@redbricksoftware/eval-svc-sdk/types';
 
 const modelSelection = z.object({
   provider: z.enum(EvalProviderENUM),
@@ -47,6 +51,10 @@ const testCaseEditObject = z.object({
   userPrompt: z.string().min(1, 'validation.userPromptRequired').max(20000),
   inputData: z.string().max(50000, 'validation.inputDataTooLong').default(''),
   evalType: z.enum(EvalTypeENUM),
+  outputFormat: z.enum(EvalOutputFormatENUM).nullable().default(null),
+  outputSchema: z.unknown().nullable().default(null),
+  outputSample: z.string().max(50000).nullable().default(null),
+  outputEnforcement: z.enum(EvalOutputEnforcementENUM).default(EvalOutputEnforcementENUM.NONE),
   expectedJson: z.unknown().nullable().default(null),
   // Gold reference for TEXT_CLOSE (H15). Required for TEXT_CLOSE, ignored (and
   // dropped from the DTO) for every other eval type.
@@ -77,6 +85,46 @@ export const testCaseEditSchema = testCaseEditObject
     };
     if (data.evalType === EvalTypeENUM.TEXT_CLOSE) checkLength('expectedText', MAX_EXPECTED_TEXT);
     if (evalTypeShowsEvalPrompt(data.evalType)) checkLength('evalPrompt', MAX_EVAL_PROMPT);
+
+    // Output contract validation applies to both JSON and text eval types.
+    const effectiveFormat =
+      data.outputFormat ??
+      (TEXT_EVAL_TYPES.has(data.evalType)
+        ? EvalOutputFormatENUM.TEXT
+        : EvalOutputFormatENUM.JSON);
+
+    if (data.outputSchema instanceof InvalidJson) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['outputSchema'],
+        message: 'validation.invalidJson',
+      });
+    } else if (
+      data.outputSchema !== null &&
+      data.outputSchema !== undefined &&
+      (typeof data.outputSchema !== 'object' || Array.isArray(data.outputSchema))
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['outputSchema'],
+        message: 'validation.outputSchemaObject',
+      });
+    }
+
+    if (data.outputEnforcement === EvalOutputEnforcementENUM.NATIVE) {
+      if (
+        effectiveFormat !== EvalOutputFormatENUM.JSON ||
+        data.outputSchema === null ||
+        data.outputSchema === undefined ||
+        data.outputSchema instanceof InvalidJson
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['outputSchema'],
+          message: 'validation.outputSchemaRequiredForNative',
+        });
+      }
+    }
 
     if (TEXT_EVAL_TYPES.has(data.evalType)) {
       // Text evals (RUBRIC, TEXT_CLOSE) have no use for expectedJson. A value stays in the hidden

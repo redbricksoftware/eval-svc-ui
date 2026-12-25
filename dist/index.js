@@ -5,12 +5,12 @@ import { json, jsonParseLinter } from "@codemirror/lang-json";
 import { linter } from "@codemirror/lint";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import i18next from "i18next";
-import { i as registerEvalSvcI18n, n as EVAL_SVC_I18N_NS, r as evalSvcEnResources, t as EvalSvcProvider } from "./provider-DwG6QkLy.js";
+import { i as registerEvalSvcI18n, n as EVAL_SVC_I18N_NS, r as evalSvcEnResources, t as EvalSvcProvider } from "./provider-B_Ym1C9q.js";
 import { useTranslation } from "react-i18next";
 import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import * as Dialog from "@radix-ui/react-dialog";
 import { n as useEvalSvc } from "./evalSvcContext-DXna1gjv.js";
-import { _ as useTestCase, a as useAddCellAndRun, b as cacheKeys, c as useLatestRunsForTestCases, d as useRunCells, f as useRun, g as useCreateTestCase, h as useUpdateTestCase, i as useCatalogModels, l as useLatestRunForTestCase, m as useDeleteTestCase, n as useUpdateEvalSettings, o as useRerunRun, p as useCloneTestCase, r as useRunEventsSse, s as useRerunCell, t as useEvalSettings, u as useRunHistory, v as useTestCasePages, y as useTestCases } from "./hooks-BGOqopkk.js";
+import { S as cacheKeys, _ as useUpdateTestCase, a as useCatalogModels, b as useTestCasePages, c as useRerunRun, d as useLatestRunForTestCase, f as useRunHistory, g as useDeleteTestCase, h as useCloneTestCase, i as useRunEventsSse, l as useRerunCell, m as useRun, n as useTestProviderKey, o as useRefreshOllamaModels, p as useRunCells, r as useUpdateEvalSettings, s as useAddCellAndRun, t as useEvalSettings, u as useLatestRunsForTestCases, v as useCreateTestCase, x as useTestCases, y as useTestCase } from "./hooks-B_Thr_zP.js";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -233,6 +233,18 @@ var EvalErrorCodeENUM;
 (function(EvalErrorCodeENUM) {
 	EvalErrorCodeENUM["JUDGE_UNAVAILABLE"] = "JUDGE_UNAVAILABLE";
 })(EvalErrorCodeENUM || (EvalErrorCodeENUM = {}));
+var EvalOutputFormatENUM;
+(function(EvalOutputFormatENUM) {
+	EvalOutputFormatENUM["JSON"] = "JSON";
+	EvalOutputFormatENUM["XML"] = "XML";
+	EvalOutputFormatENUM["TEXT"] = "TEXT";
+})(EvalOutputFormatENUM || (EvalOutputFormatENUM = {}));
+var EvalOutputEnforcementENUM;
+(function(EvalOutputEnforcementENUM) {
+	EvalOutputEnforcementENUM["NONE"] = "NONE";
+	EvalOutputEnforcementENUM["NATIVE"] = "NATIVE";
+	EvalOutputEnforcementENUM["PROMPT"] = "PROMPT";
+})(EvalOutputEnforcementENUM || (EvalOutputEnforcementENUM = {}));
 // src/hooks/useOneAtATime.ts
 /**
 * What starts something may be clicked again before React has disabled the button: until `done` is
@@ -716,6 +728,10 @@ var testCaseEditObject = z.object({
 	userPrompt: z.string().min(1, "validation.userPromptRequired").max(2e4),
 	inputData: z.string().max(5e4, "validation.inputDataTooLong").default(""),
 	evalType: z.enum(EvalTypeENUM),
+	outputFormat: z.enum(EvalOutputFormatENUM).nullable().default(null),
+	outputSchema: z.unknown().nullable().default(null),
+	outputSample: z.string().max(5e4).nullable().default(null),
+	outputEnforcement: z.enum(EvalOutputEnforcementENUM).default(EvalOutputEnforcementENUM.NONE),
 	expectedJson: z.unknown().nullable().default(null),
 	expectedText: z.string().nullable().default(null),
 	evalPrompt: z.string().nullable().default(null),
@@ -738,6 +754,24 @@ var testCaseEditSchema = testCaseEditObject.superRefine((data, ctx) => {
 	};
 	if (data.evalType === EvalTypeENUM.TEXT_CLOSE) checkLength("expectedText", MAX_EXPECTED_TEXT);
 	if (evalTypeShowsEvalPrompt(data.evalType)) checkLength("evalPrompt", MAX_EVAL_PROMPT);
+	const effectiveFormat = data.outputFormat ?? (TEXT_EVAL_TYPES.has(data.evalType) ? EvalOutputFormatENUM.TEXT : EvalOutputFormatENUM.JSON);
+	if (data.outputSchema instanceof InvalidJson) ctx.addIssue({
+		code: "custom",
+		path: ["outputSchema"],
+		message: "validation.invalidJson"
+	});
+	else if (data.outputSchema !== null && data.outputSchema !== void 0 && (typeof data.outputSchema !== "object" || Array.isArray(data.outputSchema))) ctx.addIssue({
+		code: "custom",
+		path: ["outputSchema"],
+		message: "validation.outputSchemaObject"
+	});
+	if (data.outputEnforcement === EvalOutputEnforcementENUM.NATIVE) {
+		if (effectiveFormat !== EvalOutputFormatENUM.JSON || data.outputSchema === null || data.outputSchema === void 0 || data.outputSchema instanceof InvalidJson) ctx.addIssue({
+			code: "custom",
+			path: ["outputSchema"],
+			message: "validation.outputSchemaRequiredForNative"
+		});
+	}
 	if (TEXT_EVAL_TYPES.has(data.evalType)) {
 		if (data.evalType === EvalTypeENUM.TEXT_CLOSE && (!data.expectedText || !data.expectedText.trim())) ctx.addIssue({
 			code: "custom",
@@ -1021,6 +1055,285 @@ function ExpectedTextField({ register, errors, evalType, disabled }) {
 		]
 	});
 }
+// src/components/admin/TestCaseDetail/EditorTab/inferJsonSchema.ts
+function inferNode(value) {
+	if (value === null) return { type: "null" };
+	if (typeof value === "boolean") return { type: "boolean" };
+	if (typeof value === "number") return { type: Number.isInteger(value) ? "integer" : "number" };
+	if (typeof value === "string") return { type: "string" };
+	if (Array.isArray(value)) {
+		if (value.length === 0) return { type: "array" };
+		return {
+			type: "array",
+			items: inferNode(value[0])
+		};
+	}
+	if (typeof value === "object") {
+		const obj = value;
+		const properties = {};
+		const required = [];
+		for (const [k, v] of Object.entries(obj)) {
+			properties[k] = inferNode(v);
+			required.push(k);
+		}
+		return {
+			type: "object",
+			properties,
+			required,
+			additionalProperties: false
+		};
+	}
+	return {};
+}
+/**
+* Infers a strict JSON Schema (keys + types only, NO ground-truth literal values)
+* from an Expected JSON object so models can be constrained to the right shape
+* without leaking the expected answer.
+*/
+function inferJsonSchema(value) {
+	if (value === null || value === void 0 || typeof value !== "object" || Array.isArray(value) || value instanceof InvalidJson) return null;
+	return inferNode(value);
+}
+// src/components/admin/TestCaseDetail/EditorTab/OutputContractSection.tsx
+var FORMAT_OPTIONS = [
+	EvalOutputFormatENUM.JSON,
+	EvalOutputFormatENUM.XML,
+	EvalOutputFormatENUM.TEXT
+];
+var FORMAT_LABEL_KEYS = {
+	[EvalOutputFormatENUM.JSON]: "outputContract.formats.JSON",
+	[EvalOutputFormatENUM.XML]: "outputContract.formats.XML",
+	[EvalOutputFormatENUM.TEXT]: "outputContract.formats.TEXT"
+};
+var ENFORCEMENT_OPTIONS = [
+	EvalOutputEnforcementENUM.NONE,
+	EvalOutputEnforcementENUM.PROMPT,
+	EvalOutputEnforcementENUM.NATIVE
+];
+var ENFORCEMENT_LABEL_KEYS = {
+	[EvalOutputEnforcementENUM.NONE]: "outputContract.enforcements.NONE",
+	[EvalOutputEnforcementENUM.PROMPT]: "outputContract.enforcements.PROMPT",
+	[EvalOutputEnforcementENUM.NATIVE]: "outputContract.enforcements.NATIVE"
+};
+var ENFORCEMENT_HINT_KEYS = {
+	[EvalOutputEnforcementENUM.NONE]: "outputContract.enforcementHints.NONE",
+	[EvalOutputEnforcementENUM.PROMPT]: "outputContract.enforcementHints.PROMPT",
+	[EvalOutputEnforcementENUM.NATIVE]: "outputContract.enforcementHints.NATIVE"
+};
+function OutputContractSection({ control, register, setValue, errors, evalType, expectedJson, disabled = false }) {
+	const { t } = useTranslation(EVAL_SVC_I18N_NS);
+	const isTextEval = evalTypeIsTextEval(evalType);
+	const outputFormat = useWatch({
+		control,
+		name: "outputFormat"
+	});
+	const outputSchema = useWatch({
+		control,
+		name: "outputSchema"
+	});
+	const outputEnforcement = useWatch({
+		control,
+		name: "outputEnforcement"
+	});
+	const effectiveFormat = outputFormat ?? (isTextEval ? EvalOutputFormatENUM.TEXT : EvalOutputFormatENUM.JSON);
+	const inferredCandidate = inferJsonSchema(expectedJson);
+	const canInfer = !disabled && inferredCandidate !== null;
+	const schemaErrorMessage = outputSchema instanceof InvalidJson ? "validation.invalidJson" : errors.outputSchema?.message;
+	const handleFormatSelect = (next) => {
+		setValue("outputFormat", next, {
+			shouldValidate: true,
+			shouldDirty: true
+		});
+		if (next !== EvalOutputFormatENUM.JSON && outputEnforcement === EvalOutputEnforcementENUM.NATIVE) setValue("outputEnforcement", EvalOutputEnforcementENUM.PROMPT, {
+			shouldValidate: true,
+			shouldDirty: true
+		});
+	};
+	const handleInfer = () => {
+		if (!inferredCandidate) return;
+		setValue("outputSchema", inferredCandidate, {
+			shouldValidate: true,
+			shouldDirty: true
+		});
+		if (outputEnforcement === EvalOutputEnforcementENUM.NONE) setValue("outputEnforcement", EvalOutputEnforcementENUM.NATIVE, {
+			shouldValidate: true,
+			shouldDirty: true
+		});
+	};
+	const samplePlaceholder = effectiveFormat === EvalOutputFormatENUM.XML ? t("outputContract.samplePlaceholderXml") : effectiveFormat === EvalOutputFormatENUM.JSON ? t("outputContract.samplePlaceholderJson") : t("outputContract.samplePlaceholderText");
+	return /* @__PURE__ */ jsxs("section", {
+		className: "space-y-4 rounded-md border border-gray-200 bg-gray-50/60 p-4",
+		"aria-label": t("outputContract.heading"),
+		children: [
+			/* @__PURE__ */ jsxs("div", { children: [/* @__PURE__ */ jsx("h3", {
+				className: "text-sm font-medium text-gray-800",
+				children: t("outputContract.heading")
+			}), /* @__PURE__ */ jsx("p", {
+				className: "mt-0.5 text-xs text-gray-500",
+				children: t("outputContract.subheading")
+			})] }),
+			/* @__PURE__ */ jsxs("div", {
+				className: "space-y-1.5",
+				children: [
+					/* @__PURE__ */ jsx("span", {
+						className: "block text-xs font-medium text-gray-700",
+						children: t("outputContract.formatLabel")
+					}),
+					/* @__PURE__ */ jsx("div", {
+						role: "group",
+						"aria-label": t("outputContract.formatLabel"),
+						className: "inline-flex rounded-md border border-gray-300 bg-white overflow-hidden text-xs",
+						children: FORMAT_OPTIONS.map((fmt) => {
+							const isSelected = effectiveFormat === fmt;
+							const lockedOut = !isTextEval && fmt !== EvalOutputFormatENUM.JSON;
+							return /* @__PURE__ */ jsx("button", {
+								type: "button",
+								"aria-pressed": isSelected,
+								disabled: disabled || lockedOut,
+								onClick: () => handleFormatSelect(fmt),
+								className: [
+									"px-3 py-1.5 font-medium transition-colors border-r last:border-r-0 border-gray-300",
+									"focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-500",
+									isSelected ? "bg-blue-600 text-white" : "bg-white text-gray-700 hover:bg-gray-50",
+									(disabled || lockedOut) && "opacity-50 cursor-not-allowed"
+								].filter(Boolean).join(" "),
+								children: t(FORMAT_LABEL_KEYS[fmt])
+							}, fmt);
+						})
+					}),
+					!isTextEval && /* @__PURE__ */ jsx("p", {
+						className: "text-xs text-gray-500",
+						children: t("outputContract.jsonLockedHint")
+					})
+				]
+			}),
+			/* @__PURE__ */ jsxs("div", {
+				className: "space-y-1.5",
+				children: [
+					/* @__PURE__ */ jsx("span", {
+						className: "block text-xs font-medium text-gray-700",
+						children: t("outputContract.enforcementLabel")
+					}),
+					/* @__PURE__ */ jsx("div", {
+						role: "group",
+						"aria-label": t("outputContract.enforcementLabel"),
+						className: "inline-flex rounded-md border border-gray-300 bg-white overflow-hidden text-xs",
+						children: ENFORCEMENT_OPTIONS.map((mode) => {
+							const isSelected = outputEnforcement === mode;
+							const nativeUnavailable = mode === EvalOutputEnforcementENUM.NATIVE && effectiveFormat !== EvalOutputFormatENUM.JSON;
+							return /* @__PURE__ */ jsx("button", {
+								type: "button",
+								"aria-pressed": isSelected,
+								disabled: disabled || nativeUnavailable,
+								onClick: () => setValue("outputEnforcement", mode, {
+									shouldValidate: true,
+									shouldDirty: true
+								}),
+								className: [
+									"px-3 py-1.5 font-medium transition-colors border-r last:border-r-0 border-gray-300",
+									"focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-500",
+									isSelected ? "bg-blue-600 text-white" : "bg-white text-gray-700 hover:bg-gray-50",
+									(disabled || nativeUnavailable) && "opacity-50 cursor-not-allowed"
+								].filter(Boolean).join(" "),
+								children: t(ENFORCEMENT_LABEL_KEYS[mode])
+							}, mode);
+						})
+					}),
+					/* @__PURE__ */ jsx("p", {
+						className: "text-xs text-gray-500",
+						children: t(ENFORCEMENT_HINT_KEYS[outputEnforcement])
+					})
+				]
+			}),
+			effectiveFormat === EvalOutputFormatENUM.JSON && /* @__PURE__ */ jsxs("div", {
+				className: "space-y-1.5",
+				children: [
+					/* @__PURE__ */ jsxs("div", {
+						className: "flex items-center justify-between gap-2",
+						children: [/* @__PURE__ */ jsx("span", {
+							className: "block text-xs font-medium text-gray-700",
+							children: t("outputContract.schemaLabel")
+						}), /* @__PURE__ */ jsx("button", {
+							type: "button",
+							disabled: !canInfer,
+							onClick: handleInfer,
+							className: "rounded border border-blue-300 bg-white px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-blue-500",
+							children: t("outputContract.inferButton")
+						})]
+					}),
+					(outputEnforcement !== EvalOutputEnforcementENUM.NONE || outputSchema !== null && outputSchema !== void 0) && /* @__PURE__ */ jsx("div", {
+						role: "group",
+						"aria-label": t("outputContract.schemaLabel"),
+						children: /* @__PURE__ */ jsx(Controller, {
+							name: "outputSchema",
+							control,
+							render: ({ field }) => /* @__PURE__ */ jsx(OutputSchemaEditor, {
+								value: field.value,
+								onChange: (value) => field.onChange({ target: { value } }),
+								disabled
+							})
+						})
+					}),
+					/* @__PURE__ */ jsx("p", {
+						className: "text-xs text-gray-500",
+						children: t("outputContract.schemaHint")
+					}),
+					/* @__PURE__ */ jsx(FieldError, { message: translateFieldError(t, schemaErrorMessage) })
+				]
+			}),
+			/* @__PURE__ */ jsxs("div", {
+				className: "space-y-1",
+				children: [
+					/* @__PURE__ */ jsx("label", {
+						htmlFor: "outputSample",
+						className: "block text-xs font-medium text-gray-700",
+						children: t("outputContract.sampleLabel")
+					}),
+					/* @__PURE__ */ jsx("textarea", {
+						id: "outputSample",
+						rows: 4,
+						disabled,
+						placeholder: samplePlaceholder,
+						className: "w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blue-500",
+						...register("outputSample")
+					}),
+					/* @__PURE__ */ jsx("p", {
+						className: "text-xs text-gray-500",
+						children: t("outputContract.sampleHint")
+					}),
+					/* @__PURE__ */ jsx(FieldError, { message: translateFieldError(t, errors.outputSample?.message) })
+				]
+			})
+		]
+	});
+}
+function OutputSchemaEditor({ value, onChange, disabled }) {
+	const toEditorString = (v) => v === null || v === void 0 ? "" : v instanceof InvalidJson ? v.text : JSON.stringify(v, null, 2);
+	const toSignature = (v) => v === null || v === void 0 ? "" : v instanceof InvalidJson ? `x:${v.text}` : `j:${JSON.stringify(v)}`;
+	const [rawText, setRawText] = useState(() => toEditorString(value));
+	const [lastSyncSig, setLastSyncSig] = useState(() => toSignature(value));
+	const incomingSig = toSignature(value);
+	if (incomingSig !== lastSyncSig) {
+		setLastSyncSig(incomingSig);
+		setRawText(toEditorString(value));
+	}
+	return /* @__PURE__ */ jsx(JsonEditor, {
+		value: rawText,
+		onChange: (v) => {
+			setRawText(v);
+			let next = null;
+			if (v.trim()) try {
+				next = JSON.parse(v);
+			} catch {
+				next = new InvalidJson(v);
+			}
+			setLastSyncSig(toSignature(next));
+			onChange(next);
+		},
+		height: "180px",
+		readOnly: disabled
+	});
+}
 // src/components/admin/TestCaseDetail/EditorTab/EvalPromptField.tsx
 function EvalPromptField({ register, errors, evalType, disabled }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
@@ -1076,10 +1389,40 @@ function isModelSelected(models, provider, modelId) {
 function ModelsPicker({ value, onChange, error, disabled }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	const { data: catalog, isLoading, isError, refetch } = useCatalogModels();
+	const refreshOllama = useRefreshOllamaModels();
 	const [open, setOpen] = useState(false);
+	const [menuLayout, setMenuLayout] = useState({
+		placement: "bottom",
+		maxHeight: 320
+	});
 	const dropdownRef = useRef(null);
 	const triggerRef = useRef(null);
 	const providerLabelOf = (provider) => t(`modelsPicker.providerLabels.${provider}`, { defaultValue: provider });
+	const computeMenuLayout = useCallback(() => {
+		const rect = triggerRef.current?.getBoundingClientRect();
+		if (!rect) return;
+		const VIEWPORT_MARGIN = 16;
+		const MAX_HEIGHT = 320;
+		const MIN_HEIGHT = 120;
+		const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - VIEWPORT_MARGIN);
+		const spaceAbove = Math.max(0, rect.top - VIEWPORT_MARGIN);
+		const placement = spaceBelow < 240 && spaceAbove > spaceBelow ? "top" : "bottom";
+		setMenuLayout({
+			placement,
+			maxHeight: Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, Math.floor(placement === "top" ? spaceAbove : spaceBelow)))
+		});
+	}, []);
+	useEffect(() => {
+		if (!open) return;
+		computeMenuLayout();
+		const handleReposition = () => computeMenuLayout();
+		window.addEventListener("resize", handleReposition);
+		window.addEventListener("scroll", handleReposition, true);
+		return () => {
+			window.removeEventListener("resize", handleReposition);
+			window.removeEventListener("scroll", handleReposition, true);
+		};
+	}, [open, computeMenuLayout]);
 	useEffect(() => {
 		if (!open) return;
 		const handler = (e) => {
@@ -1151,7 +1494,10 @@ function ModelsPicker({ value, onChange, error, disabled }) {
 				children: [/* @__PURE__ */ jsx("button", {
 					ref: triggerRef,
 					type: "button",
-					onClick: () => setOpen((o) => !o),
+					onClick: () => {
+						if (!open) computeMenuLayout();
+						setOpen((o) => !o);
+					},
 					"aria-haspopup": "listbox",
 					"aria-expanded": open,
 					className: "inline-flex items-center gap-1 rounded-md border border-dashed border-gray-400 px-3 py-1.5 text-sm text-gray-600 hover:border-blue-400 hover:text-blue-600 focus-visible:outline-2 focus-visible:outline-blue-500",
@@ -1159,7 +1505,8 @@ function ModelsPicker({ value, onChange, error, disabled }) {
 				}), open && /* @__PURE__ */ jsxs("div", {
 					role: "listbox",
 					"aria-label": t("modelsPicker.selectModelAria"),
-					className: "absolute left-0 top-full mt-1 z-50 w-72 max-h-80 overflow-y-auto rounded-md border border-gray-200 bg-white shadow-lg",
+					style: { maxHeight: `${menuLayout.maxHeight}px` },
+					className: ["absolute left-0 z-50 w-72 overflow-y-auto rounded-md border border-gray-200 bg-white shadow-lg", menuLayout.placement === "top" ? "bottom-full mb-1" : "top-full mt-1"].join(" "),
 					children: [
 						isLoading && /* @__PURE__ */ jsx("div", {
 							className: "px-3 py-2 text-sm text-gray-400",
@@ -1185,30 +1532,48 @@ function ModelsPicker({ value, onChange, error, disabled }) {
 						catalog?.providers?.map((providerEntry) => {
 							const providerLabel = providerLabelOf(providerEntry.provider);
 							const isConfigured = providerEntry.configured;
-							return /* @__PURE__ */ jsxs("div", { children: [/* @__PURE__ */ jsxs("div", {
-								className: ["px-3 py-1.5 text-xs font-semibold uppercase tracking-wider", isConfigured ? "text-gray-500 bg-gray-50" : "text-gray-300 bg-gray-50"].join(" "),
-								children: [providerLabel, !isConfigured && /* @__PURE__ */ jsxs("span", {
-									className: "ml-1 normal-case font-normal tracking-normal text-gray-300",
-									children: ["— ", t("modelsPicker.unconfigured")]
-								})]
-							}), providerEntry.models.map((model) => {
-								const alreadySelected = isModelSelected(value, providerEntry.provider, model.modelId);
-								const isDisabled = !isConfigured || alreadySelected;
-								return /* @__PURE__ */ jsxs("button", {
-									type: "button",
-									role: "option",
-									"aria-selected": alreadySelected,
-									"aria-disabled": isDisabled,
-									disabled: isDisabled,
-									onClick: () => handleAdd(providerEntry.provider, model.modelId),
-									title: !isConfigured ? t("modelsPicker.unconfigured") : void 0,
-									className: ["w-full text-left px-4 py-2 text-sm", isDisabled ? "text-gray-300 cursor-not-allowed" : "text-gray-700 hover:bg-blue-50 hover:text-blue-700 cursor-pointer"].join(" "),
-									children: [model.label || model.modelId, alreadySelected && /* @__PURE__ */ jsx("span", {
-										className: "ml-2 text-blue-400 text-xs",
-										children: t("modelsPicker.addedTag")
+							return /* @__PURE__ */ jsxs("div", { children: [
+								/* @__PURE__ */ jsxs("div", {
+									className: ["flex items-center justify-between gap-2 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider", isConfigured ? "text-gray-500 bg-gray-50" : "text-gray-300 bg-gray-50"].join(" "),
+									children: [/* @__PURE__ */ jsxs("span", { children: [providerLabel, !isConfigured && /* @__PURE__ */ jsxs("span", {
+										className: "ml-1 normal-case font-normal tracking-normal text-gray-300",
+										children: ["— ", t("modelsPicker.unconfigured")]
+									})] }), providerEntry.provider === EvalProviderENUM.OLLAMA && isConfigured && /* @__PURE__ */ jsxs("button", {
+										type: "button",
+										onClick: () => refreshOllama.mutate(),
+										disabled: refreshOllama.isPending,
+										"aria-label": t("modelsPicker.refreshOllamaAria"),
+										className: "normal-case font-normal tracking-normal text-blue-600 hover:text-blue-800 disabled:opacity-50 cursor-pointer focus-visible:outline-1 focus-visible:outline-blue-500",
+										children: [
+											"↻",
+											" ",
+											refreshOllama.isPending ? t("modelsPicker.refreshingOllama") : t("modelsPicker.refreshOllama")
+										]
 									})]
-								}, model.modelId);
-							})] }, providerEntry.provider);
+								}),
+								providerEntry.provider === EvalProviderENUM.OLLAMA && isConfigured && providerEntry.models.length === 0 && /* @__PURE__ */ jsx("div", {
+									className: "px-4 py-2 text-xs text-gray-400",
+									children: t("modelsPicker.noOllamaModels")
+								}),
+								providerEntry.models.map((model) => {
+									const alreadySelected = isModelSelected(value, providerEntry.provider, model.modelId);
+									const isDisabled = !isConfigured || alreadySelected;
+									return /* @__PURE__ */ jsxs("button", {
+										type: "button",
+										role: "option",
+										"aria-selected": alreadySelected,
+										"aria-disabled": isDisabled,
+										disabled: isDisabled,
+										onClick: () => handleAdd(providerEntry.provider, model.modelId),
+										title: !isConfigured ? t("modelsPicker.unconfigured") : void 0,
+										className: ["w-full text-left px-4 py-2 text-sm", isDisabled ? "text-gray-300 cursor-not-allowed" : "text-gray-700 hover:bg-blue-50 hover:text-blue-700 cursor-pointer"].join(" "),
+										children: [model.label || model.modelId, alreadySelected && /* @__PURE__ */ jsx("span", {
+											className: "ml-2 text-blue-400 text-xs",
+											children: t("modelsPicker.addedTag")
+										})]
+									}, model.modelId);
+								})
+							] }, providerEntry.provider);
 						})
 					]
 				})]
@@ -1302,6 +1667,10 @@ var DEFAULT_VALUES = {
 	userPrompt: "",
 	inputData: "",
 	evalType: EvalTypeENUM.JSON_REQUIRED_CLOSE,
+	outputFormat: null,
+	outputSchema: null,
+	outputSample: null,
+	outputEnforcement: EvalOutputEnforcementENUM.NONE,
 	expectedJson: null,
 	expectedText: null,
 	evalPrompt: null,
@@ -1323,6 +1692,8 @@ var FIELD_ERROR_RENDERED = /* @__PURE__ */ new Set([
 	"inputData",
 	"systemPrompt",
 	"userPrompt",
+	"outputSchema",
+	"outputSample",
 	"expectedJson",
 	"expectedText",
 	"evalPrompt",
@@ -1350,6 +1721,10 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 				userPrompt: existing.userPrompt,
 				inputData: existing.inputData,
 				evalType: existing.evalType,
+				outputFormat: existing.outputFormat ?? null,
+				outputSchema: existing.outputSchema ?? null,
+				outputSample: existing.outputSample ?? null,
+				outputEnforcement: existing.outputEnforcement ?? EvalOutputEnforcementENUM.NONE,
 				expectedJson: existing.expectedJson ?? null,
 				expectedText: existing.expectedText ?? null,
 				evalPrompt: existing.evalPrompt ?? null,
@@ -1415,19 +1790,32 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 	* type does not use and the form hides: eval-svc leaves an absent field as it
 	* is, and then refuses the old value for the new eval type.
 	*/
-	const toUpdateDto = (data) => ({
-		...data,
-		description: data.description?.trim() ? data.description : null,
-		evalPrompt: evalTypeShowsEvalPrompt(data.evalType) && data.evalPrompt?.trim() ? data.evalPrompt : null,
-		expectedJson: evalTypeIsTextEval(data.evalType) ? null : data.expectedJson,
-		expectedText: data.evalType === EvalTypeENUM.TEXT_CLOSE ? data.expectedText : null
-	});
+	const toUpdateDto = (data) => {
+		const isText = evalTypeIsTextEval(data.evalType);
+		const effectiveFormat = data.outputFormat ?? (isText ? EvalOutputFormatENUM.TEXT : EvalOutputFormatENUM.JSON);
+		const normalizedSchema = effectiveFormat === EvalOutputFormatENUM.JSON && data.outputSchema && !(data.outputSchema instanceof InvalidJson) ? data.outputSchema : null;
+		const normalizedSample = data.outputSample?.trim() ? data.outputSample : null;
+		return {
+			...data,
+			description: data.description?.trim() ? data.description : null,
+			outputFormat: effectiveFormat,
+			outputSchema: normalizedSchema,
+			outputSample: normalizedSample,
+			outputEnforcement: data.outputEnforcement,
+			evalPrompt: evalTypeShowsEvalPrompt(data.evalType) && data.evalPrompt?.trim() ? data.evalPrompt : null,
+			expectedJson: isText ? null : data.expectedJson,
+			expectedText: data.evalType === EvalTypeENUM.TEXT_CLOSE ? data.expectedText : null
+		};
+	};
 	/** Form values as a new test case, where an empty field is absent. */
 	const toCreateDto = (data) => {
 		const dto = toUpdateDto(data);
 		return {
 			...dto,
 			description: dto.description ?? void 0,
+			outputFormat: dto.outputFormat ?? void 0,
+			outputSchema: dto.outputSchema ?? void 0,
+			outputSample: dto.outputSample ?? void 0,
 			evalPrompt: dto.evalPrompt ?? void 0,
 			expectedJson: dto.expectedJson ?? void 0,
 			expectedText: dto.expectedText ?? void 0
@@ -1671,7 +2059,13 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 					control,
 					render: ({ field }) => /* @__PURE__ */ jsx(EvalTypePicker, {
 						value: field.value,
-						onChange: field.onChange,
+						onChange: (next) => {
+							field.onChange(next);
+							if (!evalTypeIsTextEval(next)) setValue("outputFormat", EvalOutputFormatENUM.JSON, {
+								shouldValidate: true,
+								shouldDirty: true
+							});
+						},
 						disabled: isBusy
 					})
 				})]
@@ -1695,6 +2089,15 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 				register,
 				errors,
 				evalType,
+				disabled: isBusy
+			}),
+			/* @__PURE__ */ jsx(OutputContractSection, {
+				control,
+				register,
+				setValue,
+				errors,
+				evalType,
+				expectedJson,
 				disabled: isBusy
 			}),
 			/* @__PURE__ */ jsx(EvalPromptField, {
@@ -4255,16 +4658,62 @@ var PROVIDERS = [
 	}
 ];
 var CLEAR_SENTINEL = Symbol("clear-key");
+var IDLE_TEST_STATE = { status: "idle" };
+function createInitialTestStates() {
+	return {
+		[EvalProviderENUM.ANTHROPIC]: IDLE_TEST_STATE,
+		[EvalProviderENUM.OPENAI]: IDLE_TEST_STATE,
+		[EvalProviderENUM.GEMINI]: IDLE_TEST_STATE,
+		[EvalProviderENUM.OLLAMA]: IDLE_TEST_STATE
+	};
+}
 function SettingsPage() {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	const { data, isLoading, isError, refetch } = useEvalSettings();
 	const mutation = useUpdateEvalSettings();
+	const testMutation = useTestProviderKey();
 	const [judgeProvider, setJudgeProvider] = useState(EvalProviderENUM.ANTHROPIC);
 	const [judgeModelId, setJudgeModelId] = useState("");
 	const [ollamaBaseUrl, setOllamaBaseUrl] = useState("");
 	const [anthropicKey, setAnthropicKey] = useState({ pending: null });
 	const [openaiKey, setOpenaiKey] = useState({ pending: null });
 	const [geminiKey, setGeminiKey] = useState({ pending: null });
+	const [testStates, setTestStates] = useState(createInitialTestStates);
+	const clearTestState = (provider) => {
+		setTestStates((prev) => prev[provider].status === "idle" ? prev : {
+			...prev,
+			[provider]: IDLE_TEST_STATE
+		});
+	};
+	const handleTestProvider = async (provider, opts) => {
+		setTestStates((prev) => ({
+			...prev,
+			[provider]: { status: "testing" }
+		}));
+		try {
+			const res = await testMutation.mutateAsync({
+				provider,
+				...opts?.apiKey !== void 0 ? { apiKey: opts.apiKey } : {},
+				...opts?.ollamaBaseUrl !== void 0 ? { ollamaBaseUrl: opts.ollamaBaseUrl } : {}
+			});
+			setTestStates((prev) => ({
+				...prev,
+				[provider]: {
+					status: res.ok ? "ok" : "error",
+					message: res.message,
+					latencyMs: res.latencyMs
+				}
+			}));
+		} catch (err) {
+			setTestStates((prev) => ({
+				...prev,
+				[provider]: {
+					status: "error",
+					message: parseEvalSvcError(err).message || t("settings.testFailed")
+				}
+			}));
+		}
+	};
 	const [syncedFrom, setSyncedFrom] = useState(void 0);
 	if (data && data !== syncedFrom) {
 		const prev = syncedFrom;
@@ -4317,6 +4766,7 @@ function SettingsPage() {
 			setAnthropicKey({ pending: null });
 			setOpenaiKey({ pending: null });
 			setGeminiKey({ pending: null });
+			setTestStates(createInitialTestStates());
 		} });
 	};
 	return /* @__PURE__ */ jsxs("div", {
@@ -4388,18 +4838,34 @@ function SettingsPage() {
 					children: [/* @__PURE__ */ jsx("h2", {
 						className: "text-sm font-semibold text-gray-700",
 						children: t("settings.ollamaSection")
-					}), /* @__PURE__ */ jsxs("label", {
-						className: "block",
-						children: [/* @__PURE__ */ jsx("span", {
-							className: "block text-xs font-medium text-gray-600 mb-1",
-							children: t("settings.ollamaUrlLabel")
-						}), /* @__PURE__ */ jsx("input", {
-							type: "text",
-							value: ollamaBaseUrl,
-							onChange: (e) => setOllamaBaseUrl(e.target.value),
-							placeholder: t("settings.ollamaUrlPlaceholder"),
-							className: "block w-full rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
-						})]
+					}), /* @__PURE__ */ jsxs("div", {
+						className: "space-y-1",
+						children: [/* @__PURE__ */ jsxs("label", {
+							className: "block",
+							children: [/* @__PURE__ */ jsx("span", {
+								className: "block text-xs font-medium text-gray-600 mb-1",
+								children: t("settings.ollamaUrlLabel")
+							}), /* @__PURE__ */ jsxs("div", {
+								className: "flex items-center gap-2",
+								children: [/* @__PURE__ */ jsx("input", {
+									type: "text",
+									value: ollamaBaseUrl,
+									onChange: (e) => {
+										setOllamaBaseUrl(e.target.value);
+										clearTestState(EvalProviderENUM.OLLAMA);
+									},
+									placeholder: t("settings.ollamaUrlPlaceholder"),
+									className: "block flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
+								}), /* @__PURE__ */ jsx("button", {
+									type: "button",
+									disabled: ollamaBaseUrl.trim().length === 0 || testStates[EvalProviderENUM.OLLAMA].status === "testing",
+									onClick: () => void handleTestProvider(EvalProviderENUM.OLLAMA, { ollamaBaseUrl: ollamaBaseUrl.trim() }),
+									"aria-label": t("settings.testOllamaAria"),
+									className: "cursor-pointer whitespace-nowrap rounded border border-gray-300 px-3 py-2 text-xs text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-blue-500",
+									children: testStates[EvalProviderENUM.OLLAMA].status === "testing" ? t("settings.testingKey") : t("settings.testOllama")
+								})]
+							})]
+						}), /* @__PURE__ */ jsx(ProviderTestStatus, { state: testStates[EvalProviderENUM.OLLAMA] })]
 					})]
 				}),
 				/* @__PURE__ */ jsxs("section", {
@@ -4413,21 +4879,36 @@ function SettingsPage() {
 							label: t("settings.anthropicKeyLabel"),
 							isStored: data.hasAnthropicKey,
 							state: anthropicKey,
-							setState: setAnthropicKey,
+							setState: (s) => {
+								setAnthropicKey(s);
+								clearTestState(EvalProviderENUM.ANTHROPIC);
+							},
+							testState: testStates[EvalProviderENUM.ANTHROPIC],
+							onTest: (apiKey) => void handleTestProvider(EvalProviderENUM.ANTHROPIC, apiKey !== void 0 ? { apiKey } : void 0),
 							t
 						}),
 						/* @__PURE__ */ jsx(ApiKeyField, {
 							label: t("settings.openaiKeyLabel"),
 							isStored: data.hasOpenaiKey,
 							state: openaiKey,
-							setState: setOpenaiKey,
+							setState: (s) => {
+								setOpenaiKey(s);
+								clearTestState(EvalProviderENUM.OPENAI);
+							},
+							testState: testStates[EvalProviderENUM.OPENAI],
+							onTest: (apiKey) => void handleTestProvider(EvalProviderENUM.OPENAI, apiKey !== void 0 ? { apiKey } : void 0),
 							t
 						}),
 						/* @__PURE__ */ jsx(ApiKeyField, {
 							label: t("settings.geminiKeyLabel"),
 							isStored: data.hasGeminiKey,
 							state: geminiKey,
-							setState: setGeminiKey,
+							setState: (s) => {
+								setGeminiKey(s);
+								clearTestState(EvalProviderENUM.GEMINI);
+							},
+							testState: testStates[EvalProviderENUM.GEMINI],
+							onTest: (apiKey) => void handleTestProvider(EvalProviderENUM.GEMINI, apiKey !== void 0 ? { apiKey } : void 0),
 							t
 						})
 					]
@@ -4455,9 +4936,27 @@ function SettingsPage() {
 		})]
 	});
 }
-function ApiKeyField({ label, isStored, state, setState, t }) {
+function ProviderTestStatus({ state }) {
+	if (state.status === "ok") return /* @__PURE__ */ jsxs("p", {
+		className: "mt-1 text-xs text-green-600",
+		children: [
+			"✓ ",
+			state.message,
+			state.latencyMs !== void 0 ? ` (${state.latencyMs}ms)` : ""
+		]
+	});
+	if (state.status === "error") return /* @__PURE__ */ jsxs("p", {
+		className: "mt-1 text-xs text-red-600",
+		role: "alert",
+		children: ["✕ ", state.message]
+	});
+	return null;
+}
+function ApiKeyField({ label, isStored, state, setState, testState, onTest, t }) {
 	const willClear = state.pending === CLEAR_SENTINEL;
 	const editing = state.pending !== null && !willClear;
+	const trimmedPending = typeof state.pending === "string" ? state.pending.trim() : "";
+	const isTesting = testState.status === "testing";
 	return /* @__PURE__ */ jsxs("div", {
 		className: "space-y-1",
 		children: [
@@ -4467,21 +4966,32 @@ function ApiKeyField({ label, isStored, state, setState, t }) {
 			}),
 			editing ? /* @__PURE__ */ jsxs("div", {
 				className: "flex items-center gap-2",
-				children: [/* @__PURE__ */ jsx("input", {
-					type: "password",
-					value: typeof state.pending === "string" ? state.pending : "",
-					onChange: (e) => setState({ pending: e.target.value }),
-					placeholder: t("settings.keyEditing"),
-					"aria-label": label,
-					autoComplete: "off",
-					spellCheck: false,
-					className: "block flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
-				}), /* @__PURE__ */ jsx("button", {
-					type: "button",
-					onClick: () => setState({ pending: null }),
-					className: "cursor-pointer rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-100",
-					children: t("settings.cancel")
-				})]
+				children: [
+					/* @__PURE__ */ jsx("input", {
+						type: "password",
+						value: typeof state.pending === "string" ? state.pending : "",
+						onChange: (e) => setState({ pending: e.target.value }),
+						placeholder: t("settings.keyEditing"),
+						"aria-label": label,
+						autoComplete: "off",
+						spellCheck: false,
+						className: "block flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
+					}),
+					trimmedPending.length > 0 && /* @__PURE__ */ jsx("button", {
+						type: "button",
+						disabled: isTesting,
+						onClick: () => onTest(trimmedPending),
+						"aria-label": t("settings.testKeyAria", { label }),
+						className: "cursor-pointer rounded border border-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40",
+						children: isTesting ? t("settings.testingKey") : t("settings.testKey")
+					}),
+					/* @__PURE__ */ jsx("button", {
+						type: "button",
+						onClick: () => setState({ pending: null }),
+						className: "cursor-pointer rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-100",
+						children: t("settings.cancel")
+					})
+				]
 			}) : willClear ? /* @__PURE__ */ jsxs("div", {
 				className: "flex items-center gap-2",
 				children: [/* @__PURE__ */ jsx("span", {
@@ -4499,6 +5009,14 @@ function ApiKeyField({ label, isStored, state, setState, t }) {
 					/* @__PURE__ */ jsx("span", {
 						className: "flex-1 text-sm text-gray-500 font-mono",
 						children: isStored ? t("settings.keyStored") : t("settings.dash")
+					}),
+					isStored && /* @__PURE__ */ jsx("button", {
+						type: "button",
+						disabled: isTesting,
+						onClick: () => onTest(),
+						"aria-label": t("settings.testKeyAria", { label }),
+						className: "cursor-pointer rounded border border-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40",
+						children: isTesting ? t("settings.testingKey") : t("settings.testKey")
 					}),
 					/* @__PURE__ */ jsx("button", {
 						type: "button",
@@ -4518,6 +5036,7 @@ function ApiKeyField({ label, isStored, state, setState, t }) {
 					})
 				]
 			}),
+			/* @__PURE__ */ jsx(ProviderTestStatus, { state: testState }),
 			willClear && /* @__PURE__ */ jsx("p", {
 				className: "mt-1 text-xs text-red-600",
 				children: t("settings.keyWillClearOnSave")
@@ -4633,6 +5152,6 @@ function EvalAdminConsole(props) {
 }
 // src/index.ts
 var evalSvcUiVersion = "0.1.93";
-export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useTestCase, useTestCases, useUpdateEvalSettings, useUpdateTestCase };
+export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRefreshOllamaModels, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useTestCase, useTestCases, useTestProviderKey, useUpdateEvalSettings, useUpdateTestCase };
 
 //# sourceMappingURL=index.js.map

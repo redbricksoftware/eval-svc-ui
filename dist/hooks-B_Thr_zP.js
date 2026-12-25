@@ -327,7 +327,19 @@ function useCatalogModels() {
 		queryFn: async () => {
 			return (await http.get("/catalog/models")).data;
 		},
-		staleTime: 6e5
+		staleTime: 3e4
+	});
+}
+function useRefreshOllamaModels() {
+	const { http } = useEvalSvc();
+	const qc = useQueryClient();
+	return useMutation({
+		mutationFn: async () => {
+			await http.post("/catalog/ollama/refresh");
+		},
+		onSuccess: async () => {
+			await qc.invalidateQueries({ queryKey: cacheKeys.catalog.models });
+		}
 	});
 }
 // src/hooks/useRunEventsSse.ts
@@ -574,6 +586,12 @@ function useUpdateEvalSettings() {
 		}
 	});
 }
-export { useTestCase as _, useAddCellAndRun as a, cacheKeys as b, useLatestRunsForTestCases as c, useRunCells as d, useRun as f, useCreateTestCase as g, useUpdateTestCase as h, useCatalogModels as i, useLatestRunForTestCase as l, useDeleteTestCase as m, useUpdateEvalSettings as n, useRerunRun as o, useCloneTestCase as p, useRunEventsSse as r, useRerunCell as s, useEvalSettings as t, useRunHistory as u, useTestCasePages as v, useTestCases as y };
+function useTestProviderKey() {
+	const { http } = useEvalSvc();
+	return useMutation({ mutationFn: async (dto) => {
+		return (await http.post("/settings/test-provider", dto)).data;
+	} });
+}
+export { cacheKeys as S, useUpdateTestCase as _, useCatalogModels as a, useTestCasePages as b, useRerunRun as c, useLatestRunForTestCase as d, useRunHistory as f, useDeleteTestCase as g, useCloneTestCase as h, useRunEventsSse as i, useRerunCell as l, useRun as m, useTestProviderKey as n, useRefreshOllamaModels as o, useRunCells as p, useUpdateEvalSettings as r, useAddCellAndRun as s, useEvalSettings as t, useLatestRunsForTestCases as u, useCreateTestCase as v, useTestCases as x, useTestCase as y };
 
-//# sourceMappingURL=hooks-BGOqopkk.js.map
+//# sourceMappingURL=hooks-B_Thr_zP.js.map

@@ -358,4 +358,131 @@ describe('SettingsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /^save/i }));
     await waitFor(() => expect(catalogRequests).toBe(before + 1));
   });
+
+  it('displays model-family names alongside provider labels', async () => {
+    server.use(http.get(`${baseUrl}/settings`, () => HttpResponse.json(settings)));
+    render(<SettingsPage />, { wrapper: makeWrapper() });
+    await screen.findByText('Anthropic (Claude) API key');
+    expect(screen.getByText('OpenAI (GPT) API key')).toBeInTheDocument();
+    expect(screen.getByText('Google (Gemini) API key')).toBeInTheDocument();
+  });
+
+  it('tests a stored provider key via POST /settings/test-provider and shows success', async () => {
+    let body: Record<string, unknown> | null = null;
+    server.use(
+      http.get(`${baseUrl}/settings`, () => HttpResponse.json(settings)),
+      http.post(`${baseUrl}/settings/test-provider`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({
+          provider: EvalProviderENUM.ANTHROPIC,
+          ok: true,
+          latencyMs: 85,
+          message: 'API key is valid',
+        });
+      }),
+    );
+    render(<SettingsPage />, { wrapper: makeWrapper() });
+    await screen.findByText('Anthropic (Claude) API key');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Test Anthropic \(Claude\) API key/i }),
+    );
+
+    await screen.findByText(/API key is valid \(85ms\)/i);
+    expect(body).toEqual({ provider: EvalProviderENUM.ANTHROPIC });
+  });
+
+  it('shows an error alert when testing a provider key fails', async () => {
+    server.use(
+      http.get(`${baseUrl}/settings`, () => HttpResponse.json(settings)),
+      http.post(`${baseUrl}/settings/test-provider`, () =>
+        HttpResponse.json({
+          provider: EvalProviderENUM.ANTHROPIC,
+          ok: false,
+          latencyMs: 60,
+          message: 'Invalid API key (HTTP 401)',
+        }),
+      ),
+    );
+    render(<SettingsPage />, { wrapper: makeWrapper() });
+    await screen.findByText('Anthropic (Claude) API key');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Test Anthropic \(Claude\) API key/i }),
+    );
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Invalid API key (HTTP 401)');
+  });
+
+  it('lets users test a newly typed unsaved key before saving and clears status on edit', async () => {
+    let body: Record<string, unknown> | null = null;
+    server.use(
+      http.get(`${baseUrl}/settings`, () => HttpResponse.json(settings)),
+      http.post(`${baseUrl}/settings/test-provider`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({
+          provider: EvalProviderENUM.OPENAI,
+          ok: true,
+          latencyMs: 55,
+          message: 'API key is valid',
+        });
+      }),
+    );
+    render(<SettingsPage />, { wrapper: makeWrapper() });
+    await screen.findByText('OpenAI (GPT) API key');
+
+    // First "Set" button is OpenAI (hasOpenaiKey=false).
+    fireEvent.click(screen.getAllByRole('button', { name: /^set$/i })[0]);
+    const input = screen.getByLabelText('OpenAI (GPT) API key');
+    fireEvent.change(input, { target: { value: 'sk-new-key' } });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Test OpenAI \(GPT\) API key/i }),
+    );
+
+    await screen.findByText(/API key is valid \(55ms\)/i);
+    expect(body).toEqual({
+      provider: EvalProviderENUM.OPENAI,
+      apiKey: 'sk-new-key',
+    });
+
+    // Editing clears the prior validation status.
+    fireEvent.change(input, { target: { value: 'sk-edited-key' } });
+    await waitFor(() =>
+      expect(screen.queryByText(/API key is valid/i)).toBeNull(),
+    );
+  });
+
+  it('tests the Ollama connection using the entered base URL', async () => {
+    let body: Record<string, unknown> | null = null;
+    server.use(
+      http.get(`${baseUrl}/settings`, () => HttpResponse.json(settings)),
+      http.post(`${baseUrl}/settings/test-provider`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({
+          provider: EvalProviderENUM.OLLAMA,
+          ok: true,
+          latencyMs: 12,
+          message: 'Connected (1 model available)',
+        });
+      }),
+    );
+    render(<SettingsPage />, { wrapper: makeWrapper() });
+    await screen.findByDisplayValue('claude-sonnet-4-6');
+
+    const ollamaInput = screen.getByPlaceholderText('http://localhost:11434');
+    fireEvent.change(ollamaInput, {
+      target: { value: 'http://localhost:11434' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Test Ollama connection/i }),
+    );
+
+    await screen.findByText(/Connected \(1 model available\) \(12ms\)/i);
+    expect(body).toEqual({
+      provider: EvalProviderENUM.OLLAMA,
+      ollamaBaseUrl: 'http://localhost:11434',
+    });
+  });
 });

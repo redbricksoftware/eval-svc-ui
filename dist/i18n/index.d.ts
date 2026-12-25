@@ -160,6 +160,36 @@ export declare const evalSvcEnResources: {
         helper: string;
         placeholder: string;
     };
+    outputContract: {
+        heading: string;
+        subheading: string;
+        formatLabel: string;
+        formats: {
+            JSON: string;
+            XML: string;
+            TEXT: string;
+        };
+        jsonLockedHint: string;
+        enforcementLabel: string;
+        enforcements: {
+            NONE: string;
+            PROMPT: string;
+            NATIVE: string;
+        };
+        enforcementHints: {
+            NONE: string;
+            PROMPT: string;
+            NATIVE: string;
+        };
+        schemaLabel: string;
+        schemaHint: string;
+        inferButton: string;
+        sampleLabel: string;
+        sampleHint: string;
+        samplePlaceholderXml: string;
+        samplePlaceholderJson: string;
+        samplePlaceholderText: string;
+    };
     inputData: {
         label: string;
         toggleText: string;
@@ -173,6 +203,10 @@ export declare const evalSvcEnResources: {
         addModel: string;
         removeModelAria: string;
         noModels: string;
+        noOllamaModels: string;
+        refreshOllama: string;
+        refreshingOllama: string;
+        refreshOllamaAria: string;
         unconfigured: string;
         loading: string;
         catalogError: string;
@@ -320,6 +354,12 @@ export declare const evalSvcEnResources: {
         anthropicKeyLabel: string;
         openaiKeyLabel: string;
         geminiKeyLabel: string;
+        testKey: string;
+        testingKey: string;
+        testKeyAria: string;
+        testOllama: string;
+        testOllamaAria: string;
+        testFailed: string;
         saveButton: string;
         saving: string;
         saved: string;
@@ -358,6 +398,8 @@ export declare const evalSvcEnResources: {
         expectedTextRequired: string;
         evalPromptRequired: string;
         invalidJson: string;
+        outputSchemaObject: string;
+        outputSchemaRequiredForNative: string;
     };
     notAuthorized: {
         heading: string;

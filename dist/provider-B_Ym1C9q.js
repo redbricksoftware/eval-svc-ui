@@ -246,6 +246,36 @@ var evalSvc_en_default = {
 		"helper": "Used only for Text Close evals. The judge compares the model's text output to this expected answer.",
 		"placeholder": "The expected answer the output is judged against — e.g. \"Smith, Jane\", or a sample welcome email."
 	},
+	outputContract: {
+		"heading": "Output Format & Schema",
+		"subheading": "Optional contract sent to the model so output shape stays consistent across runs (separate from Expected JSON).",
+		"formatLabel": "Output format",
+		"formats": {
+			"JSON": "JSON",
+			"XML": "XML",
+			"TEXT": "Text"
+		},
+		"jsonLockedHint": "JSON eval types require JSON output.",
+		"enforcementLabel": "Enforcement mode",
+		"enforcements": {
+			"NONE": "None",
+			"PROMPT": "Prompt instructions",
+			"NATIVE": "Native structured output"
+		},
+		"enforcementHints": {
+			"NONE": "Your System Prompt and User Prompt are sent verbatim without extra format instructions or schema enforcement.",
+			"PROMPT": "Appends the schema and/or sample template to the prompt sent to the model.",
+			"NATIVE": "Enforces the JSON Schema at the provider API level (OpenAI, Anthropic, Gemini, Ollama)."
+		},
+		"schemaLabel": "Output Schema (JSON Schema)",
+		"schemaHint": "Sent to the model as the structural contract — never include ground-truth expected values here.",
+		"inferButton": "Infer from Expected JSON",
+		"sampleLabel": "Sample Output / Template (optional)",
+		"sampleHint": "Illustrative template only — use placeholder values, not ground-truth answers.",
+		"samplePlaceholderXml": "<invoice>\n  <customer>Example Co</customer>\n  <amount>100</amount>\n</invoice>",
+		"samplePlaceholderJson": "{\n  \"customer\": \"Example Co\",\n  \"amount\": 100\n}",
+		"samplePlaceholderText": "Name: Jane Doe\nSummary: One-sentence recap."
+	},
 	inputData: {
 		"label": "Input Data",
 		"toggleText": "Text",
@@ -259,6 +289,10 @@ var evalSvc_en_default = {
 		"addModel": "+ Add model",
 		"removeModelAria": "Remove {{provider}}/{{modelId}}",
 		"noModels": "No models available",
+		"noOllamaModels": "No local models found",
+		"refreshOllama": "Refresh",
+		"refreshingOllama": "Refreshing…",
+		"refreshOllamaAria": "Refresh Ollama models",
 		"unconfigured": "API key not configured",
 		"loading": "Loading models…",
 		"catalogError": "Couldn't load model catalog",
@@ -266,9 +300,9 @@ var evalSvc_en_default = {
 		"selectModelAria": "Select model",
 		"addedTag": "✓ added",
 		"providerLabels": {
-			"ANTHROPIC": "Anthropic",
-			"OPENAI": "OpenAI",
-			"GEMINI": "Gemini",
+			"ANTHROPIC": "Anthropic (Claude)",
+			"OPENAI": "OpenAI (GPT)",
+			"GEMINI": "Google (Gemini)",
 			"OLLAMA": "Ollama"
 		}
 	},
@@ -403,9 +437,15 @@ var evalSvc_en_default = {
 		"judgeModelPlaceholder": "claude-sonnet-5-6",
 		"ollamaUrlLabel": "Base URL",
 		"ollamaUrlPlaceholder": "http://localhost:11434",
-		"anthropicKeyLabel": "Anthropic API key",
-		"openaiKeyLabel": "OpenAI API key",
-		"geminiKeyLabel": "Gemini API key",
+		"anthropicKeyLabel": "Anthropic (Claude) API key",
+		"openaiKeyLabel": "OpenAI (GPT) API key",
+		"geminiKeyLabel": "Google (Gemini) API key",
+		"testKey": "Test",
+		"testingKey": "Testing…",
+		"testKeyAria": "Test {{label}}",
+		"testOllama": "Test connection",
+		"testOllamaAria": "Test Ollama connection",
+		"testFailed": "Couldn't test connection.",
 		"saveButton": "Save changes",
 		"saving": "Saving…",
 		"saved": "Saved",
@@ -425,10 +465,10 @@ var evalSvc_en_default = {
 		"keyHintEmpty": "Not set. Enter a key here to enable this provider.",
 		"providerHint": "The judge LLM that scores JSON_REQUIRED_CLOSE / JSON_EXACT_SHAPE_CLOSE / RUBRIC / TEXT_CLOSE cells. Switching providers takes effect immediately on the next run — no restart required.",
 		"providers": {
-			"anthropic": "Anthropic",
-			"openai": "OpenAI",
-			"gemini": "Gemini",
-			"ollamaLocal": "Ollama (local)"
+			"anthropic": "Anthropic (Claude)",
+			"openai": "OpenAI (GPT)",
+			"gemini": "Google (Gemini)",
+			"ollamaLocal": "Ollama (Local)"
 		},
 		"dash": "—"
 	},
@@ -443,7 +483,9 @@ var evalSvc_en_default = {
 		"expectedJsonRequired": "Expected JSON is required for this eval type",
 		"expectedTextRequired": "A gold reference is required for Text Close mode",
 		"evalPromptRequired": "Eval Prompt is required for this eval mode",
-		"invalidJson": "Invalid JSON — fix before saving"
+		"invalidJson": "Invalid JSON — fix before saving",
+		"outputSchemaObject": "Output schema must be a JSON object",
+		"outputSchemaRequiredForNative": "A JSON Schema is required when enforcement is Native structured output"
 	},
 	notAuthorized: {
 		"heading": "You do not have access to this page.",
@@ -521,4 +563,4 @@ function EvalSvcProvider({ config, queryClient, children }) {
 }
 export { registerEvalSvcI18n as i, EVAL_SVC_I18N_NS as n, evalSvcEnResources as r, EvalSvcProvider as t };
 
-//# sourceMappingURL=provider-DwG6QkLy.js.map
+//# sourceMappingURL=provider-B_Ym1C9q.js.map

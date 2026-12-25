@@ -6,6 +6,7 @@ import type { UpdateEvalSettingsDTO } from '@redbricksoftware/eval-svc-sdk/types
 import {
   useEvalSettings,
   useUpdateEvalSettings,
+  useTestProviderKey,
 } from '../../../hooks/useEvalSettings';
 import { EVAL_SVC_I18N_NS } from '../../../i18n';
 import { parseEvalSvcError } from '../../../errors/parseEvalSvcError';
@@ -34,10 +35,28 @@ interface KeyFieldState {
   pending: string | null | typeof CLEAR_SENTINEL;
 }
 
+interface ProviderTestState {
+  status: 'idle' | 'testing' | 'ok' | 'error';
+  message?: string;
+  latencyMs?: number;
+}
+
+const IDLE_TEST_STATE: ProviderTestState = { status: 'idle' };
+
+function createInitialTestStates(): Record<EvalProviderENUM, ProviderTestState> {
+  return {
+    [EvalProviderENUM.ANTHROPIC]: IDLE_TEST_STATE,
+    [EvalProviderENUM.OPENAI]: IDLE_TEST_STATE,
+    [EvalProviderENUM.GEMINI]: IDLE_TEST_STATE,
+    [EvalProviderENUM.OLLAMA]: IDLE_TEST_STATE,
+  };
+}
+
 export function SettingsPage() {
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const { data, isLoading, isError, refetch } = useEvalSettings();
   const mutation = useUpdateEvalSettings();
+  const testMutation = useTestProviderKey();
 
   const [judgeProvider, setJudgeProvider] = useState<EvalProviderENUM>(
     EvalProviderENUM.ANTHROPIC,
@@ -49,6 +68,52 @@ export function SettingsPage() {
   });
   const [openaiKey, setOpenaiKey] = useState<KeyFieldState>({ pending: null });
   const [geminiKey, setGeminiKey] = useState<KeyFieldState>({ pending: null });
+  const [testStates, setTestStates] = useState<
+    Record<EvalProviderENUM, ProviderTestState>
+  >(createInitialTestStates);
+
+  const clearTestState = (provider: EvalProviderENUM) => {
+    setTestStates((prev) =>
+      prev[provider].status === 'idle'
+        ? prev
+        : { ...prev, [provider]: IDLE_TEST_STATE },
+    );
+  };
+
+  const handleTestProvider = async (
+    provider: EvalProviderENUM,
+    opts?: { apiKey?: string; ollamaBaseUrl?: string },
+  ) => {
+    setTestStates((prev) => ({
+      ...prev,
+      [provider]: { status: 'testing' },
+    }));
+    try {
+      const res = await testMutation.mutateAsync({
+        provider,
+        ...(opts?.apiKey !== undefined ? { apiKey: opts.apiKey } : {}),
+        ...(opts?.ollamaBaseUrl !== undefined
+          ? { ollamaBaseUrl: opts.ollamaBaseUrl }
+          : {}),
+      });
+      setTestStates((prev) => ({
+        ...prev,
+        [provider]: {
+          status: res.ok ? 'ok' : 'error',
+          message: res.message,
+          latencyMs: res.latencyMs,
+        },
+      }));
+    } catch (err) {
+      setTestStates((prev) => ({
+        ...prev,
+        [provider]: {
+          status: 'error',
+          message: parseEvalSvcError(err).message || t('settings.testFailed'),
+        },
+      }));
+    }
+  };
 
   // Sync the editable judge fields from server data when it (re)loads. This is
   // React's "adjusting state when data changes" pattern (set state during render,
@@ -158,6 +223,7 @@ export function SettingsPage() {
         setAnthropicKey({ pending: null });
         setOpenaiKey({ pending: null });
         setGeminiKey({ pending: null });
+        setTestStates(createInitialTestStates());
       },
     });
   };
@@ -227,18 +293,44 @@ export function SettingsPage() {
           <h2 className="text-sm font-semibold text-gray-700">
             {t('settings.ollamaSection')}
           </h2>
-          <label className="block">
-            <span className="block text-xs font-medium text-gray-600 mb-1">
-              {t('settings.ollamaUrlLabel')}
-            </span>
-            <input
-              type="text"
-              value={ollamaBaseUrl}
-              onChange={(e) => setOllamaBaseUrl(e.target.value)}
-              placeholder={t('settings.ollamaUrlPlaceholder')}
-              className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
-            />
-          </label>
+          <div className="space-y-1">
+            <label className="block">
+              <span className="block text-xs font-medium text-gray-600 mb-1">
+                {t('settings.ollamaUrlLabel')}
+              </span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={ollamaBaseUrl}
+                  onChange={(e) => {
+                    setOllamaBaseUrl(e.target.value);
+                    clearTestState(EvalProviderENUM.OLLAMA);
+                  }}
+                  placeholder={t('settings.ollamaUrlPlaceholder')}
+                  className="block flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
+                />
+                <button
+                  type="button"
+                  disabled={
+                    ollamaBaseUrl.trim().length === 0 ||
+                    testStates[EvalProviderENUM.OLLAMA].status === 'testing'
+                  }
+                  onClick={() =>
+                    void handleTestProvider(EvalProviderENUM.OLLAMA, {
+                      ollamaBaseUrl: ollamaBaseUrl.trim(),
+                    })
+                  }
+                  aria-label={t('settings.testOllamaAria')}
+                  className="cursor-pointer whitespace-nowrap rounded border border-gray-300 px-3 py-2 text-xs text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-blue-500"
+                >
+                  {testStates[EvalProviderENUM.OLLAMA].status === 'testing'
+                    ? t('settings.testingKey')
+                    : t('settings.testOllama')}
+                </button>
+              </div>
+            </label>
+            <ProviderTestStatus state={testStates[EvalProviderENUM.OLLAMA]} />
+          </div>
         </section>
 
         {/* API keys */}
@@ -250,21 +342,51 @@ export function SettingsPage() {
             label={t('settings.anthropicKeyLabel')}
             isStored={data.hasAnthropicKey}
             state={anthropicKey}
-            setState={setAnthropicKey}
+            setState={(s) => {
+              setAnthropicKey(s);
+              clearTestState(EvalProviderENUM.ANTHROPIC);
+            }}
+            testState={testStates[EvalProviderENUM.ANTHROPIC]}
+            onTest={(apiKey) =>
+              void handleTestProvider(
+                EvalProviderENUM.ANTHROPIC,
+                apiKey !== undefined ? { apiKey } : undefined,
+              )
+            }
             t={t}
           />
           <ApiKeyField
             label={t('settings.openaiKeyLabel')}
             isStored={data.hasOpenaiKey}
             state={openaiKey}
-            setState={setOpenaiKey}
+            setState={(s) => {
+              setOpenaiKey(s);
+              clearTestState(EvalProviderENUM.OPENAI);
+            }}
+            testState={testStates[EvalProviderENUM.OPENAI]}
+            onTest={(apiKey) =>
+              void handleTestProvider(
+                EvalProviderENUM.OPENAI,
+                apiKey !== undefined ? { apiKey } : undefined,
+              )
+            }
             t={t}
           />
           <ApiKeyField
             label={t('settings.geminiKeyLabel')}
             isStored={data.hasGeminiKey}
             state={geminiKey}
-            setState={setGeminiKey}
+            setState={(s) => {
+              setGeminiKey(s);
+              clearTestState(EvalProviderENUM.GEMINI);
+            }}
+            testState={testStates[EvalProviderENUM.GEMINI]}
+            onTest={(apiKey) =>
+              void handleTestProvider(
+                EvalProviderENUM.GEMINI,
+                apiKey !== undefined ? { apiKey } : undefined,
+              )
+            }
             t={t}
           />
         </section>
@@ -296,19 +418,51 @@ export function SettingsPage() {
   );
 }
 
+function ProviderTestStatus({ state }: { state: ProviderTestState }) {
+  if (state.status === 'ok') {
+    return (
+      <p className="mt-1 text-xs text-green-600">
+        ✓ {state.message}
+        {state.latencyMs !== undefined ? ` (${state.latencyMs}ms)` : ''}
+      </p>
+    );
+  }
+  if (state.status === 'error') {
+    return (
+      <p className="mt-1 text-xs text-red-600" role="alert">
+        ✕ {state.message}
+      </p>
+    );
+  }
+  return null;
+}
+
 interface ApiKeyFieldProps {
   label: string;
   isStored: boolean;
   state: KeyFieldState;
   setState: (s: KeyFieldState) => void;
+  testState: ProviderTestState;
+  onTest: (apiKey?: string) => void;
   t: TFunction;
 }
 
-function ApiKeyField({ label, isStored, state, setState, t }: ApiKeyFieldProps) {
+function ApiKeyField({
+  label,
+  isStored,
+  state,
+  setState,
+  testState,
+  onTest,
+  t,
+}: ApiKeyFieldProps) {
   const willClear = state.pending === CLEAR_SENTINEL;
   // "editing" = the password input is open. The Clear sentinel is NOT editing —
   // it shows a "will clear on Save" notice with an Undo affordance instead.
   const editing = state.pending !== null && !willClear;
+  const trimmedPending =
+    typeof state.pending === 'string' ? state.pending.trim() : '';
+  const isTesting = testState.status === 'testing';
   // Controls live OUTSIDE the <label>: nesting buttons inside a <label> makes
   // the label's text bleed into every button's accessible name (so Replace and
   // Clear both resolve to "…Clear stored key…"). The label now wraps only the
@@ -328,6 +482,17 @@ function ApiKeyField({ label, isStored, state, setState, t }: ApiKeyFieldProps) 
             spellCheck={false}
             className="block flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
           />
+          {trimmedPending.length > 0 && (
+            <button
+              type="button"
+              disabled={isTesting}
+              onClick={() => onTest(trimmedPending)}
+              aria-label={t('settings.testKeyAria', { label })}
+              className="cursor-pointer rounded border border-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {isTesting ? t('settings.testingKey') : t('settings.testKey')}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setState({ pending: null })}
@@ -354,6 +519,17 @@ function ApiKeyField({ label, isStored, state, setState, t }: ApiKeyFieldProps) 
           <span className="flex-1 text-sm text-gray-500 font-mono">
             {isStored ? t('settings.keyStored') : t('settings.dash')}
           </span>
+          {isStored && (
+            <button
+              type="button"
+              disabled={isTesting}
+              onClick={() => onTest()}
+              aria-label={t('settings.testKeyAria', { label })}
+              className="cursor-pointer rounded border border-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {isTesting ? t('settings.testingKey') : t('settings.testKey')}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setState({ pending: '' })}
@@ -373,6 +549,7 @@ function ApiKeyField({ label, isStored, state, setState, t }: ApiKeyFieldProps) 
           )}
         </div>
       )}
+      <ProviderTestStatus state={testState} />
       {willClear && (
         <p className="mt-1 text-xs text-red-600">{t('settings.keyWillClearOnSave')}</p>
       )}

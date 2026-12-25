@@ -22,7 +22,7 @@ export { useRerunRun } from './hooks/useRerunRun';
 export type { RerunRunArgs, RerunRunResult } from './hooks/useRerunRun';
 export { useAddCellAndRun } from './hooks/useAddCellAndRun';
 export type { AddCellAndRunArgs } from './hooks/useAddCellAndRun';
-export { useCatalogModels } from './hooks/useCatalogModels';
+export { useCatalogModels, useRefreshOllamaModels } from './hooks/useCatalogModels';
 export { useRunEventsSse } from './hooks/useRunEventsSse';
-export { useEvalSettings, useUpdateEvalSettings } from './hooks/useEvalSettings';
+export { useEvalSettings, useUpdateEvalSettings, useTestProviderKey, } from './hooks/useEvalSettings';
 //# sourceMappingURL=hooks.d.ts.map

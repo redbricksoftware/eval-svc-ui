@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EvalTypeENUM, EvalProviderENUM } from '@redbricksoftware/eval-svc-sdk/types';
+import { EvalOutputEnforcementENUM, EvalOutputFormatENUM, EvalProviderENUM, EvalTypeENUM } from '@redbricksoftware/eval-svc-sdk/types';
 /** What was typed as expected JSON and is none. It is the value of the field, so no save can take it for JSON. */
 export declare class InvalidJson {
     readonly text: string;
@@ -19,6 +19,10 @@ export declare const testCaseEditSchema: z.ZodObject<{
     userPrompt: z.ZodString;
     inputData: z.ZodDefault<z.ZodString>;
     evalType: z.ZodEnum<typeof EvalTypeENUM>;
+    outputFormat: z.ZodDefault<z.ZodNullable<z.ZodEnum<typeof EvalOutputFormatENUM>>>;
+    outputSchema: z.ZodDefault<z.ZodNullable<z.ZodUnknown>>;
+    outputSample: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    outputEnforcement: z.ZodDefault<z.ZodEnum<typeof EvalOutputEnforcementENUM>>;
     expectedJson: z.ZodDefault<z.ZodNullable<z.ZodUnknown>>;
     expectedText: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     evalPrompt: z.ZodDefault<z.ZodNullable<z.ZodString>>;

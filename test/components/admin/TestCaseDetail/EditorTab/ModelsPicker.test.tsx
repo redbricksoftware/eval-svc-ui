@@ -192,4 +192,91 @@ describe('ModelsPicker', () => {
     expect(alerts.length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByRole('button', { name: /Retry/i }).length).toBeGreaterThanOrEqual(1);
   });
+
+  it('flips dropdown upward and clamps maxHeight when trigger is near the bottom of the viewport', async () => {
+    server.use(
+      http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(catalogResponse)),
+    );
+    const originalInnerHeight = window.innerHeight;
+    Object.defineProperty(window, 'innerHeight', {
+      configurable: true,
+      writable: true,
+      value: 768,
+    });
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      top: 680,
+      bottom: 716,
+      left: 20,
+      right: 140,
+      width: 120,
+      height: 36,
+      x: 20,
+      y: 680,
+      toJSON: () => ({}),
+    });
+    try {
+      render(<ModelsPicker value={[]} onChange={vi.fn()} />, { wrapper: makeWrapper() });
+      fireEvent.click(screen.getByText('+ Add model'));
+      await waitFor(() => {
+        const listbox = screen.getByRole('listbox');
+        expect(listbox.className).toContain('bottom-full');
+        expect(listbox.style.maxHeight).toBe('320px');
+      });
+    } finally {
+      rectSpy.mockRestore();
+      Object.defineProperty(window, 'innerHeight', {
+        configurable: true,
+        writable: true,
+        value: originalInnerHeight,
+      });
+    }
+  });
+
+  it('shows empty Ollama hint and refreshes Ollama models via POST /catalog/ollama/refresh', async () => {
+    let refreshed = false;
+    let refreshCalls = 0;
+    server.use(
+      http.get(`${baseUrl}/catalog/models`, () =>
+        HttpResponse.json({
+          providers: [
+            {
+              provider: EvalProviderENUM.OLLAMA,
+              configured: true,
+              models: refreshed
+                ? [
+                    {
+                      modelId: 'eriktonon/deepseek-v4.1-flash-1017:latest',
+                      label: 'eriktonon/deepseek-v4.1-flash-1017:latest',
+                    },
+                  ]
+                : [],
+            },
+          ],
+        }),
+      ),
+      http.post(`${baseUrl}/catalog/ollama/refresh`, () => {
+        refreshCalls += 1;
+        refreshed = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    render(<ModelsPicker value={[]} onChange={vi.fn()} />, { wrapper: makeWrapper() });
+    fireEvent.click(screen.getByText('+ Add model'));
+
+    await waitFor(() => {
+      expect(screen.getByText('No local models found')).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Refresh Ollama models/i }));
+
+    await waitFor(() => {
+      expect(refreshCalls).toBe(1);
+      expect(
+        screen.getByRole('option', {
+          name: /eriktonon\/deepseek-v4\.1-flash-1017:latest/i,
+        }),
+      ).toBeTruthy();
+    });
+  });
 });

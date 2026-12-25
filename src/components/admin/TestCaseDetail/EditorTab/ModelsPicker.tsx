@@ -1,9 +1,9 @@
 import type React from 'react';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { EvalProviderENUM } from '@redbricksoftware/eval-svc-sdk/types';
+import { EvalProviderENUM } from '@redbricksoftware/eval-svc-sdk/types';
 import type { ModelSelectionDTO } from '@redbricksoftware/eval-svc-sdk/types';
-import { useCatalogModels } from '../../../../hooks/useCatalogModels';
+import { useCatalogModels, useRefreshOllamaModels } from '../../../../hooks/useCatalogModels';
 import { EVAL_SVC_I18N_NS } from '../../../../i18n';
 
 export interface ModelsPickerProps {
@@ -24,13 +24,44 @@ function isModelSelected(
 export function ModelsPicker({ value, onChange, error, disabled }: ModelsPickerProps) {
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const { data: catalog, isLoading, isError, refetch } = useCatalogModels();
+  const refreshOllama = useRefreshOllamaModels();
   const [open, setOpen] = useState(false);
+  const [menuLayout, setMenuLayout] = useState<{ placement: 'bottom' | 'top'; maxHeight: number }>({
+    placement: 'bottom',
+    maxHeight: 320,
+  });
   const dropdownRef = useRef<HTMLDivElement>(null);
   // Ref to the trigger button so Escape-to-close can return focus to it
   // (mirrors the focus-restoration in TestCaseDetailPage's tablist).
   const triggerRef = useRef<HTMLButtonElement>(null);
   const providerLabelOf = (provider: string) =>
     t(`modelsPicker.providerLabels.${provider}`, { defaultValue: provider });
+
+  const computeMenuLayout = useCallback(() => {
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const VIEWPORT_MARGIN = 16;
+    const MAX_HEIGHT = 320;
+    const MIN_HEIGHT = 120;
+    const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - VIEWPORT_MARGIN);
+    const spaceAbove = Math.max(0, rect.top - VIEWPORT_MARGIN);
+    const placement: 'bottom' | 'top' = spaceBelow < 240 && spaceAbove > spaceBelow ? 'top' : 'bottom';
+    const available = placement === 'top' ? spaceAbove : spaceBelow;
+    const maxHeight = Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, Math.floor(available)));
+    setMenuLayout({ placement, maxHeight });
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    computeMenuLayout();
+    const handleReposition = () => computeMenuLayout();
+    window.addEventListener('resize', handleReposition);
+    window.addEventListener('scroll', handleReposition, true);
+    return () => {
+      window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('scroll', handleReposition, true);
+    };
+  }, [open, computeMenuLayout]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -106,7 +137,10 @@ export function ModelsPicker({ value, onChange, error, disabled }: ModelsPickerP
           <button
             ref={triggerRef}
             type="button"
-            onClick={() => setOpen((o) => !o)}
+            onClick={() => {
+              if (!open) computeMenuLayout();
+              setOpen((o) => !o);
+            }}
             aria-haspopup="listbox"
             aria-expanded={open}
             className="inline-flex items-center gap-1 rounded-md border border-dashed border-gray-400 px-3 py-1.5 text-sm text-gray-600 hover:border-blue-400 hover:text-blue-600 focus-visible:outline-2 focus-visible:outline-blue-500"
@@ -118,7 +152,11 @@ export function ModelsPicker({ value, onChange, error, disabled }: ModelsPickerP
             <div
               role="listbox"
               aria-label={t('modelsPicker.selectModelAria')}
-              className="absolute left-0 top-full mt-1 z-50 w-72 max-h-80 overflow-y-auto rounded-md border border-gray-200 bg-white shadow-lg"
+              style={{ maxHeight: `${menuLayout.maxHeight}px` }}
+              className={[
+                'absolute left-0 z-50 w-72 overflow-y-auto rounded-md border border-gray-200 bg-white shadow-lg',
+                menuLayout.placement === 'top' ? 'bottom-full mb-1' : 'top-full mt-1',
+              ].join(' ')}
             >
               {isLoading && (
                 <div className="px-3 py-2 text-sm text-gray-400">{t('modelsPicker.loading')}</div>
@@ -146,17 +184,40 @@ export function ModelsPicker({ value, onChange, error, disabled }: ModelsPickerP
                   <div key={providerEntry.provider}>
                     <div
                       className={[
-                        'px-3 py-1.5 text-xs font-semibold uppercase tracking-wider',
+                        'flex items-center justify-between gap-2 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider',
                         isConfigured ? 'text-gray-500 bg-gray-50' : 'text-gray-300 bg-gray-50',
                       ].join(' ')}
                     >
-                      {providerLabel}
-                      {!isConfigured && (
-                        <span className="ml-1 normal-case font-normal tracking-normal text-gray-300">
-                          — {t('modelsPicker.unconfigured')}
-                        </span>
+                      <span>
+                        {providerLabel}
+                        {!isConfigured && (
+                          <span className="ml-1 normal-case font-normal tracking-normal text-gray-300">
+                            — {t('modelsPicker.unconfigured')}
+                          </span>
+                        )}
+                      </span>
+                      {providerEntry.provider === EvalProviderENUM.OLLAMA && isConfigured && (
+                        <button
+                          type="button"
+                          onClick={() => refreshOllama.mutate()}
+                          disabled={refreshOllama.isPending}
+                          aria-label={t('modelsPicker.refreshOllamaAria')}
+                          className="normal-case font-normal tracking-normal text-blue-600 hover:text-blue-800 disabled:opacity-50 cursor-pointer focus-visible:outline-1 focus-visible:outline-blue-500"
+                        >
+                          ↻{' '}
+                          {refreshOllama.isPending
+                            ? t('modelsPicker.refreshingOllama')
+                            : t('modelsPicker.refreshOllama')}
+                        </button>
                       )}
                     </div>
+                    {providerEntry.provider === EvalProviderENUM.OLLAMA &&
+                      isConfigured &&
+                      providerEntry.models.length === 0 && (
+                        <div className="px-4 py-2 text-xs text-gray-400">
+                          {t('modelsPicker.noOllamaModels')}
+                        </div>
+                      )}
                     {providerEntry.models.map((model) => {
                       const alreadySelected = isModelSelected(value, providerEntry.provider, model.modelId);
                       const isDisabled = !isConfigured || alreadySelected;
