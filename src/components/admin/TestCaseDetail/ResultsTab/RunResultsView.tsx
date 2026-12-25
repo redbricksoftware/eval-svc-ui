@@ -342,7 +342,10 @@ export function RunResultsView({ runId, testCaseId, onRerunAll }: RunResultsView
                 cell={row.cell}
                 expectedJson={expectedJson}
                 evalType={evalType}
-                judgeModel={settings?.judgeModelId}
+                judgeModel={
+                  (run.testCaseSnapshot as { judge?: { modelId?: string } } | null)
+                    ?.judge?.modelId ?? settings?.judgeModelId
+                }
               />
             ) : (
               <PlaceholderModelRow

@@ -206,7 +206,45 @@ var evalSvc_en_default = {
 		},
 		"beforeUnloadPrompt": "You have unsaved changes. Leave anyway?",
 		"loading": "Loading…",
-		"retry": "Retry"
+		"retry": "Retry",
+		"advanced": {
+			"heading": "Advanced",
+			"judgeOverrideLabel": "Judge model",
+			"useDefault": "Use default judge model",
+			"useDefaultWithModel": "Use default ({{provider}} / {{modelId}})",
+			"useOverride": "Override judge model for this test case",
+			"programmaticNote": "Only applies to judge-backed eval modes (Required Close, Exact Shape Close, Rubric, Text Close)."
+		},
+		"triggers": {
+			"heading": "Triggers (Schedule & Webhook)",
+			"subheading": "Run this test case automatically on a UTC timer or from an external webhook (CI, deploy pipeline, alert).",
+			"scheduleToggle": "Run on a schedule (UTC)",
+			"cronLabel": "Cron expression (5 fields, UTC)",
+			"cronPlaceholder": "0 */6 * * *",
+			"cronHint": "Format: minute hour day-of-month month day-of-week (UTC).",
+			"presets": {
+				"hourly": "Hourly",
+				"every6h": "Every 6h",
+				"daily": "Daily 06:00 UTC",
+				"weekly": "Weekly Mon 06:00 UTC"
+			},
+			"nextRun": "Next scheduled run: {{time}}",
+			"disabledWarning": "This test case is disabled — scheduled runs are paused until you re-enable it.",
+			"webhookToggle": "Enable webhook trigger",
+			"webhookSaveFirst": "Save this test case first to generate a webhook token.",
+			"webhookTokenConfigured": "Token configured",
+			"webhookTokenMissing": "No token generated yet",
+			"generateToken": "Generate token",
+			"rotateToken": "Rotate token",
+			"revokeToken": "Revoke",
+			"working": "Working…",
+			"oneTimeNotice": "Copy this token now — it won't be shown again.",
+			"curlLabel": "Example curl request",
+			"copy": "Copy",
+			"copied": "Copied",
+			"badgeScheduled": "Scheduled",
+			"badgeWebhook": "Webhook"
+		}
 	},
 	evalTypePicker: {
 		"evalTypeLabel": "Eval type",
@@ -424,15 +462,21 @@ var evalSvc_en_default = {
 			"RUNNING": "Running",
 			"COMPLETED": "Completed",
 			"FAILED": "Failed"
+		},
+		"kindLabels": {
+			"SCHEDULED": "Scheduled",
+			"WEBHOOK": "Webhook"
 		}
 	},
 	settings: {
 		"title": "Settings",
-		"judgeSection": "Judge model",
+		"judgeSection": "Default judge model",
 		"apiKeysSection": "Provider API keys",
 		"ollamaSection": "Ollama",
 		"judgeProviderLabel": "Provider",
 		"judgeModelLabel": "Model ID",
+		"judgeModelCustomOption": "Custom model ID…",
+		"judgeModelUseDropdown": "Choose from list",
 		"judgeModelRequired": "A judge model ID is required.",
 		"judgeModelPlaceholder": "claude-sonnet-5-6",
 		"ollamaUrlLabel": "Base URL",
@@ -463,7 +507,7 @@ var evalSvc_en_default = {
 		"cancel": "Cancel",
 		"undo": "Undo",
 		"keyHintEmpty": "Not set. Enter a key here to enable this provider.",
-		"providerHint": "The judge LLM that scores JSON_REQUIRED_CLOSE / JSON_EXACT_SHAPE_CLOSE / RUBRIC / TEXT_CLOSE cells. Switching providers takes effect immediately on the next run — no restart required.",
+		"providerHint": "The default judge LLM that scores JSON_REQUIRED_CLOSE / JSON_EXACT_SHAPE_CLOSE / RUBRIC / TEXT_CLOSE cells (can be overridden per test case under Editor → Advanced). Switching providers takes effect immediately on the next run — no restart required.",
 		"providers": {
 			"anthropic": "Anthropic (Claude)",
 			"openai": "OpenAI (GPT)",
@@ -485,7 +529,11 @@ var evalSvc_en_default = {
 		"evalPromptRequired": "Eval Prompt is required for this eval mode",
 		"invalidJson": "Invalid JSON — fix before saving",
 		"outputSchemaObject": "Output schema must be a JSON object",
-		"outputSchemaRequiredForNative": "A JSON Schema is required when enforcement is Native structured output"
+		"outputSchemaRequiredForNative": "A JSON Schema is required when enforcement is Native structured output",
+		"judgeModelRequired": "Select or enter a judge model ID",
+		"judgeProviderRequired": "Select a judge provider",
+		"scheduleCronRequired": "Enter a 5-field cron expression when scheduling is enabled",
+		"scheduleCronInvalid": "Cron expression must have 5 space-separated fields (UTC)"
 	},
 	notAuthorized: {
 		"heading": "You do not have access to this page.",
@@ -563,4 +611,4 @@ function EvalSvcProvider({ config, queryClient, children }) {
 }
 export { registerEvalSvcI18n as i, EVAL_SVC_I18N_NS as n, evalSvcEnResources as r, EvalSvcProvider as t };
 
-//# sourceMappingURL=provider-B_Ym1C9q.js.map
+//# sourceMappingURL=provider-CZMSStmw.js.map

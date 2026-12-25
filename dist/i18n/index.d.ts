@@ -121,6 +121,44 @@ export declare const evalSvcEnResources: {
         beforeUnloadPrompt: string;
         loading: string;
         retry: string;
+        advanced: {
+            heading: string;
+            judgeOverrideLabel: string;
+            useDefault: string;
+            useDefaultWithModel: string;
+            useOverride: string;
+            programmaticNote: string;
+        };
+        triggers: {
+            heading: string;
+            subheading: string;
+            scheduleToggle: string;
+            cronLabel: string;
+            cronPlaceholder: string;
+            cronHint: string;
+            presets: {
+                hourly: string;
+                every6h: string;
+                daily: string;
+                weekly: string;
+            };
+            nextRun: string;
+            disabledWarning: string;
+            webhookToggle: string;
+            webhookSaveFirst: string;
+            webhookTokenConfigured: string;
+            webhookTokenMissing: string;
+            generateToken: string;
+            rotateToken: string;
+            revokeToken: string;
+            working: string;
+            oneTimeNotice: string;
+            curlLabel: string;
+            copy: string;
+            copied: string;
+            badgeScheduled: string;
+            badgeWebhook: string;
+        };
     };
     evalTypePicker: {
         evalTypeLabel: string;
@@ -339,6 +377,10 @@ export declare const evalSvcEnResources: {
             COMPLETED: string;
             FAILED: string;
         };
+        kindLabels: {
+            SCHEDULED: string;
+            WEBHOOK: string;
+        };
     };
     settings: {
         title: string;
@@ -347,6 +389,8 @@ export declare const evalSvcEnResources: {
         ollamaSection: string;
         judgeProviderLabel: string;
         judgeModelLabel: string;
+        judgeModelCustomOption: string;
+        judgeModelUseDropdown: string;
         judgeModelRequired: string;
         judgeModelPlaceholder: string;
         ollamaUrlLabel: string;
@@ -400,6 +444,10 @@ export declare const evalSvcEnResources: {
         invalidJson: string;
         outputSchemaObject: string;
         outputSchemaRequiredForNative: string;
+        judgeModelRequired: string;
+        judgeProviderRequired: string;
+        scheduleCronRequired: string;
+        scheduleCronInvalid: string;
     };
     notAuthorized: {
         heading: string;

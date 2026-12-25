@@ -55,6 +55,11 @@ const testCaseEditObject = z.object({
   outputSchema: z.unknown().nullable().default(null),
   outputSample: z.string().max(50000).nullable().default(null),
   outputEnforcement: z.enum(EvalOutputEnforcementENUM).default(EvalOutputEnforcementENUM.NONE),
+  judgeModelProvider: z.enum(EvalProviderENUM).nullable().default(null),
+  judgeModelId: z.string().max(200).nullable().default(null),
+  scheduleEnabled: z.boolean().default(false),
+  scheduleCron: z.string().max(100).nullable().default(null),
+  webhookEnabled: z.boolean().default(false),
   expectedJson: z.unknown().nullable().default(null),
   // Gold reference for TEXT_CLOSE (H15). Required for TEXT_CLOSE, ignored (and
   // dropped from the DTO) for every other eval type.
@@ -124,6 +129,40 @@ export const testCaseEditSchema = testCaseEditObject
           message: 'validation.outputSchemaRequiredForNative',
         });
       }
+    }
+
+    const hasJudgeProvider =
+      data.judgeModelProvider !== null && data.judgeModelProvider !== undefined;
+    const hasJudgeModel = Boolean(
+      data.judgeModelId && data.judgeModelId.trim().length > 0,
+    );
+    if (hasJudgeProvider && !hasJudgeModel) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['judgeModelId'],
+        message: 'validation.judgeModelRequired',
+      });
+    } else if (!hasJudgeProvider && hasJudgeModel) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['judgeModelProvider'],
+        message: 'validation.judgeProviderRequired',
+      });
+    }
+
+    const trimmedCron = data.scheduleCron?.trim() ?? '';
+    if (data.scheduleEnabled && !trimmedCron) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['scheduleCron'],
+        message: 'validation.scheduleCronRequired',
+      });
+    } else if (trimmedCron && trimmedCron.split(/\s+/).length !== 5) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['scheduleCron'],
+        message: 'validation.scheduleCronInvalid',
+      });
     }
 
     if (TEXT_EVAL_TYPES.has(data.evalType)) {

@@ -23,6 +23,7 @@ describe('SettingsPage', () => {
     server.use(http.get(`${baseUrl}/settings`, () => HttpResponse.json(settings)));
     render(<SettingsPage />, { wrapper: makeWrapper() });
     await screen.findByDisplayValue('claude-sonnet-4-6');
+    expect(screen.getByText('Default judge model')).toBeInTheDocument();
   });
 
   // quality: judgeModelId could be PATCHed empty, breaking the next eval run.
@@ -483,6 +484,92 @@ describe('SettingsPage', () => {
     expect(body).toEqual({
       provider: EvalProviderENUM.OLLAMA,
       ollamaBaseUrl: 'http://localhost:11434',
+    });
+  });
+
+  describe('judge model dropdown', () => {
+    const richCatalog = {
+      providers: [
+        {
+          provider: EvalProviderENUM.ANTHROPIC,
+          configured: true,
+          models: [
+            { modelId: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6' },
+            { modelId: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' },
+          ],
+        },
+        {
+          provider: EvalProviderENUM.OPENAI,
+          configured: true,
+          models: [
+            { modelId: 'gpt-6-luna', label: 'GPT-6 Luna' },
+            { modelId: 'gpt-6.1-terra', label: 'GPT-6.1 Terra' },
+          ],
+        },
+      ],
+    };
+
+    it('renders a dropdown of catalog models for the selected provider and saves selection', async () => {
+      let patched: Record<string, unknown> | null = null;
+      server.use(
+        http.get(`${baseUrl}/settings`, () => HttpResponse.json(settings)),
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(richCatalog)),
+        http.patch(`${baseUrl}/settings`, async ({ request }) => {
+          patched = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json({ ...settings, ...patched });
+        }),
+      );
+      render(<SettingsPage />, { wrapper: makeWrapper() });
+
+      const modelSelect = (await screen.findByLabelText('Model ID')) as HTMLSelectElement;
+      expect(modelSelect.tagName).toBe('SELECT');
+      expect(modelSelect.value).toBe('claude-sonnet-4-6');
+
+      fireEvent.change(modelSelect, { target: { value: 'claude-haiku-5-5' } });
+      fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+
+      await waitFor(() => expect(patched).not.toBeNull());
+      expect(patched!.judgeModelId).toBe('claude-haiku-5-5');
+    });
+
+    it('updates model options and auto-selects first model when switching provider', async () => {
+      server.use(
+        http.get(`${baseUrl}/settings`, () => HttpResponse.json(settings)),
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(richCatalog)),
+      );
+      render(<SettingsPage />, { wrapper: makeWrapper() });
+
+      const providerSelect = (await screen.findByLabelText('Provider')) as HTMLSelectElement;
+      await waitFor(() => {
+        expect((screen.getByLabelText('Model ID') as HTMLSelectElement).tagName).toBe('SELECT');
+      });
+
+      fireEvent.change(providerSelect, { target: { value: EvalProviderENUM.OPENAI } });
+
+      const modelSelect = screen.getByLabelText('Model ID') as HTMLSelectElement;
+      expect(modelSelect.value).toBe('gpt-6-luna');
+      expect(screen.getByRole('option', { name: /GPT-6\.1 Terra/i })).toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: /Claude Haiku 5\.5/i })).toBeNull();
+    });
+
+    it('allows switching to a custom model ID input and back to the dropdown', async () => {
+      server.use(
+        http.get(`${baseUrl}/settings`, () => HttpResponse.json(settings)),
+        http.get(`${baseUrl}/catalog/models`, () => HttpResponse.json(richCatalog)),
+      );
+      render(<SettingsPage />, { wrapper: makeWrapper() });
+
+      const modelSelect = (await screen.findByLabelText('Model ID')) as HTMLSelectElement;
+      await waitFor(() => expect(modelSelect.tagName).toBe('SELECT'));
+
+      fireEvent.change(modelSelect, { target: { value: '__custom__' } });
+
+      const input = screen.getByLabelText('Model ID') as HTMLInputElement;
+      expect(input.tagName).toBe('INPUT');
+      fireEvent.change(input, { target: { value: 'my-custom-model' } });
+
+      fireEvent.click(screen.getByRole('button', { name: /Choose from list/i }));
+      expect((screen.getByLabelText('Model ID') as HTMLSelectElement).tagName).toBe('SELECT');
     });
   });
 });

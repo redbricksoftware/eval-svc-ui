@@ -8,6 +8,7 @@ import {
   useUpdateEvalSettings,
   useTestProviderKey,
 } from '../../../hooks/useEvalSettings';
+import { useCatalogModels } from '../../../hooks/useCatalogModels';
 import { EVAL_SVC_I18N_NS } from '../../../i18n';
 import { parseEvalSvcError } from '../../../errors/parseEvalSvcError';
 
@@ -30,6 +31,7 @@ const PROVIDERS: { value: EvalProviderENUM; labelKey: string }[] = [
 // state Replace produced, and an empty editor sends nothing on Save. The
 // sentinel makes Clear an explicit, distinct "set to null" intent.
 const CLEAR_SENTINEL = Symbol('clear-key');
+const CUSTOM_MODEL_SENTINEL = '__custom__';
 
 interface KeyFieldState {
   pending: string | null | typeof CLEAR_SENTINEL;
@@ -55,6 +57,7 @@ function createInitialTestStates(): Record<EvalProviderENUM, ProviderTestState> 
 export function SettingsPage() {
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const { data, isLoading, isError, refetch } = useEvalSettings();
+  const { data: catalog } = useCatalogModels();
   const mutation = useUpdateEvalSettings();
   const testMutation = useTestProviderKey();
 
@@ -62,6 +65,7 @@ export function SettingsPage() {
     EvalProviderENUM.ANTHROPIC,
   );
   const [judgeModelId, setJudgeModelId] = useState('');
+  const [useCustomJudgeModel, setUseCustomJudgeModel] = useState(false);
   const [ollamaBaseUrl, setOllamaBaseUrl] = useState('');
   const [anthropicKey, setAnthropicKey] = useState<KeyFieldState>({
     pending: null,
@@ -175,6 +179,12 @@ export function SettingsPage() {
   // empty string and break the next eval run. Gate Save (and the submit path)
   // on a non-empty, trimmed value.
   const judgeModelValid = judgeModelId.trim().length > 0;
+  const providerModels =
+    catalog?.providers.find((p) => p.provider === judgeProvider)?.models ?? [];
+  const showModelDropdown = providerModels.length > 0 && !useCustomJudgeModel;
+  const judgeModelInList = providerModels.some(
+    (m) => m.modelId === judgeModelId,
+  );
 
   // Build the minimal PATCH: only fields that differ from the server baseline
   // (`data`). This is the single source of truth for BOTH the request body and
@@ -248,9 +258,20 @@ export function SettingsPage() {
               </span>
               <select
                 value={judgeProvider}
-                onChange={(e) =>
-                  setJudgeProvider(e.target.value as EvalProviderENUM)
-                }
+                onChange={(e) => {
+                  const nextProvider = e.target.value as EvalProviderENUM;
+                  setJudgeProvider(nextProvider);
+                  setUseCustomJudgeModel(false);
+                  const nextModels =
+                    catalog?.providers.find((p) => p.provider === nextProvider)
+                      ?.models ?? [];
+                  if (
+                    nextModels.length > 0 &&
+                    !nextModels.some((m) => m.modelId === judgeModelId)
+                  ) {
+                    setJudgeModelId(nextModels[0].modelId);
+                  }
+                }}
                 className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-blue-500"
               >
                 {PROVIDERS.map((p) => (
@@ -264,17 +285,65 @@ export function SettingsPage() {
               <span className="block text-xs font-medium text-gray-600 mb-1">
                 {t('settings.judgeModelLabel')}
               </span>
-              <input
-                type="text"
-                value={judgeModelId}
-                onChange={(e) => setJudgeModelId(e.target.value)}
-                placeholder={t('settings.judgeModelPlaceholder')}
-                aria-invalid={!judgeModelValid}
-                aria-describedby={
-                  !judgeModelValid ? 'judge-model-error' : undefined
-                }
-                className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
-              />
+              {showModelDropdown ? (
+                <select
+                  value={judgeModelId}
+                  onChange={(e) => {
+                    if (e.target.value === CUSTOM_MODEL_SENTINEL) {
+                      setUseCustomJudgeModel(true);
+                    } else {
+                      setJudgeModelId(e.target.value);
+                    }
+                  }}
+                  aria-invalid={!judgeModelValid}
+                  aria-describedby={
+                    !judgeModelValid ? 'judge-model-error' : undefined
+                  }
+                  className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
+                >
+                  {judgeModelId && !judgeModelInList && (
+                    <option value={judgeModelId}>{judgeModelId}</option>
+                  )}
+                  {providerModels.map((m) => (
+                    <option key={m.modelId} value={m.modelId}>
+                      {m.label && m.label !== m.modelId
+                        ? `${m.label} (${m.modelId})`
+                        : m.modelId}
+                    </option>
+                  ))}
+                  <option value={CUSTOM_MODEL_SENTINEL}>
+                    {t('settings.judgeModelCustomOption')}
+                  </option>
+                </select>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={judgeModelId}
+                    onChange={(e) => setJudgeModelId(e.target.value)}
+                    placeholder={t('settings.judgeModelPlaceholder')}
+                    aria-invalid={!judgeModelValid}
+                    aria-describedby={
+                      !judgeModelValid ? 'judge-model-error' : undefined
+                    }
+                    className="block flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
+                  />
+                  {providerModels.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUseCustomJudgeModel(false);
+                        if (!judgeModelId.trim()) {
+                          setJudgeModelId(providerModels[0].modelId);
+                        }
+                      }}
+                      className="cursor-pointer whitespace-nowrap rounded border border-gray-300 px-3 py-2 text-xs text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-blue-500"
+                    >
+                      {t('settings.judgeModelUseDropdown')}
+                    </button>
+                  )}
+                </div>
+              )}
               {!judgeModelValid && (
                 <span
                   id="judge-model-error"

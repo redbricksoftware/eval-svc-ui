@@ -56,13 +56,29 @@ export function TestCasesTable({ items, onRowClick, onRunClick, startingRunOf }:
               className="hover:bg-gray-50 transition-colors"
             >
               <td className="px-4 py-3">
-                <button
-                  type="button"
-                  onClick={() => onRowClick(item.id)}
-                  className="font-medium text-blue-600 hover:underline text-left"
-                >
-                  {item.name}
-                </button>
+                <div className="flex flex-col items-start gap-1">
+                  <button
+                    type="button"
+                    onClick={() => onRowClick(item.id)}
+                    className="font-medium text-blue-600 hover:underline text-left"
+                  >
+                    {item.name}
+                  </button>
+                  {(item.scheduleEnabled || item.webhookEnabled) && (
+                    <div className="flex flex-wrap gap-1">
+                      {item.scheduleEnabled && (
+                        <span className="inline-flex items-center rounded-full bg-purple-50 px-1.5 py-0.5 text-[11px] font-medium text-purple-700 ring-1 ring-inset ring-purple-200">
+                          {t('editor.triggers.badgeScheduled')}
+                        </span>
+                      )}
+                      {item.webhookEnabled && (
+                        <span className="inline-flex items-center rounded-full bg-teal-50 px-1.5 py-0.5 text-[11px] font-medium text-teal-700 ring-1 ring-inset ring-teal-200">
+                          {t('editor.triggers.badgeWebhook')}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
               </td>
               <td className="px-4 py-3">
                 <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-200">

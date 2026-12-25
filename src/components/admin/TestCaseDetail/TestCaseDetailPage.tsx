@@ -253,7 +253,7 @@ export function TestCaseDetailPage({
       )}
 
       {/* Tab panels */}
-      <div className="flex-1 overflow-auto">
+      <div className="flex-1 overflow-auto p-6">
         <div
           id="panel-editor"
           role="tabpanel"
