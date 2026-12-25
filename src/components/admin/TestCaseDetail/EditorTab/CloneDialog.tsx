@@ -35,7 +35,7 @@ export function CloneDialog({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-black/40" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
         {/* Remount the body whenever the dialog (re)opens so its local field
             state resets to defaultName without a set-state-in-effect. */}
         {open && (
@@ -72,7 +72,7 @@ function CloneDialogBody({
 
   return (
     <Dialog.Content
-      className="fixed left-1/2 top-1/2 w-[28rem] max-w-[90vw] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-white p-6 shadow-xl focus:outline-none"
+      className="fixed left-1/2 top-1/2 z-50 w-[28rem] max-w-[90vw] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-white p-6 shadow-xl focus:outline-none"
     >
       <Dialog.Title className="text-lg font-semibold text-gray-900">
         {t('cloneDialog.title')}
