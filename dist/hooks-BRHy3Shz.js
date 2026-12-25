@@ -592,6 +592,33 @@ function useTestProviderKey() {
 		return (await http.post("/settings/test-provider", dto)).data;
 	} });
 }
-export { cacheKeys as S, useUpdateTestCase as _, useCatalogModels as a, useTestCasePages as b, useRerunRun as c, useLatestRunForTestCase as d, useRunHistory as f, useDeleteTestCase as g, useCloneTestCase as h, useRunEventsSse as i, useRerunCell as l, useRun as m, useTestProviderKey as n, useRefreshOllamaModels as o, useRunCells as p, useUpdateEvalSettings as r, useAddCellAndRun as s, useEvalSettings as t, useLatestRunsForTestCases as u, useCreateTestCase as v, useTestCases as x, useTestCase as y };
+// src/hooks/useWebhookToken.ts
+function useRotateWebhookToken() {
+	const { http } = useEvalSvc();
+	const qc = useQueryClient();
+	return useMutation({
+		mutationFn: async (testCaseId) => {
+			return (await http.post(`/test-cases/${encodeURIComponent(testCaseId)}/webhook-token/rotate`)).data;
+		},
+		onSuccess: (_data, testCaseId) => {
+			qc.invalidateQueries({ queryKey: cacheKeys.testCases.one(testCaseId) });
+			qc.invalidateQueries({ queryKey: cacheKeys.testCases.all });
+		}
+	});
+}
+function useRevokeWebhookToken() {
+	const { http } = useEvalSvc();
+	const qc = useQueryClient();
+	return useMutation({
+		mutationFn: async (testCaseId) => {
+			await http.delete(`/test-cases/${encodeURIComponent(testCaseId)}/webhook-token`);
+		},
+		onSuccess: (_data, testCaseId) => {
+			qc.invalidateQueries({ queryKey: cacheKeys.testCases.one(testCaseId) });
+			qc.invalidateQueries({ queryKey: cacheKeys.testCases.all });
+		}
+	});
+}
+export { useTestCases as C, useTestCasePages as S, useCloneTestCase as _, useUpdateEvalSettings as a, useCreateTestCase as b, useRefreshOllamaModels as c, useRerunCell as d, useLatestRunsForTestCases as f, useRun as g, useRunCells as h, useTestProviderKey as i, useAddCellAndRun as l, useRunHistory as m, useRotateWebhookToken as n, useRunEventsSse as o, useLatestRunForTestCase as p, useEvalSettings as r, useCatalogModels as s, useRevokeWebhookToken as t, useRerunRun as u, useDeleteTestCase as v, cacheKeys as w, useTestCase as x, useUpdateTestCase as y };
 
-//# sourceMappingURL=hooks-B_Thr_zP.js.map
+//# sourceMappingURL=hooks-BRHy3Shz.js.map

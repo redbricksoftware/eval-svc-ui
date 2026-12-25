@@ -25,4 +25,5 @@ export type { AddCellAndRunArgs } from './hooks/useAddCellAndRun';
 export { useCatalogModels, useRefreshOllamaModels } from './hooks/useCatalogModels';
 export { useRunEventsSse } from './hooks/useRunEventsSse';
 export { useEvalSettings, useUpdateEvalSettings, useTestProviderKey, } from './hooks/useEvalSettings';
+export { useRotateWebhookToken, useRevokeWebhookToken, } from './hooks/useWebhookToken';
 //# sourceMappingURL=hooks.d.ts.map

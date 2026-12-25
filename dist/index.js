@@ -5,12 +5,12 @@ import { json, jsonParseLinter } from "@codemirror/lang-json";
 import { linter } from "@codemirror/lint";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import i18next from "i18next";
-import { i as registerEvalSvcI18n, n as EVAL_SVC_I18N_NS, r as evalSvcEnResources, t as EvalSvcProvider } from "./provider-B_Ym1C9q.js";
+import { i as registerEvalSvcI18n, n as EVAL_SVC_I18N_NS, r as evalSvcEnResources, t as EvalSvcProvider } from "./provider-CZMSStmw.js";
 import { useTranslation } from "react-i18next";
 import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import * as Dialog from "@radix-ui/react-dialog";
 import { n as useEvalSvc } from "./evalSvcContext-DXna1gjv.js";
-import { S as cacheKeys, _ as useUpdateTestCase, a as useCatalogModels, b as useTestCasePages, c as useRerunRun, d as useLatestRunForTestCase, f as useRunHistory, g as useDeleteTestCase, h as useCloneTestCase, i as useRunEventsSse, l as useRerunCell, m as useRun, n as useTestProviderKey, o as useRefreshOllamaModels, p as useRunCells, r as useUpdateEvalSettings, s as useAddCellAndRun, t as useEvalSettings, u as useLatestRunsForTestCases, v as useCreateTestCase, x as useTestCases, y as useTestCase } from "./hooks-B_Thr_zP.js";
+import { C as useTestCases, S as useTestCasePages, _ as useCloneTestCase, a as useUpdateEvalSettings, b as useCreateTestCase, c as useRefreshOllamaModels, d as useRerunCell, f as useLatestRunsForTestCases, g as useRun, h as useRunCells, i as useTestProviderKey, l as useAddCellAndRun, m as useRunHistory, n as useRotateWebhookToken, o as useRunEventsSse, p as useLatestRunForTestCase, r as useEvalSettings, s as useCatalogModels, t as useRevokeWebhookToken, u as useRerunRun, v as useDeleteTestCase, w as cacheKeys, x as useTestCase, y as useUpdateTestCase } from "./hooks-BRHy3Shz.js";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -211,6 +211,7 @@ var EvalRunKindENUM;
 	EvalRunKindENUM["SCHEDULED"] = "SCHEDULED";
 	EvalRunKindENUM["MANUAL"] = "MANUAL";
 	EvalRunKindENUM["DRY_RUN"] = "DRY_RUN";
+	EvalRunKindENUM["WEBHOOK"] = "WEBHOOK";
 })(EvalRunKindENUM || (EvalRunKindENUM = {}));
 var EvalRunStatusENUM;
 (function(EvalRunStatusENUM) {
@@ -385,11 +386,23 @@ function TestCasesTable({ items, onRowClick, onRunClick, startingRunOf }) {
 					children: [
 						/* @__PURE__ */ jsx("td", {
 							className: "px-4 py-3",
-							children: /* @__PURE__ */ jsx("button", {
-								type: "button",
-								onClick: () => onRowClick(item.id),
-								className: "font-medium text-blue-600 hover:underline text-left",
-								children: item.name
+							children: /* @__PURE__ */ jsxs("div", {
+								className: "flex flex-col items-start gap-1",
+								children: [/* @__PURE__ */ jsx("button", {
+									type: "button",
+									onClick: () => onRowClick(item.id),
+									className: "font-medium text-blue-600 hover:underline text-left",
+									children: item.name
+								}), (item.scheduleEnabled || item.webhookEnabled) && /* @__PURE__ */ jsxs("div", {
+									className: "flex flex-wrap gap-1",
+									children: [item.scheduleEnabled && /* @__PURE__ */ jsx("span", {
+										className: "inline-flex items-center rounded-full bg-purple-50 px-1.5 py-0.5 text-[11px] font-medium text-purple-700 ring-1 ring-inset ring-purple-200",
+										children: t("editor.triggers.badgeScheduled")
+									}), item.webhookEnabled && /* @__PURE__ */ jsx("span", {
+										className: "inline-flex items-center rounded-full bg-teal-50 px-1.5 py-0.5 text-[11px] font-medium text-teal-700 ring-1 ring-inset ring-teal-200",
+										children: t("editor.triggers.badgeWebhook")
+									})]
+								})]
 							})
 						}),
 						/* @__PURE__ */ jsx("td", {
@@ -732,6 +745,11 @@ var testCaseEditObject = z.object({
 	outputSchema: z.unknown().nullable().default(null),
 	outputSample: z.string().max(5e4).nullable().default(null),
 	outputEnforcement: z.enum(EvalOutputEnforcementENUM).default(EvalOutputEnforcementENUM.NONE),
+	judgeModelProvider: z.enum(EvalProviderENUM).nullable().default(null),
+	judgeModelId: z.string().max(200).nullable().default(null),
+	scheduleEnabled: z.boolean().default(false),
+	scheduleCron: z.string().max(100).nullable().default(null),
+	webhookEnabled: z.boolean().default(false),
 	expectedJson: z.unknown().nullable().default(null),
 	expectedText: z.string().nullable().default(null),
 	evalPrompt: z.string().nullable().default(null),
@@ -772,6 +790,29 @@ var testCaseEditSchema = testCaseEditObject.superRefine((data, ctx) => {
 			message: "validation.outputSchemaRequiredForNative"
 		});
 	}
+	const hasJudgeProvider = data.judgeModelProvider !== null && data.judgeModelProvider !== void 0;
+	const hasJudgeModel = Boolean(data.judgeModelId && data.judgeModelId.trim().length > 0);
+	if (hasJudgeProvider && !hasJudgeModel) ctx.addIssue({
+		code: "custom",
+		path: ["judgeModelId"],
+		message: "validation.judgeModelRequired"
+	});
+	else if (!hasJudgeProvider && hasJudgeModel) ctx.addIssue({
+		code: "custom",
+		path: ["judgeModelProvider"],
+		message: "validation.judgeProviderRequired"
+	});
+	const trimmedCron = data.scheduleCron?.trim() ?? "";
+	if (data.scheduleEnabled && !trimmedCron) ctx.addIssue({
+		code: "custom",
+		path: ["scheduleCron"],
+		message: "validation.scheduleCronRequired"
+	});
+	else if (trimmedCron && trimmedCron.split(/\s+/).length !== 5) ctx.addIssue({
+		code: "custom",
+		path: ["scheduleCron"],
+		message: "validation.scheduleCronInvalid"
+	});
 	if (TEXT_EVAL_TYPES.has(data.evalType)) {
 		if (data.evalType === EvalTypeENUM.TEXT_CLOSE && (!data.expectedText || !data.expectedText.trim())) ctx.addIssue({
 			code: "custom",
@@ -1334,6 +1375,443 @@ function OutputSchemaEditor({ value, onChange, disabled }) {
 		readOnly: disabled
 	});
 }
+// src/components/admin/TestCaseDetail/EditorTab/TriggersSection.tsx
+var CRON_PRESETS = [
+	{
+		labelKey: "editor.triggers.presets.hourly",
+		value: "0 * * * *"
+	},
+	{
+		labelKey: "editor.triggers.presets.every6h",
+		value: "0 */6 * * *"
+	},
+	{
+		labelKey: "editor.triggers.presets.daily",
+		value: "0 6 * * *"
+	},
+	{
+		labelKey: "editor.triggers.presets.weekly",
+		value: "0 6 * * 1"
+	}
+];
+function TriggersSection({ control, register, setValue, errors, testCaseId, hasWebhookToken, nextScheduledRunAt, disabled = false }) {
+	const { t } = useTranslation(EVAL_SVC_I18N_NS);
+	const scheduleEnabled = useWatch({
+		control,
+		name: "scheduleEnabled"
+	});
+	const webhookEnabled = useWatch({
+		control,
+		name: "webhookEnabled"
+	});
+	const enabled = useWatch({
+		control,
+		name: "enabled"
+	});
+	const rotateMutation = useRotateWebhookToken();
+	const revokeMutation = useRevokeWebhookToken();
+	const [revealed, setRevealed] = useState(null);
+	const [tokenError, setTokenError] = useState(null);
+	const [copied, setCopied] = useState(false);
+	const tokenExists = hasWebhookToken || revealed !== null;
+	const handleGenerate = async () => {
+		if (!testCaseId) return;
+		setTokenError(null);
+		setCopied(false);
+		try {
+			const res = await rotateMutation.mutateAsync(testCaseId);
+			setRevealed(res);
+			setValue("webhookEnabled", true, { shouldDirty: false });
+		} catch (err) {
+			setTokenError(parseEvalSvcError(err).message);
+		}
+	};
+	const handleRevoke = async () => {
+		if (!testCaseId) return;
+		setTokenError(null);
+		setCopied(false);
+		try {
+			await revokeMutation.mutateAsync(testCaseId);
+			setRevealed(null);
+			setValue("webhookEnabled", false, { shouldDirty: false });
+		} catch (err) {
+			setTokenError(parseEvalSvcError(err).message);
+		}
+	};
+	const curlSnippet = revealed ? `curl -X POST "<eval-svc-url>${revealed.webhookPath}" \\\n  -H "X-Eval-Webhook-Token: ${revealed.token}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"triggeredBy":"ci"}'` : "";
+	const handleCopy = async () => {
+		if (!curlSnippet) return;
+		try {
+			await navigator.clipboard.writeText(curlSnippet);
+			setCopied(true);
+		} catch {
+			setCopied(false);
+		}
+	};
+	return /* @__PURE__ */ jsxs("section", {
+		className: "space-y-4 rounded-md border border-gray-200 bg-gray-50/50 p-4",
+		"aria-label": t("editor.triggers.heading"),
+		children: [
+			/* @__PURE__ */ jsxs("div", { children: [/* @__PURE__ */ jsx("h3", {
+				className: "text-sm font-medium text-gray-800",
+				children: t("editor.triggers.heading")
+			}), /* @__PURE__ */ jsx("p", {
+				className: "mt-0.5 text-xs text-gray-500",
+				children: t("editor.triggers.subheading")
+			})] }),
+			/* @__PURE__ */ jsxs("div", {
+				className: "space-y-2",
+				children: [/* @__PURE__ */ jsxs("label", {
+					className: "flex items-center gap-2 text-sm text-gray-700",
+					children: [/* @__PURE__ */ jsx("input", {
+						type: "checkbox",
+						disabled,
+						className: "h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500",
+						...register("scheduleEnabled")
+					}), /* @__PURE__ */ jsx("span", { children: t("editor.triggers.scheduleToggle") })]
+				}), scheduleEnabled && /* @__PURE__ */ jsxs("div", {
+					className: "space-y-2 pl-6",
+					children: [
+						/* @__PURE__ */ jsx("div", {
+							className: "flex flex-wrap gap-1.5",
+							children: CRON_PRESETS.map((preset) => /* @__PURE__ */ jsx("button", {
+								type: "button",
+								disabled,
+								onClick: () => setValue("scheduleCron", preset.value, {
+									shouldValidate: true,
+									shouldDirty: true
+								}),
+								className: "cursor-pointer rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 hover:border-blue-400 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50",
+								children: t(preset.labelKey)
+							}, preset.value))
+						}),
+						/* @__PURE__ */ jsxs("label", {
+							className: "block",
+							children: [/* @__PURE__ */ jsx("span", {
+								className: "mb-1 block text-xs font-medium text-gray-600",
+								children: t("editor.triggers.cronLabel")
+							}), /* @__PURE__ */ jsx("input", {
+								type: "text",
+								disabled,
+								placeholder: t("editor.triggers.cronPlaceholder"),
+								className: "block w-full max-w-xs rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500",
+								...register("scheduleCron")
+							})]
+						}),
+						/* @__PURE__ */ jsx("p", {
+							className: "text-xs text-gray-500",
+							children: t("editor.triggers.cronHint")
+						}),
+						/* @__PURE__ */ jsx(FieldError, { message: translateFieldError(t, errors.scheduleCron?.message) }),
+						nextScheduledRunAt && /* @__PURE__ */ jsx("p", {
+							className: "text-xs text-gray-600",
+							children: t("editor.triggers.nextRun", { time: new Date(nextScheduledRunAt).toLocaleString() })
+						}),
+						!enabled && /* @__PURE__ */ jsx("p", {
+							className: "text-xs text-amber-700",
+							children: t("editor.triggers.disabledWarning")
+						})
+					]
+				})]
+			}),
+			/* @__PURE__ */ jsxs("div", {
+				className: "space-y-2 border-t border-gray-200 pt-3",
+				children: [/* @__PURE__ */ jsxs("label", {
+					className: "flex items-center gap-2 text-sm text-gray-700",
+					children: [/* @__PURE__ */ jsx("input", {
+						type: "checkbox",
+						disabled,
+						className: "h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500",
+						...register("webhookEnabled")
+					}), /* @__PURE__ */ jsx("span", { children: t("editor.triggers.webhookToggle") })]
+				}), webhookEnabled && /* @__PURE__ */ jsx("div", {
+					className: "space-y-2 pl-6",
+					children: !testCaseId ? /* @__PURE__ */ jsx("p", {
+						className: "text-xs text-gray-500",
+						children: t("editor.triggers.webhookSaveFirst")
+					}) : /* @__PURE__ */ jsxs(Fragment, { children: [
+						/* @__PURE__ */ jsxs("div", {
+							className: "flex flex-wrap items-center gap-2",
+							children: [
+								/* @__PURE__ */ jsx("span", {
+									className: "text-xs text-gray-600",
+									children: tokenExists ? t("editor.triggers.webhookTokenConfigured") : t("editor.triggers.webhookTokenMissing")
+								}),
+								/* @__PURE__ */ jsx("button", {
+									type: "button",
+									disabled: disabled || rotateMutation.isPending,
+									onClick: () => void handleGenerate(),
+									className: "cursor-pointer rounded border border-gray-300 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50",
+									children: rotateMutation.isPending ? t("editor.triggers.working") : tokenExists ? t("editor.triggers.rotateToken") : t("editor.triggers.generateToken")
+								}),
+								tokenExists && /* @__PURE__ */ jsx("button", {
+									type: "button",
+									disabled: disabled || revokeMutation.isPending,
+									onClick: () => void handleRevoke(),
+									className: "cursor-pointer rounded px-2.5 py-1 text-xs text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50",
+									children: t("editor.triggers.revokeToken")
+								})
+							]
+						}),
+						tokenError && /* @__PURE__ */ jsx("p", {
+							className: "text-xs text-red-600",
+							role: "alert",
+							children: tokenError
+						}),
+						revealed && /* @__PURE__ */ jsxs("div", {
+							className: "space-y-2 rounded-md border border-green-200 bg-green-50 p-3",
+							children: [
+								/* @__PURE__ */ jsx("p", {
+									className: "text-xs font-medium text-green-800",
+									children: t("editor.triggers.oneTimeNotice")
+								}),
+								/* @__PURE__ */ jsxs("div", {
+									className: "flex items-center justify-between gap-2",
+									children: [/* @__PURE__ */ jsx("span", {
+										className: "text-xs font-medium text-gray-700",
+										children: t("editor.triggers.curlLabel")
+									}), /* @__PURE__ */ jsx("button", {
+										type: "button",
+										onClick: () => void handleCopy(),
+										className: "cursor-pointer rounded border border-green-300 bg-white px-2 py-0.5 text-xs text-green-800 hover:bg-green-100",
+										children: copied ? t("editor.triggers.copied") : t("editor.triggers.copy")
+									})]
+								}),
+								/* @__PURE__ */ jsx("pre", {
+									className: "overflow-x-auto rounded border border-green-200 bg-white p-2 text-xs font-mono text-gray-800",
+									children: curlSnippet
+								})
+							]
+						})
+					] })
+				})]
+			})
+		]
+	});
+}
+// src/components/admin/TestCaseDetail/EditorTab/AdvancedJudgeSection.tsx
+var PROVIDERS$1 = [
+	{
+		value: EvalProviderENUM.ANTHROPIC,
+		labelKey: "settings.providers.anthropic"
+	},
+	{
+		value: EvalProviderENUM.OPENAI,
+		labelKey: "settings.providers.openai"
+	},
+	{
+		value: EvalProviderENUM.GEMINI,
+		labelKey: "settings.providers.gemini"
+	},
+	{
+		value: EvalProviderENUM.OLLAMA,
+		labelKey: "settings.providers.ollamaLocal"
+	}
+];
+var CUSTOM_MODEL_SENTINEL$1 = "__custom__";
+function AdvancedJudgeSection({ control, setValue, errors, evalType, disabled = false }) {
+	const { t } = useTranslation(EVAL_SVC_I18N_NS);
+	const { data: settings } = useEvalSettings();
+	const { data: catalog } = useCatalogModels();
+	const judgeModelProvider = useWatch({
+		control,
+		name: "judgeModelProvider"
+	});
+	const judgeModelId = useWatch({
+		control,
+		name: "judgeModelId"
+	});
+	const hasOverride = judgeModelProvider !== null && judgeModelProvider !== void 0 || Boolean(judgeModelId && judgeModelId.trim().length > 0);
+	const [expanded, setExpanded] = useState(hasOverride);
+	const [sawOverride, setSawOverride] = useState(hasOverride);
+	const [useCustomModel, setUseCustomModel] = useState(false);
+	if (hasOverride && !sawOverride) {
+		setSawOverride(true);
+		setExpanded(true);
+	} else if (!hasOverride && sawOverride) setSawOverride(false);
+	const activeProvider = judgeModelProvider ?? settings?.judgeModelProvider ?? EvalProviderENUM.ANTHROPIC;
+	const activeModelId = judgeModelId ?? "";
+	const providerModels = catalog?.providers.find((p) => p.provider === activeProvider)?.models ?? [];
+	const showModelDropdown = providerModels.length > 0 && !useCustomModel;
+	const modelInList = providerModels.some((m) => m.modelId === activeModelId);
+	const handleToggleOverride = (checked) => {
+		if (!checked) {
+			setUseCustomModel(false);
+			setValue("judgeModelProvider", null, {
+				shouldValidate: true,
+				shouldDirty: true
+			});
+			setValue("judgeModelId", null, {
+				shouldValidate: true,
+				shouldDirty: true
+			});
+			return;
+		}
+		const defaultProvider = settings?.judgeModelProvider ?? EvalProviderENUM.ANTHROPIC;
+		const defaultProviderModels = catalog?.providers.find((p) => p.provider === defaultProvider)?.models ?? [];
+		const initialModel = settings?.judgeModelId || defaultProviderModels[0]?.modelId || "";
+		setUseCustomModel(false);
+		setValue("judgeModelProvider", defaultProvider, {
+			shouldValidate: true,
+			shouldDirty: true
+		});
+		setValue("judgeModelId", initialModel, {
+			shouldValidate: true,
+			shouldDirty: true
+		});
+	};
+	const handleProviderChange = (nextProvider) => {
+		setUseCustomModel(false);
+		setValue("judgeModelProvider", nextProvider, {
+			shouldValidate: true,
+			shouldDirty: true
+		});
+		const nextModels = catalog?.providers.find((p) => p.provider === nextProvider)?.models ?? [];
+		if (nextModels.length > 0 && !nextModels.some((m) => m.modelId === activeModelId)) setValue("judgeModelId", nextModels[0].modelId, {
+			shouldValidate: true,
+			shouldDirty: true
+		});
+	};
+	const defaultJudgeSummary = settings ? t("editor.advanced.useDefaultWithModel", {
+		provider: settings.judgeModelProvider,
+		modelId: settings.judgeModelId
+	}) : t("editor.advanced.useDefault");
+	return /* @__PURE__ */ jsxs("section", {
+		className: "rounded-md border border-gray-200 bg-gray-50/50",
+		children: [/* @__PURE__ */ jsx("button", {
+			type: "button",
+			"aria-expanded": expanded,
+			onClick: () => setExpanded((prev) => !prev),
+			className: "flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-500",
+			children: /* @__PURE__ */ jsxs("span", {
+				className: "flex items-center gap-2",
+				children: [
+					/* @__PURE__ */ jsx("span", { children: expanded ? "▾" : "▸" }),
+					/* @__PURE__ */ jsx("span", { children: t("editor.advanced.heading") }),
+					hasOverride && judgeModelProvider && judgeModelId && /* @__PURE__ */ jsxs("span", {
+						className: "rounded-full bg-blue-100 px-2 py-0.5 text-xs font-normal text-blue-700",
+						children: [
+							judgeModelProvider,
+							" / ",
+							judgeModelId
+						]
+					})
+				]
+			})
+		}), expanded && /* @__PURE__ */ jsxs("div", {
+			className: "space-y-4 border-t border-gray-200 px-4 py-4",
+			children: [/* @__PURE__ */ jsxs("div", {
+				className: "space-y-2",
+				children: [
+					/* @__PURE__ */ jsx("span", {
+						className: "block text-xs font-medium text-gray-700",
+						children: t("editor.advanced.judgeOverrideLabel")
+					}),
+					/* @__PURE__ */ jsxs("label", {
+						className: "flex items-center gap-2 text-sm text-gray-700",
+						children: [/* @__PURE__ */ jsx("input", {
+							type: "checkbox",
+							checked: hasOverride,
+							disabled,
+							onChange: (e) => handleToggleOverride(e.target.checked),
+							className: "h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+						}), /* @__PURE__ */ jsx("span", { children: t("editor.advanced.useOverride") })]
+					}),
+					!hasOverride && /* @__PURE__ */ jsx("p", {
+						className: "text-xs text-gray-500",
+						children: defaultJudgeSummary
+					}),
+					evalTypeIsProgrammaticOnly(evalType) && /* @__PURE__ */ jsx("p", {
+						className: "text-xs text-gray-500",
+						children: t("editor.advanced.programmaticNote")
+					})
+				]
+			}), hasOverride && /* @__PURE__ */ jsxs("div", {
+				className: "space-y-3",
+				children: [/* @__PURE__ */ jsxs("label", {
+					className: "block",
+					children: [
+						/* @__PURE__ */ jsx("span", {
+							className: "mb-1 block text-xs font-medium text-gray-600",
+							children: t("settings.judgeProviderLabel")
+						}),
+						/* @__PURE__ */ jsx("select", {
+							value: activeProvider,
+							disabled,
+							onChange: (e) => handleProviderChange(e.target.value),
+							className: "block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-blue-500",
+							children: PROVIDERS$1.map((p) => /* @__PURE__ */ jsx("option", {
+								value: p.value,
+								children: t(p.labelKey)
+							}, p.value))
+						}),
+						/* @__PURE__ */ jsx(FieldError, { message: translateFieldError(t, errors.judgeModelProvider?.message) })
+					]
+				}), /* @__PURE__ */ jsxs("label", {
+					className: "block",
+					children: [
+						/* @__PURE__ */ jsx("span", {
+							className: "mb-1 block text-xs font-medium text-gray-600",
+							children: t("settings.judgeModelLabel")
+						}),
+						showModelDropdown ? /* @__PURE__ */ jsxs("select", {
+							value: activeModelId,
+							disabled,
+							onChange: (e) => {
+								if (e.target.value === CUSTOM_MODEL_SENTINEL$1) setUseCustomModel(true);
+								else setValue("judgeModelId", e.target.value, {
+									shouldValidate: true,
+									shouldDirty: true
+								});
+							},
+							className: "block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500",
+							children: [
+								activeModelId && !modelInList && /* @__PURE__ */ jsx("option", {
+									value: activeModelId,
+									children: activeModelId
+								}),
+								providerModels.map((m) => /* @__PURE__ */ jsx("option", {
+									value: m.modelId,
+									children: m.label && m.label !== m.modelId ? `${m.label} (${m.modelId})` : m.modelId
+								}, m.modelId)),
+								/* @__PURE__ */ jsx("option", {
+									value: CUSTOM_MODEL_SENTINEL$1,
+									children: t("settings.judgeModelCustomOption")
+								})
+							]
+						}) : /* @__PURE__ */ jsxs("div", {
+							className: "flex items-center gap-2",
+							children: [/* @__PURE__ */ jsx("input", {
+								type: "text",
+								value: activeModelId,
+								disabled,
+								onChange: (e) => setValue("judgeModelId", e.target.value, {
+									shouldValidate: true,
+									shouldDirty: true
+								}),
+								placeholder: t("settings.judgeModelPlaceholder"),
+								className: "block flex-1 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
+							}), providerModels.length > 0 && /* @__PURE__ */ jsx("button", {
+								type: "button",
+								disabled,
+								onClick: () => {
+									setUseCustomModel(false);
+									if (!activeModelId.trim()) setValue("judgeModelId", providerModels[0].modelId, {
+										shouldValidate: true,
+										shouldDirty: true
+									});
+								},
+								className: "cursor-pointer whitespace-nowrap rounded border border-gray-300 bg-white px-3 py-2 text-xs text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-blue-500",
+								children: t("settings.judgeModelUseDropdown")
+							})]
+						}),
+						/* @__PURE__ */ jsx(FieldError, { message: translateFieldError(t, errors.judgeModelId?.message) })
+					]
+				})]
+			})]
+		})]
+	});
+}
 // src/components/admin/TestCaseDetail/EditorTab/EvalPromptField.tsx
 function EvalPromptField({ register, errors, evalType, disabled }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
@@ -1671,6 +2149,11 @@ var DEFAULT_VALUES = {
 	outputSchema: null,
 	outputSample: null,
 	outputEnforcement: EvalOutputEnforcementENUM.NONE,
+	judgeModelProvider: null,
+	judgeModelId: null,
+	scheduleEnabled: false,
+	scheduleCron: null,
+	webhookEnabled: false,
 	expectedJson: null,
 	expectedText: null,
 	evalPrompt: null,
@@ -1694,6 +2177,9 @@ var FIELD_ERROR_RENDERED = /* @__PURE__ */ new Set([
 	"userPrompt",
 	"outputSchema",
 	"outputSample",
+	"judgeModelProvider",
+	"judgeModelId",
+	"scheduleCron",
 	"expectedJson",
 	"expectedText",
 	"evalPrompt",
@@ -1725,6 +2211,11 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 				outputSchema: existing.outputSchema ?? null,
 				outputSample: existing.outputSample ?? null,
 				outputEnforcement: existing.outputEnforcement ?? EvalOutputEnforcementENUM.NONE,
+				judgeModelProvider: existing.judgeModelProvider ?? null,
+				judgeModelId: existing.judgeModelId ?? null,
+				scheduleEnabled: existing.scheduleEnabled ?? false,
+				scheduleCron: existing.scheduleCron ?? null,
+				webhookEnabled: existing.webhookEnabled ?? false,
 				expectedJson: existing.expectedJson ?? null,
 				expectedText: existing.expectedText ?? null,
 				evalPrompt: existing.evalPrompt ?? null,
@@ -1802,6 +2293,11 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 			outputSchema: normalizedSchema,
 			outputSample: normalizedSample,
 			outputEnforcement: data.outputEnforcement,
+			judgeModelProvider: data.judgeModelProvider ?? null,
+			judgeModelId: data.judgeModelId?.trim() ? data.judgeModelId.trim() : null,
+			scheduleEnabled: data.scheduleEnabled,
+			scheduleCron: data.scheduleCron?.trim() ? data.scheduleCron.trim() : null,
+			webhookEnabled: data.webhookEnabled,
 			evalPrompt: evalTypeShowsEvalPrompt(data.evalType) && data.evalPrompt?.trim() ? data.evalPrompt : null,
 			expectedJson: isText ? null : data.expectedJson,
 			expectedText: data.evalType === EvalTypeENUM.TEXT_CLOSE ? data.expectedText : null
@@ -1816,6 +2312,9 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 			outputFormat: dto.outputFormat ?? void 0,
 			outputSchema: dto.outputSchema ?? void 0,
 			outputSample: dto.outputSample ?? void 0,
+			judgeModelProvider: dto.judgeModelProvider ?? void 0,
+			judgeModelId: dto.judgeModelId ?? void 0,
+			scheduleCron: dto.scheduleCron ?? void 0,
 			evalPrompt: dto.evalPrompt ?? void 0,
 			expectedJson: dto.expectedJson ?? void 0,
 			expectedText: dto.expectedText ?? void 0
@@ -2157,6 +2656,23 @@ function TestCaseEditor({ testCaseId, mode, onSaveAndRun, onCancel, onCloneSucce
 					className: "text-sm text-gray-700",
 					children: t("editor.labels.enabled")
 				})]
+			}),
+			/* @__PURE__ */ jsx(TriggersSection, {
+				control,
+				register,
+				setValue,
+				errors,
+				testCaseId: effectiveId,
+				hasWebhookToken: Boolean(existing?.hasWebhookToken),
+				nextScheduledRunAt: existing?.nextScheduledRunAt ?? null,
+				disabled: isBusy
+			}),
+			/* @__PURE__ */ jsx(AdvancedJudgeSection, {
+				control,
+				setValue,
+				errors,
+				evalType,
+				disabled: isBusy
 			}),
 			globalError && /* @__PURE__ */ jsx("div", {
 				"data-testid": "global-error",
@@ -2937,7 +3453,7 @@ function RunResultsView({ runId, testCaseId, onRerunAll }) {
 					cell: row.cell,
 					expectedJson,
 					evalType,
-					judgeModel: settings?.judgeModelId
+					judgeModel: run.testCaseSnapshot?.judge?.modelId ?? settings?.judgeModelId
 				}, row.cell.id) : /* @__PURE__ */ jsx(PlaceholderModelRow, {
 					runId,
 					provider: row.provider,
@@ -4242,6 +4758,10 @@ var STATUS_COLORS = {
 	[EvalRunStatusENUM.COMPLETED]: "bg-green-100 text-green-700",
 	[EvalRunStatusENUM.FAILED]: "bg-red-100 text-red-700"
 };
+var TRIGGER_KIND_LABEL_KEYS = {
+	[EvalRunKindENUM.SCHEDULED]: "history.kindLabels.SCHEDULED",
+	[EvalRunKindENUM.WEBHOOK]: "history.kindLabels.WEBHOOK"
+};
 function formatRelativeTime(dateStr, opts) {
 	if (!dateStr) return {
 		relative: "—",
@@ -4274,6 +4794,7 @@ function RunRow({ run, onClick, dateFnsLocale, intlLocale, t }) {
 	});
 	const statusLabel = t(`history.statusLabels.${run.status}`, { defaultValue: run.status });
 	const statusColor = STATUS_COLORS[run.status] ?? "bg-gray-100 text-gray-500";
+	const triggerKindKey = TRIGGER_KIND_LABEL_KEYS[run.kind];
 	function handleKeyDown(e) {
 		if (e.key === "Enter" || e.key === " ") {
 			e.preventDefault();
@@ -4298,9 +4819,15 @@ function RunRow({ run, onClick, dateFnsLocale, intlLocale, t }) {
 			}),
 			/* @__PURE__ */ jsx("td", {
 				className: "px-4 py-3",
-				children: /* @__PURE__ */ jsx("span", {
-					className: `inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${statusColor}`,
-					children: statusLabel
+				children: /* @__PURE__ */ jsxs("div", {
+					className: "flex items-center gap-1.5",
+					children: [/* @__PURE__ */ jsx("span", {
+						className: `inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${statusColor}`,
+						children: statusLabel
+					}), triggerKindKey && /* @__PURE__ */ jsx("span", {
+						className: "inline-flex items-center rounded-full bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-700 ring-1 ring-inset ring-purple-200",
+						children: t(triggerKindKey)
+					})]
 				})
 			}),
 			/* @__PURE__ */ jsxs("td", {
@@ -4572,7 +5099,7 @@ function TestCaseDetailPage({ testCaseId, mode = "edit", onDirtyChange }) {
 				]
 			}),
 			/* @__PURE__ */ jsxs("div", {
-				className: "flex-1 overflow-auto",
+				className: "flex-1 overflow-auto p-6",
 				children: [
 					/* @__PURE__ */ jsx("div", {
 						id: "panel-editor",
@@ -4658,6 +5185,7 @@ var PROVIDERS = [
 	}
 ];
 var CLEAR_SENTINEL = Symbol("clear-key");
+var CUSTOM_MODEL_SENTINEL = "__custom__";
 var IDLE_TEST_STATE = { status: "idle" };
 function createInitialTestStates() {
 	return {
@@ -4670,10 +5198,12 @@ function createInitialTestStates() {
 function SettingsPage() {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	const { data, isLoading, isError, refetch } = useEvalSettings();
+	const { data: catalog } = useCatalogModels();
 	const mutation = useUpdateEvalSettings();
 	const testMutation = useTestProviderKey();
 	const [judgeProvider, setJudgeProvider] = useState(EvalProviderENUM.ANTHROPIC);
 	const [judgeModelId, setJudgeModelId] = useState("");
+	const [useCustomJudgeModel, setUseCustomJudgeModel] = useState(false);
 	const [ollamaBaseUrl, setOllamaBaseUrl] = useState("");
 	const [anthropicKey, setAnthropicKey] = useState({ pending: null });
 	const [openaiKey, setOpenaiKey] = useState({ pending: null });
@@ -4736,6 +5266,9 @@ function SettingsPage() {
 		})]
 	});
 	const judgeModelValid = judgeModelId.trim().length > 0;
+	const providerModels = catalog?.providers.find((p) => p.provider === judgeProvider)?.models ?? [];
+	const showModelDropdown = providerModels.length > 0 && !useCustomJudgeModel;
+	const judgeModelInList = providerModels.some((m) => m.modelId === judgeModelId);
 	const buildPatch = () => {
 		const patch = {};
 		if (judgeProvider !== data.judgeModelProvider) patch.judgeModelProvider = judgeProvider;
@@ -4799,7 +5332,13 @@ function SettingsPage() {
 									children: t("settings.judgeProviderLabel")
 								}), /* @__PURE__ */ jsx("select", {
 									value: judgeProvider,
-									onChange: (e) => setJudgeProvider(e.target.value),
+									onChange: (e) => {
+										const nextProvider = e.target.value;
+										setJudgeProvider(nextProvider);
+										setUseCustomJudgeModel(false);
+										const nextModels = catalog?.providers.find((p) => p.provider === nextProvider)?.models ?? [];
+										if (nextModels.length > 0 && !nextModels.some((m) => m.modelId === judgeModelId)) setJudgeModelId(nextModels[0].modelId);
+									},
 									className: "block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-blue-500",
 									children: PROVIDERS.map((p) => /* @__PURE__ */ jsx("option", {
 										value: p.value,
@@ -4813,14 +5352,48 @@ function SettingsPage() {
 										className: "block text-xs font-medium text-gray-600 mb-1",
 										children: t("settings.judgeModelLabel")
 									}),
-									/* @__PURE__ */ jsx("input", {
-										type: "text",
+									showModelDropdown ? /* @__PURE__ */ jsxs("select", {
 										value: judgeModelId,
-										onChange: (e) => setJudgeModelId(e.target.value),
-										placeholder: t("settings.judgeModelPlaceholder"),
+										onChange: (e) => {
+											if (e.target.value === CUSTOM_MODEL_SENTINEL) setUseCustomJudgeModel(true);
+											else setJudgeModelId(e.target.value);
+										},
 										"aria-invalid": !judgeModelValid,
 										"aria-describedby": !judgeModelValid ? "judge-model-error" : void 0,
-										className: "block w-full rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
+										className: "block w-full rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500",
+										children: [
+											judgeModelId && !judgeModelInList && /* @__PURE__ */ jsx("option", {
+												value: judgeModelId,
+												children: judgeModelId
+											}),
+											providerModels.map((m) => /* @__PURE__ */ jsx("option", {
+												value: m.modelId,
+												children: m.label && m.label !== m.modelId ? `${m.label} (${m.modelId})` : m.modelId
+											}, m.modelId)),
+											/* @__PURE__ */ jsx("option", {
+												value: CUSTOM_MODEL_SENTINEL,
+												children: t("settings.judgeModelCustomOption")
+											})
+										]
+									}) : /* @__PURE__ */ jsxs("div", {
+										className: "flex items-center gap-2",
+										children: [/* @__PURE__ */ jsx("input", {
+											type: "text",
+											value: judgeModelId,
+											onChange: (e) => setJudgeModelId(e.target.value),
+											placeholder: t("settings.judgeModelPlaceholder"),
+											"aria-invalid": !judgeModelValid,
+											"aria-describedby": !judgeModelValid ? "judge-model-error" : void 0,
+											className: "block flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
+										}), providerModels.length > 0 && /* @__PURE__ */ jsx("button", {
+											type: "button",
+											onClick: () => {
+												setUseCustomJudgeModel(false);
+												if (!judgeModelId.trim()) setJudgeModelId(providerModels[0].modelId);
+											},
+											className: "cursor-pointer whitespace-nowrap rounded border border-gray-300 px-3 py-2 text-xs text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-blue-500",
+											children: t("settings.judgeModelUseDropdown")
+										})]
 									}),
 									!judgeModelValid && /* @__PURE__ */ jsx("span", {
 										id: "judge-model-error",
@@ -5152,6 +5725,6 @@ function EvalAdminConsole(props) {
 }
 // src/index.ts
 var evalSvcUiVersion = "0.1.93";
-export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRefreshOllamaModels, useRerunCell, useRerunRun, useRun, useRunCells, useRunEventsSse, useRunHistory, useTestCase, useTestCases, useTestProviderKey, useUpdateEvalSettings, useUpdateTestCase };
+export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRefreshOllamaModels, useRerunCell, useRerunRun, useRevokeWebhookToken, useRotateWebhookToken, useRun, useRunCells, useRunEventsSse, useRunHistory, useTestCase, useTestCases, useTestProviderKey, useUpdateEvalSettings, useUpdateTestCase };
 
 //# sourceMappingURL=index.js.map

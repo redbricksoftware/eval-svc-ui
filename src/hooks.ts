@@ -36,3 +36,7 @@ export {
   useUpdateEvalSettings,
   useTestProviderKey,
 } from './hooks/useEvalSettings';
+export {
+  useRotateWebhookToken,
+  useRevokeWebhookToken,
+} from './hooks/useWebhookToken';

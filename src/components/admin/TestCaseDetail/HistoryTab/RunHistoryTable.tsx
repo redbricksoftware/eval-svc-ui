@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useRunHistory } from '../../../../hooks/useRunHistory';
 import type { RunDTO } from '@redbricksoftware/eval-svc-sdk/types';
-import { EvalRunStatusENUM } from '@redbricksoftware/eval-svc-sdk/types';
+import { EvalRunKindENUM, EvalRunStatusENUM } from '@redbricksoftware/eval-svc-sdk/types';
 import { formatDistanceToNow, type Locale } from 'date-fns';
 import { useEvalSvc } from '../../../../provider/evalSvcContext';
 import { formatCostUsd } from '../../../../format';
@@ -15,6 +15,11 @@ const STATUS_COLORS: Record<string, string> = {
   [EvalRunStatusENUM.RUNNING]: 'bg-blue-100 text-blue-700',
   [EvalRunStatusENUM.COMPLETED]: 'bg-green-100 text-green-700',
   [EvalRunStatusENUM.FAILED]: 'bg-red-100 text-red-700',
+};
+
+const TRIGGER_KIND_LABEL_KEYS: Partial<Record<EvalRunKindENUM, string>> = {
+  [EvalRunKindENUM.SCHEDULED]: 'history.kindLabels.SCHEDULED',
+  [EvalRunKindENUM.WEBHOOK]: 'history.kindLabels.WEBHOOK',
 };
 
 function formatRelativeTime(
@@ -57,6 +62,7 @@ function RunRow({ run, onClick, dateFnsLocale, intlLocale, t }: RunRowProps) {
   });
   const statusLabel = t(`history.statusLabels.${run.status}`, { defaultValue: run.status });
   const statusColor = STATUS_COLORS[run.status] ?? 'bg-gray-100 text-gray-500';
+  const triggerKindKey = TRIGGER_KIND_LABEL_KEYS[run.kind];
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTableRowElement>) {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -79,11 +85,18 @@ function RunRow({ run, onClick, dateFnsLocale, intlLocale, t }: RunRowProps) {
         </time>
       </td>
       <td className="px-4 py-3">
-        <span
-          className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${statusColor}`}
-        >
-          {statusLabel}
-        </span>
+        <div className="flex items-center gap-1.5">
+          <span
+            className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${statusColor}`}
+          >
+            {statusLabel}
+          </span>
+          {triggerKindKey && (
+            <span className="inline-flex items-center rounded-full bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-700 ring-1 ring-inset ring-purple-200">
+              {t(triggerKindKey)}
+            </span>
+          )}
+        </div>
       </td>
       <td className="px-4 py-3 text-sm tabular-nums">
         <span className="text-green-700 font-medium">{run.passedCells}</span>

@@ -26,6 +26,8 @@ import { EvalTypePicker } from './EvalTypePicker';
 import { ExpectedJsonField } from './ExpectedJsonField';
 import { ExpectedTextField } from './ExpectedTextField';
 import { OutputContractSection } from './OutputContractSection';
+import { TriggersSection } from './TriggersSection';
+import { AdvancedJudgeSection } from './AdvancedJudgeSection';
 import { EvalPromptField } from './EvalPromptField';
 import { ModelsPicker } from './ModelsPicker';
 import { InputDataField } from './InputDataField';
@@ -44,6 +46,11 @@ const DEFAULT_VALUES: Partial<TestCaseEditForm> = {
   outputSchema: null,
   outputSample: null,
   outputEnforcement: EvalOutputEnforcementENUM.NONE,
+  judgeModelProvider: null,
+  judgeModelId: null,
+  scheduleEnabled: false,
+  scheduleCron: null,
+  webhookEnabled: false,
   expectedJson: null,
   expectedText: null,
   evalPrompt: null,
@@ -68,6 +75,9 @@ const FIELD_ERROR_RENDERED: ReadonlySet<string> = new Set<keyof TestCaseEditForm
   'userPrompt',
   'outputSchema',
   'outputSample',
+  'judgeModelProvider',
+  'judgeModelId',
+  'scheduleCron',
   'expectedJson',
   'expectedText',
   'evalPrompt',
@@ -158,6 +168,11 @@ export function TestCaseEditor({
         outputSchema: existing.outputSchema ?? null,
         outputSample: existing.outputSample ?? null,
         outputEnforcement: existing.outputEnforcement ?? EvalOutputEnforcementENUM.NONE,
+        judgeModelProvider: existing.judgeModelProvider ?? null,
+        judgeModelId: existing.judgeModelId ?? null,
+        scheduleEnabled: existing.scheduleEnabled ?? false,
+        scheduleCron: existing.scheduleCron ?? null,
+        webhookEnabled: existing.webhookEnabled ?? false,
         expectedJson: existing.expectedJson ?? null,
         expectedText: existing.expectedText ?? null,
         evalPrompt: existing.evalPrompt ?? null,
@@ -271,6 +286,11 @@ export function TestCaseEditor({
       outputSchema: normalizedSchema,
       outputSample: normalizedSample,
       outputEnforcement: data.outputEnforcement,
+      judgeModelProvider: data.judgeModelProvider ?? null,
+      judgeModelId: data.judgeModelId?.trim() ? data.judgeModelId.trim() : null,
+      scheduleEnabled: data.scheduleEnabled,
+      scheduleCron: data.scheduleCron?.trim() ? data.scheduleCron.trim() : null,
+      webhookEnabled: data.webhookEnabled,
       evalPrompt: evalTypeShowsEvalPrompt(data.evalType) && data.evalPrompt?.trim() ? data.evalPrompt : null,
       expectedJson: isText ? null : data.expectedJson,
       expectedText: data.evalType === EvalTypeENUM.TEXT_CLOSE ? data.expectedText : null,
@@ -286,6 +306,9 @@ export function TestCaseEditor({
       outputFormat: dto.outputFormat ?? undefined,
       outputSchema: dto.outputSchema ?? undefined,
       outputSample: dto.outputSample ?? undefined,
+      judgeModelProvider: dto.judgeModelProvider ?? undefined,
+      judgeModelId: dto.judgeModelId ?? undefined,
+      scheduleCron: dto.scheduleCron ?? undefined,
       evalPrompt: dto.evalPrompt ?? undefined,
       expectedJson: dto.expectedJson ?? undefined,
       expectedText: dto.expectedText ?? undefined,
@@ -654,6 +677,27 @@ export function TestCaseEditor({
           {t('editor.labels.enabled')}
         </label>
       </div>
+
+      {/* Triggers: cron timer + webhook */}
+      <TriggersSection
+        control={control}
+        register={register}
+        setValue={setValue}
+        errors={errors}
+        testCaseId={effectiveId}
+        hasWebhookToken={Boolean(existing?.hasWebhookToken)}
+        nextScheduledRunAt={existing?.nextScheduledRunAt ?? null}
+        disabled={isBusy}
+      />
+
+      {/* Advanced: per-test-case judge override */}
+      <AdvancedJudgeSection
+        control={control}
+        setValue={setValue}
+        errors={errors}
+        evalType={evalType}
+        disabled={isBusy}
+      />
 
       {/* Global error */}
       {globalError && (

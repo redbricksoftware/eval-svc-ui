@@ -23,6 +23,11 @@ export declare const testCaseEditSchema: z.ZodObject<{
     outputSchema: z.ZodDefault<z.ZodNullable<z.ZodUnknown>>;
     outputSample: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     outputEnforcement: z.ZodDefault<z.ZodEnum<typeof EvalOutputEnforcementENUM>>;
+    judgeModelProvider: z.ZodDefault<z.ZodNullable<z.ZodEnum<typeof EvalProviderENUM>>>;
+    judgeModelId: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    scheduleEnabled: z.ZodDefault<z.ZodBoolean>;
+    scheduleCron: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    webhookEnabled: z.ZodDefault<z.ZodBoolean>;
     expectedJson: z.ZodDefault<z.ZodNullable<z.ZodUnknown>>;
     expectedText: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     evalPrompt: z.ZodDefault<z.ZodNullable<z.ZodString>>;
