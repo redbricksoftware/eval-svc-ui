@@ -18,4 +18,8 @@ export { HistoryTab } from './components/admin/TestCaseDetail/HistoryTab';
 export { testCaseEditSchema, evalTypeRequiresJudge, evalTypeRequiresExpectedJson, evalTypeIsProgrammaticOnly, } from './components/admin/TestCaseDetail/EditorTab/test-case-zod-schema';
 export type { TestCaseEditForm } from './components/admin/TestCaseDetail/EditorTab/test-case-zod-schema';
 export { SettingsPage } from './components/admin/Settings/SettingsPage';
+export { EvalSetupWizard } from './components/admin/SetupWizard/EvalSetupWizard';
+export type { EvalSetupWizardProps } from './components/admin/SetupWizard/EvalSetupWizard';
+export { SuitesPage } from './components/admin/Suites/SuitesPage';
+export { ApiKeysPage } from './components/admin/ApiKeys/ApiKeysPage';
 //# sourceMappingURL=index.d.ts.map

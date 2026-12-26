@@ -13,7 +13,10 @@ export declare const EVAL_SVC_I18N_NS = "evalSvc";
 export declare const evalSvcEnResources: {
     console: {
         tabs: {
+            wizard: string;
             testCases: string;
+            suites: string;
+            apiKeys: string;
             settings: string;
         };
         navAriaLabel: string;
@@ -475,6 +478,116 @@ export declare const evalSvcEnResources: {
     errorBoundary: {
         heading: string;
         reset: string;
+    };
+    wizard: {
+        title: string;
+        subtitle: string;
+        stepsNavAria: string;
+        steps: {
+            providers: string;
+            firstEval: string;
+            review: string;
+        };
+        back: string;
+        next: string;
+        applyAndRun: string;
+        applying: string;
+        readyBadge: string;
+        needsKeyBadge: string;
+        optionalTagLabel: string;
+        optionalTagPlaceholder: string;
+        templateLabel: string;
+        templates: {
+            exact: string;
+            rubric: string;
+            schema: string;
+        };
+        providerKeyPlaceholder: string;
+        testConnection: string;
+        testing: string;
+        judgeSectionTitle: string;
+        judgeProviderLabel: string;
+        judgeModelLabel: string;
+        evalNameLabel: string;
+        evalSystemPromptLabel: string;
+        evalUserPromptLabel: string;
+        evalPromptLabel: string;
+        evalExpectedJsonLabel: string;
+        modelsLabel: string;
+        reviewSettingsSaving: string;
+        reviewSettingsReusing: string;
+        reviewTestCaseTitle: string;
+        reviewSuiteTag: string;
+        reviewNoSuiteTag: string;
+        reviewModelsCount: string;
+        errors: {
+            judgeModelRequired: string;
+            nameRequired: string;
+            promptsRequired: string;
+            modelsRequired: string;
+            expectedJsonInvalid: string;
+            applyFailed: string;
+        };
+    };
+    suites: {
+        title: string;
+        subtitle: string;
+        tagInputLabel: string;
+        tagInputPlaceholder: string;
+        loadSummary: string;
+        discoveredTags: string;
+        noTags: string;
+        loading: string;
+        error: string;
+        emptySummary: string;
+        stats: {
+            testCases: string;
+            latestRuns: string;
+        };
+        columns: {
+            model: string;
+            cells: string;
+            passRate: string;
+            errorRate: string;
+            avgLatency: string;
+            totalCost: string;
+        };
+    };
+    apiKeys: {
+        title: string;
+        subtitle: string;
+        nameLabel: string;
+        namePlaceholder: string;
+        roleLabel: string;
+        roles: {
+            viewer: string;
+            operator: string;
+            admin: string;
+        };
+        scopesLabel: string;
+        issueButton: string;
+        issuing: string;
+        oneTimeTitle: string;
+        copy: string;
+        copied: string;
+        done: string;
+        copyFailed: string;
+        loading: string;
+        loadError: string;
+        empty: string;
+        revoke: string;
+        revoked: string;
+        active: string;
+        columns: {
+            prefix: string;
+            name: string;
+            role: string;
+            scopes: string;
+            lastUsed: string;
+            status: string;
+            actions: string;
+        };
+        neverUsed: string;
     };
 };
 /**

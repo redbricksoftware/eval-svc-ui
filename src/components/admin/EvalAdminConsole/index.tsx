@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Routes,
   Route,
+  Navigate,
   useParams,
   useNavigate,
   useLocation,
@@ -15,6 +16,9 @@ import { EVAL_SVC_I18N_NS } from '../../../i18n';
 import { TestCasesListPage } from '../TestCases/TestCasesListPage';
 import { TestCaseDetailPage } from '../TestCaseDetail/TestCaseDetailPage';
 import { SettingsPage } from '../Settings/SettingsPage';
+import { EvalSetupWizard } from '../SetupWizard/EvalSetupWizard';
+import { SuitesPage } from '../Suites/SuitesPage';
+import { ApiKeysPage } from '../ApiKeys/ApiKeysPage';
 
 export interface EvalAdminConsoleProps {
   /**
@@ -42,12 +46,15 @@ function EvalAdminConsoleInner({ requirePermission }: EvalAdminConsoleProps) {
   }
 
   return (
-    <div className="flex flex-col h-full min-h-0">
+    <div className="evalui-console flex flex-col h-full min-h-0">
       <TopNav confirmBeforeLeaving={editorDirty} />
 
       <div className="flex-1 overflow-auto">
         <Routes>
           <Route index element={<TestCasesListPage />} />
+          <Route path="wizard" element={<WizardWrapper />} />
+          <Route path="suites" element={<SuitesPage />} />
+          <Route path="api-keys" element={<ApiKeysPage />} />
           <Route
             path="new"
             element={
@@ -60,31 +67,43 @@ function EvalAdminConsoleInner({ requirePermission }: EvalAdminConsoleProps) {
           />
           <Route path="settings" element={<SettingsPage />} />
           <Route path=":id" element={<DetailPageWrapper onDirtyChange={setEditorDirty} />} />
+          <Route path="*" element={<Navigate to="." replace />} />
         </Routes>
       </div>
     </div>
   );
 }
 
-function TopNav({ confirmBeforeLeaving }: { confirmBeforeLeaving: boolean }) {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const { t } = useTranslation(EVAL_SVC_I18N_NS);
-  // EvalAdminConsole is mounted at an arbitrary base path by the consumer
-  // (e.g. `/admin/eval/*`). To recover the mount base WITHOUT assuming detail
-  // ids are UUID-shaped (the previous regex-strip approach), strip the splat
-  // tail (`params['*']`) — react-router gives us exactly the part of the URL
-  // BELOW this route, so removing it leaves the mount base for any id shape.
+function useMountBase(): { base: string; splat: string } {
   const params = useParams();
+  const location = useLocation();
   const splat = params['*'] ?? '';
   const fullPath = location.pathname;
   const base = splat && fullPath.endsWith(splat)
     ? fullPath.slice(0, fullPath.length - splat.length).replace(/\/$/, '')
     : fullPath.replace(/\/$/, '');
+  return { base, splat };
+}
+
+function WizardWrapper() {
+  const { base } = useMountBase();
+  return <EvalSetupWizard basePath={base} />;
+}
+
+function TopNav({ confirmBeforeLeaving }: { confirmBeforeLeaving: boolean }) {
+  const navigate = useNavigate();
+  const { t } = useTranslation(EVAL_SVC_I18N_NS);
+  const { base, splat } = useMountBase();
   const indexPath = base || '/';
+  const wizardPath = `${base}/wizard`;
+  const suitesPath = `${base}/suites`;
+  const apiKeysPath = `${base}/api-keys`;
   const settingsPath = `${base}/settings`;
-  // Active when the splat (the part below the mount) is the settings subroute.
+  const isWizard = splat === 'wizard' || splat.startsWith('wizard/');
+  const isSuites = splat === 'suites' || splat.startsWith('suites/');
+  const isApiKeys = splat === 'api-keys' || splat.startsWith('api-keys/');
   const isSettings = splat === 'settings' || splat.startsWith('settings/');
+  const isTestCases = !isWizard && !isSuites && !isApiKeys && !isSettings;
 
   // Nav target held back while the discard prompt is open.
   const [pendingPath, setPendingPath] = React.useState<string | null>(null);
@@ -107,10 +126,19 @@ function TopNav({ confirmBeforeLeaving }: { confirmBeforeLeaving: boolean }) {
   return (
     <nav
       aria-label={t('console.navAriaLabel')}
-      className="flex items-center border-b border-gray-200 px-4 bg-white"
+      className="flex flex-wrap items-center border-b border-gray-200 px-4 bg-white"
     >
-      <TopNavLink active={!isSettings} onClick={() => go(indexPath)}>
+      <TopNavLink active={isWizard} onClick={() => go(wizardPath)}>
+        {t('console.tabs.wizard')}
+      </TopNavLink>
+      <TopNavLink active={isTestCases} onClick={() => go(indexPath)}>
         {t('console.tabs.testCases')}
+      </TopNavLink>
+      <TopNavLink active={isSuites} onClick={() => go(suitesPath)}>
+        {t('console.tabs.suites')}
+      </TopNavLink>
+      <TopNavLink active={isApiKeys} onClick={() => go(apiKeysPath)}>
+        {t('console.tabs.apiKeys')}
       </TopNavLink>
       <TopNavLink active={isSettings} onClick={() => go(settingsPath)}>
         {t('console.tabs.settings')}

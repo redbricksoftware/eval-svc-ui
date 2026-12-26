@@ -1,7 +1,10 @@
 {
   "console": {
     "tabs": {
+      "wizard": "Setup Wizard",
       "testCases": "Test Cases",
+      "suites": "Suites",
+      "apiKeys": "API Keys",
       "settings": "Settings"
     },
     "navAriaLabel": "Eval admin navigation"
@@ -463,5 +466,115 @@
   "errorBoundary": {
     "heading": "Eval admin failed to render — refresh to try again.",
     "reset": "Reset"
+  },
+  "wizard": {
+    "title": "Eval Setup Wizard",
+    "subtitle": "Configure AI providers, pick a default judge model, and run your first evaluation in minutes.",
+    "stepsNavAria": "Eval setup wizard steps",
+    "steps": {
+      "providers": "Providers & Judge",
+      "firstEval": "First Evaluation",
+      "review": "Review & Run"
+    },
+    "back": "Back",
+    "next": "Next",
+    "applyAndRun": "Apply & Run",
+    "applying": "Applying & starting run…",
+    "readyBadge": "Ready",
+    "needsKeyBadge": "Needs API key",
+    "optionalTagLabel": "Suite tag (optional)",
+    "optionalTagPlaceholder": "e.g. smoke",
+    "templateLabel": "Quick-start template",
+    "templates": {
+      "exact": "Exact Answer (JSON Exact)",
+      "rubric": "Quality Rubric (LLM Judge)",
+      "schema": "JSON Schema Only"
+    },
+    "providerKeyPlaceholder": "Paste API key (optional if already stored)",
+    "testConnection": "Test connection",
+    "testing": "Testing…",
+    "judgeSectionTitle": "Default Judge Model",
+    "judgeProviderLabel": "Judge provider",
+    "judgeModelLabel": "Judge model",
+    "evalNameLabel": "Test case name",
+    "evalSystemPromptLabel": "System prompt",
+    "evalUserPromptLabel": "User prompt",
+    "evalPromptLabel": "Rubric / eval criteria",
+    "evalExpectedJsonLabel": "Expected JSON",
+    "modelsLabel": "Models to compare",
+    "reviewSettingsSaving": "Settings changes will be saved",
+    "reviewSettingsReusing": "Existing provider & judge settings will be reused",
+    "reviewTestCaseTitle": "First test case",
+    "reviewSuiteTag": "Suite tag: {{tag}}",
+    "reviewNoSuiteTag": "No suite tag",
+    "reviewModelsCount": "{{count}} model(s) selected",
+    "errors": {
+      "judgeModelRequired": "Choose or enter a judge model ID.",
+      "nameRequired": "Enter a test case name.",
+      "promptsRequired": "System prompt and user prompt are required.",
+      "modelsRequired": "Select at least one model to compare.",
+      "expectedJsonInvalid": "Expected JSON must be valid JSON.",
+      "applyFailed": "Couldn't complete setup. Please review the error and retry."
+    }
+  },
+  "suites": {
+    "title": "Suites",
+    "subtitle": "Tag-based evaluation suites summarizing pass rate, error rate, latency, and cost across latest runs.",
+    "tagInputLabel": "Suite tag",
+    "tagInputPlaceholder": "Enter a tag (e.g. smoke)",
+    "loadSummary": "Load summary",
+    "discoveredTags": "Tags from your test cases",
+    "noTags": "No tagged test cases yet. Add a tag to any test case or type one above.",
+    "loading": "Loading suite summary…",
+    "error": "Couldn't load suite summary.",
+    "emptySummary": "No runs found for tag \"{{tag}}\" yet.",
+    "stats": {
+      "testCases": "Test cases",
+      "latestRuns": "Latest runs"
+    },
+    "columns": {
+      "model": "Model",
+      "cells": "Cells (Pass / Fail / Err)",
+      "passRate": "Pass rate",
+      "errorRate": "Error rate",
+      "avgLatency": "Avg latency",
+      "totalCost": "Total cost"
+    }
+  },
+  "apiKeys": {
+    "title": "MCP API Keys",
+    "subtitle": "Issue role-scoped API keys for CI, automation, and external MCP clients. Plaintext secrets are shown once.",
+    "nameLabel": "Key name",
+    "namePlaceholder": "e.g. ci-eval-runner",
+    "roleLabel": "Role",
+    "roles": {
+      "viewer": "Viewer (read-only)",
+      "operator": "Operator (read & run)",
+      "admin": "Admin (full access)"
+    },
+    "scopesLabel": "Optional explicit scopes (leave blank for role defaults)",
+    "issueButton": "Issue API key",
+    "issuing": "Issuing…",
+    "oneTimeTitle": "Copy this API key now — it will not be shown again.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "done": "Done",
+    "copyFailed": "Couldn't copy to clipboard.",
+    "loading": "Loading API keys…",
+    "loadError": "Couldn't load API keys.",
+    "empty": "No API keys issued yet.",
+    "revoke": "Revoke",
+    "revoked": "Revoked",
+    "active": "Active",
+    "columns": {
+      "prefix": "Prefix",
+      "name": "Name",
+      "role": "Role",
+      "scopes": "Scopes",
+      "lastUsed": "Last used",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "neverUsed": "Never"
   }
 }

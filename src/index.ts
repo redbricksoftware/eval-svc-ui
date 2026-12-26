@@ -53,3 +53,9 @@ export type { TestCaseEditForm } from './components/admin/TestCaseDetail/EditorT
 
 // Settings
 export { SettingsPage } from './components/admin/Settings/SettingsPage';
+
+// Setup Wizard, Suites & API Keys
+export { EvalSetupWizard } from './components/admin/SetupWizard/EvalSetupWizard';
+export type { EvalSetupWizardProps } from './components/admin/SetupWizard/EvalSetupWizard';
+export { SuitesPage } from './components/admin/Suites/SuitesPage';
+export { ApiKeysPage } from './components/admin/ApiKeys/ApiKeysPage';

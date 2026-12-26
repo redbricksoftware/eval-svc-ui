@@ -17,4 +17,11 @@ export const cacheKeys = {
   },
   catalog: { models: ['evalSvc', 'catalog', 'models'] as const },
   settings: { one: ['evalSvc', 'settings'] as const },
+  suites: {
+    all: ['evalSvc', 'suites'] as const,
+    summary: (tag: string) => ['evalSvc', 'suites', 'summary', tag] as const,
+  },
+  apiKeys: {
+    all: ['evalSvc', 'apiKeys'] as const,
+  },
 } as const;

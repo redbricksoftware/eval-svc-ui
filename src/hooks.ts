@@ -41,3 +41,15 @@ export {
   useRevokeWebhookToken,
 } from './hooks/useWebhookToken';
 export { useUploadAttachment } from './hooks/useUploadAttachment';
+export { useSuiteSummary } from './hooks/useSuiteSummary';
+export {
+  useEvalApiKeys,
+  useCreateEvalApiKey,
+  useRevokeEvalApiKey,
+} from './hooks/useEvalApiKeys';
+export type {
+  EvalMcpRole,
+  EvalApiKeyMetadataDTO,
+  CreateEvalApiKeyDTO,
+  IssuedEvalApiKeyDTO,
+} from './hooks/useEvalApiKeys';

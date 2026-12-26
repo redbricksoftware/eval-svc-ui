@@ -58,7 +58,17 @@ var cacheKeys = {
 		"catalog",
 		"models"
 	] },
-	settings: { one: ["evalSvc", "settings"] }
+	settings: { one: ["evalSvc", "settings"] },
+	suites: {
+		all: ["evalSvc", "suites"],
+		summary: (tag) => [
+			"evalSvc",
+			"suites",
+			"summary",
+			tag
+		]
+	},
+	apiKeys: { all: ["evalSvc", "apiKeys"] }
 };
 // src/hooks/useTestCases.ts
 function toParams(args) {
@@ -628,6 +638,52 @@ function useUploadAttachment() {
 		return (await http.post("/attachments", form)).data;
 	} });
 }
-export { useTestCasePages as C, useTestCase as S, cacheKeys as T, useRun as _, useTestProviderKey as a, useUpdateTestCase as b, useCatalogModels as c, useRerunRun as d, useRerunCell as f, useRunCells as g, useRunHistory as h, useEvalSettings as i, useRefreshOllamaModels as l, useLatestRunForTestCase as m, useRevokeWebhookToken as n, useUpdateEvalSettings as o, useLatestRunsForTestCases as p, useRotateWebhookToken as r, useRunEventsSse as s, useUploadAttachment as t, useAddCellAndRun as u, useCloneTestCase as v, useTestCases as w, useCreateTestCase as x, useDeleteTestCase as y };
+// src/hooks/useSuiteSummary.ts
+function useSuiteSummary(tag) {
+	const { http } = useEvalSvc();
+	const trimmed = tag.trim();
+	return useQuery({
+		queryKey: cacheKeys.suites.summary(trimmed),
+		queryFn: async () => {
+			return (await http.get("/suites/summary", { params: { tag: trimmed } })).data;
+		},
+		enabled: trimmed.length > 0
+	});
+}
+// src/hooks/useEvalApiKeys.ts
+function useEvalApiKeys() {
+	const { http } = useEvalSvc();
+	return useQuery({
+		queryKey: cacheKeys.apiKeys.all,
+		queryFn: async () => {
+			return (await http.get("/api-keys")).data;
+		}
+	});
+}
+function useCreateEvalApiKey() {
+	const { http } = useEvalSvc();
+	const qc = useQueryClient();
+	return useMutation({
+		mutationFn: async (dto) => {
+			return (await http.post("/api-keys", dto)).data;
+		},
+		onSuccess: () => {
+			qc.invalidateQueries({ queryKey: cacheKeys.apiKeys.all });
+		}
+	});
+}
+function useRevokeEvalApiKey() {
+	const { http } = useEvalSvc();
+	const qc = useQueryClient();
+	return useMutation({
+		mutationFn: async (id) => {
+			return (await http.delete(`/api-keys/${encodeURIComponent(id)}`)).data;
+		},
+		onSuccess: () => {
+			qc.invalidateQueries({ queryKey: cacheKeys.apiKeys.all });
+		}
+	});
+}
+export { useDeleteTestCase as C, useTestCasePages as D, useTestCase as E, useTestCases as O, useCloneTestCase as S, useCreateTestCase as T, useLatestRunsForTestCases as _, useUploadAttachment as a, useRunCells as b, useEvalSettings as c, useRunEventsSse as d, useCatalogModels as f, useRerunCell as g, useRerunRun as h, useSuiteSummary as i, cacheKeys as k, useTestProviderKey as l, useAddCellAndRun as m, useEvalApiKeys as n, useRevokeWebhookToken as o, useRefreshOllamaModels as p, useRevokeEvalApiKey as r, useRotateWebhookToken as s, useCreateEvalApiKey as t, useUpdateEvalSettings as u, useLatestRunForTestCase as v, useUpdateTestCase as w, useRun as x, useRunHistory as y };
 
-//# sourceMappingURL=hooks-BA1jbnx7.js.map
+//# sourceMappingURL=hooks-wQVY7Lp3.js.map

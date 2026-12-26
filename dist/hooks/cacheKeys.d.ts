@@ -17,5 +17,12 @@ export declare const cacheKeys: {
     readonly settings: {
         readonly one: readonly ["evalSvc", "settings"];
     };
+    readonly suites: {
+        readonly all: readonly ["evalSvc", "suites"];
+        readonly summary: (tag: string) => readonly ["evalSvc", "suites", "summary", string];
+    };
+    readonly apiKeys: {
+        readonly all: readonly ["evalSvc", "apiKeys"];
+    };
 };
 //# sourceMappingURL=cacheKeys.d.ts.map
