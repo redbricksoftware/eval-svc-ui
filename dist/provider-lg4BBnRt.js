@@ -616,6 +616,26 @@ var evalSvc_en_default = {
 			"actions": "Actions"
 		},
 		"neverUsed": "Never"
+	},
+	copilot: {
+		"toggleButton": "Copilot",
+		"toggleAria": "Toggle Eval AI Copilot",
+		"title": "Eval AI Copilot",
+		"clear": "Clear",
+		"close": "Close",
+		"closeAria": "Close Eval AI Copilot",
+		"statusLoading": "Checking copilot availability…",
+		"statusError": "Couldn't check copilot status.",
+		"unconfigured": "No API key is configured for the selected judge/copilot provider. Configure one in Settings to enable the assistant.",
+		"emptyHint": "Ask about test cases, recent evaluation runs, model errors, or available catalog models.",
+		"thinking": "Thinking…",
+		"toolRunning": "running",
+		"toolDone": "done",
+		"inputLabel": "Message for Eval AI Copilot",
+		"inputPlaceholder": "Ask about runs, failures, or test cases…",
+		"send": "Send",
+		"stop": "Stop",
+		"errorFallback": "Copilot request failed. Please try again."
 	}
 };
 // src/i18n/index.ts
@@ -684,4 +704,4 @@ function EvalSvcProvider({ config, queryClient, children }) {
 }
 export { registerEvalSvcI18n as i, EVAL_SVC_I18N_NS as n, evalSvcEnResources as r, EvalSvcProvider as t };
 
-//# sourceMappingURL=provider-CUpNocbt.js.map
+//# sourceMappingURL=provider-lg4BBnRt.js.map

@@ -5,12 +5,12 @@ import { json, jsonParseLinter } from "@codemirror/lang-json";
 import { linter } from "@codemirror/lint";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import i18next from "i18next";
-import { i as registerEvalSvcI18n, n as EVAL_SVC_I18N_NS, r as evalSvcEnResources, t as EvalSvcProvider } from "./provider-CUpNocbt.js";
+import { i as registerEvalSvcI18n, n as EVAL_SVC_I18N_NS, r as evalSvcEnResources, t as EvalSvcProvider } from "./provider-lg4BBnRt.js";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import * as Dialog from "@radix-ui/react-dialog";
 import { n as useEvalSvc } from "./evalSvcContext-CuQXlDHQ.js";
-import { C as useDeleteTestCase, D as useTestCasePages, E as useTestCase, O as useTestCases, S as useCloneTestCase, T as useCreateTestCase, _ as useLatestRunsForTestCases, a as useUploadAttachment, b as useRunCells, c as useEvalSettings, d as useRunEventsSse, f as useCatalogModels, g as useRerunCell, h as useRerunRun, i as useSuiteSummary, k as cacheKeys, l as useTestProviderKey, m as useAddCellAndRun, n as useEvalApiKeys, o as useRevokeWebhookToken, p as useRefreshOllamaModels, r as useRevokeEvalApiKey, s as useRotateWebhookToken, t as useCreateEvalApiKey, u as useUpdateEvalSettings, v as useLatestRunForTestCase, w as useUpdateTestCase, x as useRun, y as useRunHistory } from "./hooks-wQVY7Lp3.js";
+import { A as useTestCasePages, C as useRunCells, D as useUpdateTestCase, E as useDeleteTestCase, M as cacheKeys, O as useCreateTestCase, S as useRunHistory, T as useCloneTestCase, _ as useAddCellAndRun, a as useEvalApiKeys, b as useLatestRunsForTestCases, c as useUploadAttachment, d as useEvalSettings, f as useTestProviderKey, g as useRefreshOllamaModels, h as useCatalogModels, i as useCreateEvalApiKey, j as useTestCases, k as useTestCase, l as useRevokeWebhookToken, m as useRunEventsSse, n as streamEvalAiChat, o as useRevokeEvalApiKey, p as useUpdateEvalSettings, r as useEvalAiStatus, s as useSuiteSummary, t as parseEvalAiStreamChunk, u as useRotateWebhookToken, v as useRerunRun, w as useRun, x as useLatestRunForTestCase, y as useRerunCell } from "./hooks-CSLP8ywS.js";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -6909,6 +6909,254 @@ function ApiKeysPage() {
 		]
 	});
 }
+// src/components/admin/AiCopilot/EvalAssistantDrawer.tsx
+function mergeToolCall(existing, incoming) {
+	const list = existing ? [...existing] : [];
+	const idx = list.findIndex((tc) => tc.toolCallId === incoming.toolCallId);
+	if (idx === -1) list.push(incoming);
+	else list[idx] = {
+		...list[idx],
+		toolName: incoming.toolName || list[idx].toolName,
+		state: incoming.state
+	};
+	return list;
+}
+function isAbortError(err) {
+	return err instanceof Error && err.name === "AbortError";
+}
+function EvalAssistantDrawer({ open, onClose }) {
+	const { t } = useTranslation(EVAL_SVC_I18N_NS);
+	const { config } = useEvalSvc();
+	const status = useEvalAiStatus();
+	const [messages, setMessages] = useState([]);
+	const [input, setInput] = useState("");
+	const [streaming, setStreaming] = useState(false);
+	const [error, setError] = useState(null);
+	const abortRef = useRef(null);
+	const nextIdRef = useRef(0);
+	const messagesEndRef = useRef(null);
+	useEffect(() => {
+		return () => {
+			abortRef.current?.abort();
+		};
+	}, []);
+	useEffect(() => {
+		if (!open) return;
+		function onKeyDown(e) {
+			if (e.key === "Escape") {
+				abortRef.current?.abort();
+				abortRef.current = null;
+				setStreaming(false);
+				onClose();
+			}
+		}
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [open, onClose]);
+	useEffect(() => {
+		if (!open) return;
+		messagesEndRef.current?.scrollIntoView?.({ behavior: "smooth" });
+	}, [open, messages]);
+	if (!open) return null;
+	const enabled = Boolean(status.data?.enabled);
+	const subtitle = status.data ? `${status.data.provider} / ${status.data.model}` : null;
+	function abortActiveStream() {
+		if (abortRef.current) {
+			abortRef.current.abort();
+			abortRef.current = null;
+		}
+		setStreaming(false);
+	}
+	function handleClose() {
+		abortActiveStream();
+		onClose();
+	}
+	function handleClear() {
+		abortActiveStream();
+		setMessages([]);
+		setError(null);
+	}
+	async function handleSubmit(e) {
+		e.preventDefault();
+		const trimmed = input.trim();
+		if (!trimmed || streaming || !enabled) return;
+		const userId = `m-${++nextIdRef.current}`;
+		const assistantId = `m-${++nextIdRef.current}`;
+		const userMsg = {
+			id: userId,
+			role: "user",
+			content: trimmed
+		};
+		const assistantMsg = {
+			id: assistantId,
+			role: "assistant",
+			content: "",
+			toolCalls: []
+		};
+		const history = [...messages.map((m) => ({
+			role: m.role,
+			content: m.content
+		})), {
+			role: "user",
+			content: trimmed
+		}];
+		setInput("");
+		setError(null);
+		setMessages((prev) => [
+			...prev,
+			userMsg,
+			assistantMsg
+		]);
+		setStreaming(true);
+		const ctrl = new AbortController();
+		abortRef.current = ctrl;
+		try {
+			await streamEvalAiChat(config, history, {
+				signal: ctrl.signal,
+				onTextDelta: (delta) => {
+					setMessages((prev) => prev.map((m) => m.id === assistantId ? {
+						...m,
+						content: m.content + delta
+					} : m));
+				},
+				onToolCall: (toolCall) => {
+					setMessages((prev) => prev.map((m) => m.id === assistantId ? {
+						...m,
+						toolCalls: mergeToolCall(m.toolCalls, toolCall)
+					} : m));
+				},
+				onError: (errorText) => {
+					setError(errorText || t("copilot.errorFallback"));
+				}
+			});
+		} catch (err) {
+			if (!isAbortError(err)) setError(err instanceof Error && err.message ? err.message : t("copilot.errorFallback"));
+		} finally {
+			if (abortRef.current === ctrl) {
+				abortRef.current = null;
+				setStreaming(false);
+			}
+		}
+	}
+	return /* @__PURE__ */ jsxs("div", {
+		className: "fixed inset-0 z-50 flex justify-end",
+		children: [/* @__PURE__ */ jsx("div", {
+			className: "fixed inset-0 bg-black/25",
+			"aria-hidden": "true",
+			onClick: handleClose
+		}), /* @__PURE__ */ jsxs("aside", {
+			role: "dialog",
+			"aria-modal": "true",
+			"aria-label": t("copilot.title"),
+			className: "relative z-10 flex h-full w-full max-w-md flex-col border-l border-gray-200 bg-white shadow-xl",
+			children: [
+				/* @__PURE__ */ jsxs("header", {
+					className: "flex items-start justify-between gap-3 border-b border-gray-200 px-4 py-3",
+					children: [/* @__PURE__ */ jsxs("div", {
+						className: "min-w-0",
+						children: [/* @__PURE__ */ jsx("h2", {
+							className: "text-sm font-semibold text-gray-900",
+							children: t("copilot.title")
+						}), subtitle && /* @__PURE__ */ jsx("p", {
+							className: "truncate font-mono text-xs text-gray-500",
+							children: subtitle
+						})]
+					}), /* @__PURE__ */ jsxs("div", {
+						className: "flex shrink-0 items-center gap-2",
+						children: [/* @__PURE__ */ jsx("button", {
+							type: "button",
+							onClick: handleClear,
+							className: "h-8 cursor-pointer rounded-md border border-gray-300 bg-white px-2.5 text-xs font-medium text-gray-700 hover:bg-gray-50",
+							children: t("copilot.clear")
+						}), /* @__PURE__ */ jsx("button", {
+							type: "button",
+							onClick: handleClose,
+							"aria-label": t("copilot.closeAria"),
+							className: "h-8 cursor-pointer rounded-md border border-gray-300 bg-white px-2.5 text-xs font-medium text-gray-700 hover:bg-gray-50",
+							children: t("copilot.close")
+						})]
+					})]
+				}),
+				/* @__PURE__ */ jsxs("div", {
+					className: "flex-1 overflow-y-auto px-4 py-4 space-y-3",
+					"data-testid": "copilot-messages",
+					children: [
+						status.isLoading && /* @__PURE__ */ jsx("p", {
+							className: "text-xs text-gray-500",
+							children: t("copilot.statusLoading")
+						}),
+						status.isError && /* @__PURE__ */ jsx("div", {
+							role: "alert",
+							className: "rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-700",
+							children: t("copilot.statusError")
+						}),
+						status.data && !status.data.enabled && /* @__PURE__ */ jsx("div", {
+							role: "status",
+							className: "rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900",
+							children: t("copilot.unconfigured")
+						}),
+						messages.length === 0 && enabled && /* @__PURE__ */ jsx("p", {
+							className: "text-xs text-gray-500",
+							children: t("copilot.emptyHint")
+						}),
+						messages.map((msg) => {
+							const isUser = msg.role === "user";
+							return /* @__PURE__ */ jsxs("div", {
+								className: `flex flex-col ${isUser ? "items-end" : "items-start"}`,
+								children: [!isUser && msg.toolCalls && msg.toolCalls.length > 0 && /* @__PURE__ */ jsx("div", {
+									className: "mb-1.5 flex flex-wrap gap-1.5",
+									children: msg.toolCalls.map((tc) => /* @__PURE__ */ jsxs("span", {
+										"data-state": tc.state,
+										className: `inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[11px] font-medium ${tc.state === "done" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-blue-50 text-blue-700 border border-blue-200"}`,
+										children: [/* @__PURE__ */ jsx("span", { children: tc.toolName || tc.toolCallId }), /* @__PURE__ */ jsx("span", {
+											className: "font-sans text-[10px] opacity-80",
+											children: tc.state === "done" ? t("copilot.toolDone") : t("copilot.toolRunning")
+										})]
+									}, tc.toolCallId))
+								}), /* @__PURE__ */ jsx("div", {
+									className: `max-w-[85%] whitespace-pre-wrap rounded-lg px-3 py-2 text-sm ${isUser ? "bg-blue-600 text-white" : "border border-gray-200 bg-gray-50 text-gray-900"}`,
+									children: msg.content || (!isUser && streaming ? t("copilot.thinking") : "")
+								})]
+							}, msg.id);
+						}),
+						error && /* @__PURE__ */ jsx("div", {
+							role: "alert",
+							className: "rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-700",
+							children: error
+						}),
+						/* @__PURE__ */ jsx("div", { ref: messagesEndRef })
+					]
+				}),
+				/* @__PURE__ */ jsx("form", {
+					onSubmit: (e) => void handleSubmit(e),
+					className: "border-t border-gray-200 bg-white p-3",
+					children: /* @__PURE__ */ jsxs("div", {
+						className: "flex items-center gap-2",
+						children: [/* @__PURE__ */ jsx("input", {
+							type: "text",
+							"aria-label": t("copilot.inputLabel"),
+							placeholder: t("copilot.inputPlaceholder"),
+							value: input,
+							onChange: (e) => setInput(e.target.value),
+							disabled: !enabled,
+							className: "h-9 flex-1 rounded-md border border-gray-300 px-3 text-sm disabled:bg-gray-100 disabled:text-gray-500"
+						}), streaming ? /* @__PURE__ */ jsx("button", {
+							type: "button",
+							onClick: abortActiveStream,
+							className: "h-9 shrink-0 cursor-pointer rounded-md border border-red-300 bg-white px-3 text-sm font-medium text-red-700 hover:bg-red-50",
+							children: t("copilot.stop")
+						}) : /* @__PURE__ */ jsx("button", {
+							type: "submit",
+							disabled: !enabled || !input.trim(),
+							className: "h-9 shrink-0 cursor-pointer rounded-md bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50",
+							children: t("copilot.send")
+						})]
+					})
+				})
+			]
+		})]
+	});
+}
 // src/components/admin/EvalAdminConsole/index.tsx
 function DetailPageWrapper({ onDirtyChange }) {
 	const { id } = useParams();
@@ -6919,53 +7167,65 @@ function DetailPageWrapper({ onDirtyChange }) {
 }
 function EvalAdminConsoleInner({ requirePermission }) {
 	const [editorDirty, setEditorDirty] = React.useState(false);
+	const [copilotOpen, setCopilotOpen] = React.useState(false);
 	if (requirePermission === false) return /* @__PURE__ */ jsx(NotAuthorized, { missingPermission: "PLATFORM_ADMIN" });
 	return /* @__PURE__ */ jsxs("div", {
 		className: "evalui-console flex flex-col h-full min-h-0",
-		children: [/* @__PURE__ */ jsx(TopNav, { confirmBeforeLeaving: editorDirty }), /* @__PURE__ */ jsx("div", {
-			className: "flex-1 overflow-auto",
-			children: /* @__PURE__ */ jsxs(Routes, { children: [
-				/* @__PURE__ */ jsx(Route, {
-					index: true,
-					element: /* @__PURE__ */ jsx(TestCasesListPage, {})
-				}),
-				/* @__PURE__ */ jsx(Route, {
-					path: "wizard",
-					element: /* @__PURE__ */ jsx(WizardWrapper, {})
-				}),
-				/* @__PURE__ */ jsx(Route, {
-					path: "suites",
-					element: /* @__PURE__ */ jsx(SuitesPage, {})
-				}),
-				/* @__PURE__ */ jsx(Route, {
-					path: "api-keys",
-					element: /* @__PURE__ */ jsx(ApiKeysPage, {})
-				}),
-				/* @__PURE__ */ jsx(Route, {
-					path: "new",
-					element: /* @__PURE__ */ jsx(TestCaseDetailPage, {
-						testCaseId: void 0,
-						mode: "create",
-						onDirtyChange: setEditorDirty
+		children: [
+			/* @__PURE__ */ jsx(TopNav, {
+				confirmBeforeLeaving: editorDirty,
+				copilotOpen,
+				onToggleCopilot: () => setCopilotOpen((prev) => !prev)
+			}),
+			/* @__PURE__ */ jsx("div", {
+				className: "flex-1 overflow-auto",
+				children: /* @__PURE__ */ jsxs(Routes, { children: [
+					/* @__PURE__ */ jsx(Route, {
+						index: true,
+						element: /* @__PURE__ */ jsx(TestCasesListPage, {})
+					}),
+					/* @__PURE__ */ jsx(Route, {
+						path: "wizard",
+						element: /* @__PURE__ */ jsx(WizardWrapper, {})
+					}),
+					/* @__PURE__ */ jsx(Route, {
+						path: "suites",
+						element: /* @__PURE__ */ jsx(SuitesPage, {})
+					}),
+					/* @__PURE__ */ jsx(Route, {
+						path: "api-keys",
+						element: /* @__PURE__ */ jsx(ApiKeysPage, {})
+					}),
+					/* @__PURE__ */ jsx(Route, {
+						path: "new",
+						element: /* @__PURE__ */ jsx(TestCaseDetailPage, {
+							testCaseId: void 0,
+							mode: "create",
+							onDirtyChange: setEditorDirty
+						})
+					}),
+					/* @__PURE__ */ jsx(Route, {
+						path: "settings",
+						element: /* @__PURE__ */ jsx(SettingsPage, {})
+					}),
+					/* @__PURE__ */ jsx(Route, {
+						path: ":id",
+						element: /* @__PURE__ */ jsx(DetailPageWrapper, { onDirtyChange: setEditorDirty })
+					}),
+					/* @__PURE__ */ jsx(Route, {
+						path: "*",
+						element: /* @__PURE__ */ jsx(Navigate, {
+							to: ".",
+							replace: true
+						})
 					})
-				}),
-				/* @__PURE__ */ jsx(Route, {
-					path: "settings",
-					element: /* @__PURE__ */ jsx(SettingsPage, {})
-				}),
-				/* @__PURE__ */ jsx(Route, {
-					path: ":id",
-					element: /* @__PURE__ */ jsx(DetailPageWrapper, { onDirtyChange: setEditorDirty })
-				}),
-				/* @__PURE__ */ jsx(Route, {
-					path: "*",
-					element: /* @__PURE__ */ jsx(Navigate, {
-						to: ".",
-						replace: true
-					})
-				})
-			] })
-		})]
+				] })
+			}),
+			/* @__PURE__ */ jsx(EvalAssistantDrawer, {
+				open: copilotOpen,
+				onClose: () => setCopilotOpen(false)
+			})
+		]
 	});
 }
 function useMountBase() {
@@ -6982,7 +7242,7 @@ function WizardWrapper() {
 	const { base } = useMountBase();
 	return /* @__PURE__ */ jsx(EvalSetupWizard, { basePath: base });
 }
-function TopNav({ confirmBeforeLeaving }) {
+function TopNav({ confirmBeforeLeaving, copilotOpen, onToggleCopilot }) {
 	const navigate = useNavigate();
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	const { base, splat } = useMountBase();
@@ -7033,6 +7293,14 @@ function TopNav({ confirmBeforeLeaving }) {
 				onClick: () => go(settingsPath),
 				children: t("console.tabs.settings")
 			}),
+			/* @__PURE__ */ jsx("button", {
+				type: "button",
+				"aria-pressed": copilotOpen,
+				"aria-label": t("copilot.toggleAria"),
+				onClick: onToggleCopilot,
+				className: ["ml-auto my-1.5 cursor-pointer rounded-md border px-3 py-1.5 text-xs font-medium transition-colors", copilotOpen ? "border-blue-600 bg-blue-50 text-blue-700" : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"].join(" "),
+				children: t("copilot.toggleButton")
+			}),
 			/* @__PURE__ */ jsx(ConfirmDiscardDialog, {
 				open: pendingPath !== null,
 				onOpenChange: (open) => {
@@ -7065,6 +7333,6 @@ function EvalAdminConsole(props) {
 }
 // src/index.ts
 var evalSvcUiVersion = "0.1.93";
-export { ApiKeysPage, EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSetupWizard, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, SuitesPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateEvalApiKey, useCreateTestCase, useDeleteTestCase, useEvalApiKeys, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRefreshOllamaModels, useRerunCell, useRerunRun, useRevokeEvalApiKey, useRevokeWebhookToken, useRotateWebhookToken, useRun, useRunCells, useRunEventsSse, useRunHistory, useSuiteSummary, useTestCase, useTestCases, useTestProviderKey, useUpdateEvalSettings, useUpdateTestCase, useUploadAttachment };
+export { ApiKeysPage, EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalAssistantDrawer, EvalSetupWizard, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, SuitesPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalAiStreamChunk, parseEvalSvcError, registerEvalSvcI18n, streamEvalAiChat, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateEvalApiKey, useCreateTestCase, useDeleteTestCase, useEvalAiStatus, useEvalApiKeys, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRefreshOllamaModels, useRerunCell, useRerunRun, useRevokeEvalApiKey, useRevokeWebhookToken, useRotateWebhookToken, useRun, useRunCells, useRunEventsSse, useRunHistory, useSuiteSummary, useTestCase, useTestCases, useTestProviderKey, useUpdateEvalSettings, useUpdateTestCase, useUploadAttachment };
 
 //# sourceMappingURL=index.js.map

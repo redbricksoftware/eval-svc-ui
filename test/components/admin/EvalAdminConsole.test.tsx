@@ -298,4 +298,32 @@ describe('EvalAdminConsole', () => {
     await waitFor(() => expect(screen.getByTestId('editor-tab')).toHaveTextContent('tc-b'));
     expect(screen.getByTestId('editor-tab')).not.toBe(before);
   });
+
+  it('toggles the Eval AI Copilot drawer from the top nav', async () => {
+    server.use(
+      http.get('http://test.local/api/test-cases', () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+      http.get('http://test.local/api/ai/status', () =>
+        HttpResponse.json({
+          enabled: false,
+          provider: 'ANTHROPIC',
+          model: 'claude-sonnet-4-6',
+        }),
+      ),
+    );
+
+    render(<EvalAdminConsole />, { wrapper: makeWrapper({ initialEntries: ['/'] }) });
+    const toggle = screen.getByRole('button', { name: /Toggle Eval AI Copilot/i });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('dialog', { name: 'Eval AI Copilot' })).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('dialog', { name: 'Eval AI Copilot' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Close Eval AI Copilot/i }));
+    expect(screen.queryByRole('dialog', { name: 'Eval AI Copilot' })).not.toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  });
 });

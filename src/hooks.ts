@@ -53,3 +53,14 @@ export type {
   CreateEvalApiKeyDTO,
   IssuedEvalApiKeyDTO,
 } from './hooks/useEvalApiKeys';
+export {
+  useEvalAiStatus,
+  streamEvalAiChat,
+  parseEvalAiStreamChunk,
+} from './hooks/useEvalAi';
+export type {
+  EvalAiToolCall,
+  EvalAiStreamEvent,
+  EvalAiChatMessage,
+  StreamEvalAiChatCallbacks,
+} from './hooks/useEvalAi';

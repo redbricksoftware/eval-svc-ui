@@ -22,4 +22,6 @@ export { EvalSetupWizard } from './components/admin/SetupWizard/EvalSetupWizard'
 export type { EvalSetupWizardProps } from './components/admin/SetupWizard/EvalSetupWizard';
 export { SuitesPage } from './components/admin/Suites/SuitesPage';
 export { ApiKeysPage } from './components/admin/ApiKeys/ApiKeysPage';
+export { EvalAssistantDrawer } from './components/admin/AiCopilot/EvalAssistantDrawer';
+export type { EvalAssistantDrawerProps } from './components/admin/AiCopilot/EvalAssistantDrawer';
 //# sourceMappingURL=index.d.ts.map

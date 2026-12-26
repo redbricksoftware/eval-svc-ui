@@ -19,6 +19,7 @@ import { SettingsPage } from '../Settings/SettingsPage';
 import { EvalSetupWizard } from '../SetupWizard/EvalSetupWizard';
 import { SuitesPage } from '../Suites/SuitesPage';
 import { ApiKeysPage } from '../ApiKeys/ApiKeysPage';
+import { EvalAssistantDrawer } from '../AiCopilot/EvalAssistantDrawer';
 
 export interface EvalAdminConsoleProps {
   /**
@@ -40,6 +41,7 @@ function EvalAdminConsoleInner({ requirePermission }: EvalAdminConsoleProps) {
   // before discarding edits. The editor reports `false` on unmount, so leaving
   // the detail route by any path clears this on its own.
   const [editorDirty, setEditorDirty] = React.useState(false);
+  const [copilotOpen, setCopilotOpen] = React.useState(false);
 
   if (requirePermission === false) {
     return <NotAuthorized missingPermission="PLATFORM_ADMIN" />;
@@ -47,7 +49,11 @@ function EvalAdminConsoleInner({ requirePermission }: EvalAdminConsoleProps) {
 
   return (
     <div className="evalui-console flex flex-col h-full min-h-0">
-      <TopNav confirmBeforeLeaving={editorDirty} />
+      <TopNav
+        confirmBeforeLeaving={editorDirty}
+        copilotOpen={copilotOpen}
+        onToggleCopilot={() => setCopilotOpen((prev) => !prev)}
+      />
 
       <div className="flex-1 overflow-auto">
         <Routes>
@@ -70,6 +76,8 @@ function EvalAdminConsoleInner({ requirePermission }: EvalAdminConsoleProps) {
           <Route path="*" element={<Navigate to="." replace />} />
         </Routes>
       </div>
+
+      <EvalAssistantDrawer open={copilotOpen} onClose={() => setCopilotOpen(false)} />
     </div>
   );
 }
@@ -90,7 +98,15 @@ function WizardWrapper() {
   return <EvalSetupWizard basePath={base} />;
 }
 
-function TopNav({ confirmBeforeLeaving }: { confirmBeforeLeaving: boolean }) {
+function TopNav({
+  confirmBeforeLeaving,
+  copilotOpen,
+  onToggleCopilot,
+}: {
+  confirmBeforeLeaving: boolean;
+  copilotOpen: boolean;
+  onToggleCopilot: () => void;
+}) {
   const navigate = useNavigate();
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const { base, splat } = useMountBase();
@@ -143,6 +159,21 @@ function TopNav({ confirmBeforeLeaving }: { confirmBeforeLeaving: boolean }) {
       <TopNavLink active={isSettings} onClick={() => go(settingsPath)}>
         {t('console.tabs.settings')}
       </TopNavLink>
+
+      <button
+        type="button"
+        aria-pressed={copilotOpen}
+        aria-label={t('copilot.toggleAria')}
+        onClick={onToggleCopilot}
+        className={[
+          'ml-auto my-1.5 cursor-pointer rounded-md border px-3 py-1.5 text-xs font-medium transition-colors',
+          copilotOpen
+            ? 'border-blue-600 bg-blue-50 text-blue-700'
+            : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50',
+        ].join(' ')}
+      >
+        {t('copilot.toggleButton')}
+      </button>
 
       <ConfirmDiscardDialog
         open={pendingPath !== null}

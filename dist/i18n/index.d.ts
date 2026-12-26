@@ -589,6 +589,26 @@ export declare const evalSvcEnResources: {
         };
         neverUsed: string;
     };
+    copilot: {
+        toggleButton: string;
+        toggleAria: string;
+        title: string;
+        clear: string;
+        close: string;
+        closeAria: string;
+        statusLoading: string;
+        statusError: string;
+        unconfigured: string;
+        emptyHint: string;
+        thinking: string;
+        toolRunning: string;
+        toolDone: string;
+        inputLabel: string;
+        inputPlaceholder: string;
+        send: string;
+        stop: string;
+        errorFallback: string;
+    };
 };
 /**
  * Register the evalSvc namespace bundle on the host's i18next instance.

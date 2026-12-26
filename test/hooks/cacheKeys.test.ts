@@ -52,4 +52,8 @@ describe('cacheKeys', () => {
   it('settings.one is namespaced and stable', () => {
     expect(cacheKeys.settings.one).toEqual(['evalSvc', 'settings']);
   });
+
+  it('aiStatus is namespaced and stable', () => {
+    expect(cacheKeys.aiStatus()).toEqual(['evalSvc', 'ai-status']);
+  });
 });

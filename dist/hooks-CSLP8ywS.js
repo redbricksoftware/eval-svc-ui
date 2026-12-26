@@ -68,7 +68,8 @@ var cacheKeys = {
 			tag
 		]
 	},
-	apiKeys: { all: ["evalSvc", "apiKeys"] }
+	apiKeys: { all: ["evalSvc", "apiKeys"] },
+	aiStatus: () => ["evalSvc", "ai-status"]
 };
 // src/hooks/useTestCases.ts
 function toParams(args) {
@@ -684,6 +685,120 @@ function useRevokeEvalApiKey() {
 		}
 	});
 }
-export { useDeleteTestCase as C, useTestCasePages as D, useTestCase as E, useTestCases as O, useCloneTestCase as S, useCreateTestCase as T, useLatestRunsForTestCases as _, useUploadAttachment as a, useRunCells as b, useEvalSettings as c, useRunEventsSse as d, useCatalogModels as f, useRerunCell as g, useRerunRun as h, useSuiteSummary as i, cacheKeys as k, useTestProviderKey as l, useAddCellAndRun as m, useEvalApiKeys as n, useRevokeWebhookToken as o, useRefreshOllamaModels as p, useRevokeEvalApiKey as r, useRotateWebhookToken as s, useCreateEvalApiKey as t, useUpdateEvalSettings as u, useLatestRunForTestCase as v, useUpdateTestCase as w, useRun as x, useRunHistory as y };
+// src/hooks/useEvalAi.ts
+/**
+* Checks whether the eval-svc Read-Only AI Copilot is configured and which
+* provider/model it uses.
+*/
+function useEvalAiStatus() {
+	const { http } = useEvalSvc();
+	return useQuery({
+		queryKey: cacheKeys.aiStatus(),
+		queryFn: async () => {
+			return (await http.get("/ai/status")).data;
+		}
+	});
+}
+/**
+* Parses a single SSE line from a Vercel AI SDK v5 UIMessage Stream.
+* Returns null for blank lines, comments, `[DONE]`, malformed JSON, or
+* unrecognized chunk types.
+*/
+function parseEvalAiStreamChunk(line) {
+	const trimmed = line.trim();
+	if (!trimmed || !trimmed.startsWith("data:")) return null;
+	const payload = trimmed.slice(5).trim();
+	if (!payload || payload === "[DONE]") return null;
+	let parsed;
+	try {
+		parsed = JSON.parse(payload);
+	} catch {
+		return null;
+	}
+	if (!parsed || typeof parsed !== "object") return null;
+	const event = parsed;
+	if (event.type === "text-delta" && typeof event.delta === "string") return {
+		type: "text-delta",
+		delta: event.delta
+	};
+	if (event.type === "tool-input-available" && typeof event.toolCallId === "string") return {
+		type: "tool-call",
+		toolCall: {
+			toolCallId: event.toolCallId,
+			toolName: typeof event.toolName === "string" ? event.toolName : "",
+			state: "running"
+		}
+	};
+	if (event.type === "tool-output-available" && typeof event.toolCallId === "string") return {
+		type: "tool-call",
+		toolCall: {
+			toolCallId: event.toolCallId,
+			toolName: typeof event.toolName === "string" ? event.toolName : "",
+			state: "done"
+		}
+	};
+	if (event.type === "error" && typeof event.errorText === "string") return {
+		type: "error",
+		errorText: event.errorText
+	};
+	return null;
+}
+function dispatchStreamLine(line, callbacks) {
+	const event = parseEvalAiStreamChunk(line);
+	if (!event) return;
+	if (event.type === "text-delta" && event.delta !== void 0) callbacks.onTextDelta?.(event.delta);
+	else if (event.type === "tool-call" && event.toolCall) callbacks.onToolCall?.(event.toolCall);
+	else if (event.type === "error" && event.errorText !== void 0) callbacks.onError?.(event.errorText);
+}
+async function readHttpErrorMessage(res) {
+	const text = await res.text().catch(() => "");
+	if (!text) return `HTTP ${res.status}`;
+	try {
+		const parsed = JSON.parse(text);
+		if (Array.isArray(parsed.message)) return parsed.message.join("; ");
+		if (typeof parsed.message === "string" && parsed.message.trim()) return parsed.message;
+	} catch {}
+	return text.length > 240 ? `HTTP ${res.status}` : text;
+}
+/**
+* Streams a chat completion from `POST /ai/chat` using the provider's auth
+* config (cookie credentials or dynamic header resolver) and native `fetch`.
+*/
+async function streamEvalAiChat(config, messages, callbacks) {
+	const url = `${config.baseURL.replace(/\/+$/, "")}/ai/chat`;
+	const isHeader = config.auth.mode === "header";
+	const extraHeaders = config.auth.mode === "header" ? await config.auth.getHeaders() : {};
+	const res = await fetch(url, {
+		method: "POST",
+		credentials: isHeader ? "same-origin" : "include",
+		headers: {
+			"Content-Type": "application/json",
+			Accept: "text/event-stream",
+			...extraHeaders
+		},
+		body: JSON.stringify({ messages }),
+		signal: callbacks.signal
+	});
+	if (!res.ok) throw new Error(await readHttpErrorMessage(res));
+	if (!res.body) throw new Error("Streaming response body is unavailable");
+	const reader = res.body.getReader();
+	const decoder = new TextDecoder();
+	let buffer = "";
+	try {
+		for (;;) {
+			const { value, done } = await reader.read();
+			if (done) break;
+			buffer += decoder.decode(value, { stream: true });
+			const lines = buffer.split(/\r?\n/);
+			buffer = lines.pop() ?? "";
+			for (const line of lines) dispatchStreamLine(line, callbacks);
+		}
+		buffer += decoder.decode();
+		if (buffer.trim()) dispatchStreamLine(buffer, callbacks);
+	} finally {
+		reader.releaseLock();
+	}
+}
+export { useTestCasePages as A, useRunCells as C, useUpdateTestCase as D, useDeleteTestCase as E, cacheKeys as M, useCreateTestCase as O, useRunHistory as S, useCloneTestCase as T, useAddCellAndRun as _, useEvalApiKeys as a, useLatestRunsForTestCases as b, useUploadAttachment as c, useEvalSettings as d, useTestProviderKey as f, useRefreshOllamaModels as g, useCatalogModels as h, useCreateEvalApiKey as i, useTestCases as j, useTestCase as k, useRevokeWebhookToken as l, useRunEventsSse as m, streamEvalAiChat as n, useRevokeEvalApiKey as o, useUpdateEvalSettings as p, useEvalAiStatus as r, useSuiteSummary as s, parseEvalAiStreamChunk as t, useRotateWebhookToken as u, useRerunRun as v, useRun as w, useLatestRunForTestCase as x, useRerunCell as y };
 
-//# sourceMappingURL=hooks-wQVY7Lp3.js.map
+//# sourceMappingURL=hooks-CSLP8ywS.js.map

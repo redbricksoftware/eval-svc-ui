@@ -24,4 +24,5 @@ export const cacheKeys = {
   apiKeys: {
     all: ['evalSvc', 'apiKeys'] as const,
   },
+  aiStatus: () => ['evalSvc', 'ai-status'] as const,
 } as const;

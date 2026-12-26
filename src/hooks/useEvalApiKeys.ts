@@ -1,30 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type {
+  CreateEvalApiKeyDTO,
+  EvalApiKeyMetadataDTO,
+  EvalMcpRole,
+  IssuedEvalApiKeyDTO,
+} from '@redbricksoftware/eval-svc-sdk/types';
 import { useEvalSvc } from '../provider/evalSvcContext';
 import { cacheKeys } from './cacheKeys';
 
-export type EvalMcpRole = 'viewer' | 'operator' | 'admin';
-
-export interface EvalApiKeyMetadataDTO {
-  id: string;
-  name: string;
-  keyPrefix: string;
-  role: EvalMcpRole;
-  scopes: string[];
-  lastUsedAt: string | null;
-  revokedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface CreateEvalApiKeyDTO {
-  name: string;
-  role: EvalMcpRole;
-  scopes?: string[];
-}
-
-export interface IssuedEvalApiKeyDTO extends EvalApiKeyMetadataDTO {
-  plaintext: string;
-}
+export type {
+  EvalMcpRole,
+  EvalApiKeyMetadataDTO,
+  CreateEvalApiKeyDTO,
+  IssuedEvalApiKeyDTO,
+};
 
 export function useEvalApiKeys() {
   const { http } = useEvalSvc();

@@ -24,5 +24,6 @@ export declare const cacheKeys: {
     readonly apiKeys: {
         readonly all: readonly ["evalSvc", "apiKeys"];
     };
+    readonly aiStatus: () => readonly ["evalSvc", "ai-status"];
 };
 //# sourceMappingURL=cacheKeys.d.ts.map

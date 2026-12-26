@@ -30,4 +30,6 @@ export { useUploadAttachment } from './hooks/useUploadAttachment';
 export { useSuiteSummary } from './hooks/useSuiteSummary';
 export { useEvalApiKeys, useCreateEvalApiKey, useRevokeEvalApiKey, } from './hooks/useEvalApiKeys';
 export type { EvalMcpRole, EvalApiKeyMetadataDTO, CreateEvalApiKeyDTO, IssuedEvalApiKeyDTO, } from './hooks/useEvalApiKeys';
+export { useEvalAiStatus, streamEvalAiChat, parseEvalAiStreamChunk, } from './hooks/useEvalAi';
+export type { EvalAiToolCall, EvalAiStreamEvent, EvalAiChatMessage, StreamEvalAiChatCallbacks, } from './hooks/useEvalAi';
 //# sourceMappingURL=hooks.d.ts.map
