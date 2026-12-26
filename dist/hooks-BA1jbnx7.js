@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { n as useEvalSvc } from "./evalSvcContext-DXna1gjv.js";
+import { n as useEvalSvc, r as scrubError } from "./evalSvcContext-CuQXlDHQ.js";
 import axios from "axios";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { EventStreamContentType, fetchEventSource } from "@microsoft/fetch-event-source";
@@ -483,10 +483,10 @@ function useRunEventsSse(runId, enabled = true) {
 				onerror(err) {
 					if (ctrl.signal.aborted) return;
 					if (err instanceof SseFatalError) {
-						console.warn(`[SSE] fatal, not retrying runId=${runId}`, err);
+						console.warn(`[SSE] fatal, not retrying runId=${runId}`, scrubError(err));
 						throw err;
 					}
-					console.warn(`[SSE] transient error, retrying runId=${runId}`, err);
+					console.warn(`[SSE] transient error, retrying runId=${runId}`, scrubError(err));
 					reconnectLater();
 					throw err;
 				}
@@ -494,7 +494,7 @@ function useRunEventsSse(runId, enabled = true) {
 		};
 		const start = () => {
 			connect().catch((err) => {
-				console.warn(`[SSE] connect() rejected runId=${runId}`, err);
+				console.warn(`[SSE] connect() rejected runId=${runId}`, scrubError(err));
 				reconnectLater();
 			});
 		};
@@ -630,4 +630,4 @@ function useUploadAttachment() {
 }
 export { useTestCasePages as C, useTestCase as S, cacheKeys as T, useRun as _, useTestProviderKey as a, useUpdateTestCase as b, useCatalogModels as c, useRerunRun as d, useRerunCell as f, useRunCells as g, useRunHistory as h, useEvalSettings as i, useRefreshOllamaModels as l, useLatestRunForTestCase as m, useRevokeWebhookToken as n, useUpdateEvalSettings as o, useLatestRunsForTestCases as p, useRotateWebhookToken as r, useRunEventsSse as s, useUploadAttachment as t, useAddCellAndRun as u, useCloneTestCase as v, useTestCases as w, useCreateTestCase as x, useDeleteTestCase as y };
 
-//# sourceMappingURL=hooks-CEp6M0mh.js.map
+//# sourceMappingURL=hooks-BA1jbnx7.js.map
