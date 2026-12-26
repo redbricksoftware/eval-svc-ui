@@ -33,6 +33,10 @@ export function AttachmentsField({
 }: AttachmentsFieldProps) {
   const { t } = useTranslation(EVAL_SVC_I18N_NS);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const latestValueRef = useRef(value);
+  useEffect(() => {
+    latestValueRef.current = value;
+  }, [value]);
   const uploadMutation = useUploadAttachment();
   const [uploadError, setUploadError] = useState<string | null>(null);
 
@@ -45,15 +49,15 @@ export function AttachmentsField({
     if (files.length === 0) return;
 
     setUploadError(null);
-    const next = [...value];
-    const seenIds = new Set(next.map((a) => a.id));
+    const added: EvalAttachmentRefDTO[] = [];
+    const seenIds = new Set(latestValueRef.current.map((a) => a.id));
 
     for (const file of files) {
       if (!ALLOWED_MIME_TYPES.has(file.type)) {
         setUploadError(t('editor.attachments.errors.unsupportedType'));
         continue;
       }
-      if (next.length >= MAX_ATTACHMENTS) {
+      if (latestValueRef.current.length + added.length >= MAX_ATTACHMENTS) {
         setUploadError(t('validation.attachmentsTooMany'));
         break;
       }
@@ -61,7 +65,7 @@ export function AttachmentsField({
         const meta = await uploadMutation.mutateAsync(file);
         if (!seenIds.has(meta.id)) {
           seenIds.add(meta.id);
-          next.push({
+          added.push({
             id: meta.id,
             sha256: meta.sha256,
             mimeType: meta.mimeType,
@@ -74,8 +78,11 @@ export function AttachmentsField({
       }
     }
 
-    if (next.length !== value.length) {
-      onChange(next);
+    if (added.length > 0) {
+      const current = latestValueRef.current;
+      const currentIds = new Set(current.map((a) => a.id));
+      const merged = [...current, ...added.filter((a) => !currentIds.has(a.id))];
+      onChange(merged);
     }
   };
 
@@ -160,30 +167,34 @@ function AttachmentThumbnail({ attachment }: { attachment: EvalAttachmentRefDTO 
   const { config, http } = useEvalSvc();
   const isCookieMode = config.auth.mode === 'cookie';
   const directSrc = `${config.baseURL.replace(/\/+$/, '')}/attachments/${encodeURIComponent(attachment.id)}`;
-  const [blobSrc, setBlobSrc] = useState<string | null>(null);
+  const [blobState, setBlobState] = useState<{ id: string; url: string } | null>(null);
 
   useEffect(() => {
     if (isCookieMode) return;
+    const controller = new AbortController();
     let cancelled = false;
     let objectUrl: string | null = null;
     void http
       .get<Blob>(`/attachments/${encodeURIComponent(attachment.id)}`, {
         responseType: 'blob',
+        signal: controller.signal,
       })
       .then((res) => {
         if (cancelled) return;
         objectUrl = URL.createObjectURL(res.data);
-        setBlobSrc(objectUrl);
+        setBlobState({ id: attachment.id, url: objectUrl });
       })
       .catch(() => {
-        if (!cancelled) setBlobSrc(null);
+        if (!cancelled) setBlobState(null);
       });
     return () => {
       cancelled = true;
+      controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [attachment.id, http, isCookieMode]);
 
+  const blobSrc = blobState?.id === attachment.id ? blobState.url : null;
   const src = isCookieMode ? directSrc : blobSrc;
 
   return (

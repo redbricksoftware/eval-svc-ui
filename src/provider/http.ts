@@ -38,7 +38,7 @@ export function createHttpClient(getConfig: () => EvalSvcConfig): AxiosInstance 
   client.interceptors.response.use(
     (res) => res,
     (err) => {
-      const status = err?.response?.status;
+      const status = axios.isAxiosError(err) ? err.response?.status : undefined;
       // 401 bubbles unchanged so the host's session refresh interceptor handles it.
       // 403 is handled in components via NotAuthorized — bubble too.
       // 4xx domain errors handled by parseEvalSvcError at the call site.

@@ -5,7 +5,7 @@ import { json, jsonParseLinter } from "@codemirror/lang-json";
 import { linter } from "@codemirror/lint";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import i18next from "i18next";
-import { i as registerEvalSvcI18n, n as EVAL_SVC_I18N_NS, r as evalSvcEnResources, t as EvalSvcProvider } from "./provider-xVnk9c8R.js";
+import { i as registerEvalSvcI18n, n as EVAL_SVC_I18N_NS, r as evalSvcEnResources, t as EvalSvcProvider } from "./provider-ByloVZxH.js";
 import { useTranslation } from "react-i18next";
 import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -2165,6 +2165,10 @@ var MAX_ATTACHMENTS = 5;
 function AttachmentsField({ value, onChange, error, disabled = false }) {
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
 	const fileInputRef = useRef(null);
+	const latestValueRef = useRef(value);
+	useEffect(() => {
+		latestValueRef.current = value;
+	}, [value]);
 	const uploadMutation = useUploadAttachment();
 	const [uploadError, setUploadError] = useState(null);
 	const atLimit = value.length >= MAX_ATTACHMENTS;
@@ -2174,14 +2178,14 @@ function AttachmentsField({ value, onChange, error, disabled = false }) {
 		e.target.value = "";
 		if (files.length === 0) return;
 		setUploadError(null);
-		const next = [...value];
-		const seenIds = new Set(next.map((a) => a.id));
+		const added = [];
+		const seenIds = new Set(latestValueRef.current.map((a) => a.id));
 		for (const file of files) {
 			if (!ALLOWED_MIME_TYPES.has(file.type)) {
 				setUploadError(t("editor.attachments.errors.unsupportedType"));
 				continue;
 			}
-			if (next.length >= MAX_ATTACHMENTS) {
+			if (latestValueRef.current.length + added.length >= MAX_ATTACHMENTS) {
 				setUploadError(t("validation.attachmentsTooMany"));
 				break;
 			}
@@ -2189,7 +2193,7 @@ function AttachmentsField({ value, onChange, error, disabled = false }) {
 				const meta = await uploadMutation.mutateAsync(file);
 				if (!seenIds.has(meta.id)) {
 					seenIds.add(meta.id);
-					next.push({
+					added.push({
 						id: meta.id,
 						sha256: meta.sha256,
 						mimeType: meta.mimeType,
@@ -2201,7 +2205,11 @@ function AttachmentsField({ value, onChange, error, disabled = false }) {
 				setUploadError(parsed.message || t("editor.attachments.errors.uploadFailed"));
 			}
 		}
-		if (next.length !== value.length) onChange(next);
+		if (added.length > 0) {
+			const current = latestValueRef.current;
+			const currentIds = new Set(current.map((a) => a.id));
+			onChange([...current, ...added.filter((a) => !currentIds.has(a.id))]);
+		}
 	};
 	const handleRemove = (id) => {
 		setUploadError(null);
@@ -2285,20 +2293,28 @@ function AttachmentThumbnail({ attachment }) {
 	const { config, http } = useEvalSvc();
 	const isCookieMode = config.auth.mode === "cookie";
 	const directSrc = `${config.baseURL.replace(/\/+$/, "")}/attachments/${encodeURIComponent(attachment.id)}`;
-	const [blobSrc, setBlobSrc] = useState(null);
+	const [blobState, setBlobState] = useState(null);
 	useEffect(() => {
 		if (isCookieMode) return;
+		const controller = new AbortController();
 		let cancelled = false;
 		let objectUrl = null;
-		http.get(`/attachments/${encodeURIComponent(attachment.id)}`, { responseType: "blob" }).then((res) => {
+		http.get(`/attachments/${encodeURIComponent(attachment.id)}`, {
+			responseType: "blob",
+			signal: controller.signal
+		}).then((res) => {
 			if (cancelled) return;
 			objectUrl = URL.createObjectURL(res.data);
-			setBlobSrc(objectUrl);
+			setBlobState({
+				id: attachment.id,
+				url: objectUrl
+			});
 		}).catch(() => {
-			if (!cancelled) setBlobSrc(null);
+			if (!cancelled) setBlobState(null);
 		});
 		return () => {
 			cancelled = true;
+			controller.abort();
 			if (objectUrl) URL.revokeObjectURL(objectUrl);
 		};
 	}, [
@@ -2306,6 +2322,7 @@ function AttachmentThumbnail({ attachment }) {
 		http,
 		isCookieMode
 	]);
+	const blobSrc = blobState?.id === attachment.id ? blobState.url : null;
 	const src = isCookieMode ? directSrc : blobSrc;
 	return /* @__PURE__ */ jsx("div", {
 		className: "flex h-24 w-full items-center justify-center bg-gray-100",
@@ -5191,7 +5208,10 @@ function TestCaseDetailPage({ testCaseId, mode = "edit", onDirtyChange }) {
 		});
 	}
 	function handleSaveAndRun(runId, savedTestCaseId) {
-		if (resolvedMode === "create") navigate(`../${savedTestCaseId}?tab=results`, { replace: true });
+		if (resolvedMode === "create") navigate(`../${encodeURIComponent(savedTestCaseId)}?tab=results`, {
+			replace: true,
+			relative: "path"
+		});
 		else {
 			setActiveRunId(runId);
 			setActiveTab("results");
