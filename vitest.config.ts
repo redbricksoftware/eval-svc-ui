@@ -19,5 +19,11 @@ export default defineConfig({
     setupFiles: ['./test/setup.ts'],
     css: false,
     include: ['test/**/*.test.{ts,tsx}'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.d.ts', 'src/**/types.ts', 'src/**/types/**', 'src/index.ts', 'src/hooks.ts'],
+      reporter: ['text', 'text-summary'],
+    },
   },
 });

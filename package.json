@@ -85,6 +85,7 @@
     "@types/react-dom": "^19.2.3",
     "@uiw/react-codemirror": "^4.25.10",
     "@vitejs/plugin-react": "^6.0.2",
+    "@vitest/coverage-v8": "^5.1.2",
     "axe-core": "^4.11.4",
     "axios": "^1.16.1",
     "eslint": "^10.4.0",

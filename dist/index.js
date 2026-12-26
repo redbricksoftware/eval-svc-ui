@@ -5,12 +5,12 @@ import { json, jsonParseLinter } from "@codemirror/lang-json";
 import { linter } from "@codemirror/lint";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import i18next from "i18next";
-import { i as registerEvalSvcI18n, n as EVAL_SVC_I18N_NS, r as evalSvcEnResources, t as EvalSvcProvider } from "./provider-ByloVZxH.js";
+import { i as registerEvalSvcI18n, n as EVAL_SVC_I18N_NS, r as evalSvcEnResources, t as EvalSvcProvider } from "./provider-CUpNocbt.js";
 import { useTranslation } from "react-i18next";
-import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import * as Dialog from "@radix-ui/react-dialog";
 import { n as useEvalSvc } from "./evalSvcContext-CuQXlDHQ.js";
-import { C as useTestCasePages, S as useTestCase, T as cacheKeys, _ as useRun, a as useTestProviderKey, b as useUpdateTestCase, c as useCatalogModels, d as useRerunRun, f as useRerunCell, g as useRunCells, h as useRunHistory, i as useEvalSettings, l as useRefreshOllamaModels, m as useLatestRunForTestCase, n as useRevokeWebhookToken, o as useUpdateEvalSettings, p as useLatestRunsForTestCases, r as useRotateWebhookToken, s as useRunEventsSse, t as useUploadAttachment, u as useAddCellAndRun, v as useCloneTestCase, w as useTestCases, x as useCreateTestCase, y as useDeleteTestCase } from "./hooks-BA1jbnx7.js";
+import { C as useDeleteTestCase, D as useTestCasePages, E as useTestCase, O as useTestCases, S as useCloneTestCase, T as useCreateTestCase, _ as useLatestRunsForTestCases, a as useUploadAttachment, b as useRunCells, c as useEvalSettings, d as useRunEventsSse, f as useCatalogModels, g as useRerunCell, h as useRerunRun, i as useSuiteSummary, k as cacheKeys, l as useTestProviderKey, m as useAddCellAndRun, n as useEvalApiKeys, o as useRevokeWebhookToken, p as useRefreshOllamaModels, r as useRevokeEvalApiKey, s as useRotateWebhookToken, t as useCreateEvalApiKey, u as useUpdateEvalSettings, v as useLatestRunForTestCase, w as useUpdateTestCase, x as useRun, y as useRunHistory } from "./hooks-wQVY7Lp3.js";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -5840,6 +5840,1075 @@ function ApiKeyField({ label, isStored, state, setState, testState, onTest, t })
 		]
 	});
 }
+// src/components/admin/SetupWizard/EvalSetupWizard.tsx
+var TEMPLATES = {
+	exact: {
+		evalType: EvalTypeENUM.JSON_EXACT,
+		name: "onboarding-json-exact",
+		systemPrompt: "Return ONLY a valid JSON object matching the requested fields.",
+		userPrompt: "Extract the customer name and priority from: \"Acme Corp requests urgent help.\"",
+		evalPrompt: "",
+		expectedJson: JSON.stringify({
+			customer: "Acme Corp",
+			priority: "urgent"
+		}, null, 2)
+	},
+	rubric: {
+		evalType: EvalTypeENUM.RUBRIC,
+		name: "onboarding-quality-rubric",
+		systemPrompt: "You are a concise, helpful customer support assistant.",
+		userPrompt: "Politely explain how to reset a password in 3 short steps.",
+		evalPrompt: "Response must be polite, under 120 words, and list 3 clear sequential steps.",
+		expectedJson: ""
+	},
+	schema: {
+		evalType: EvalTypeENUM.JSON_SCHEMA_ONLY,
+		name: "onboarding-json-schema",
+		systemPrompt: "Return ONLY a valid JSON object summarizing the ticket.",
+		userPrompt: "Summarize: \"Login fails with 500 after SSO redirect.\"",
+		evalPrompt: "",
+		expectedJson: JSON.stringify({
+			summary: "string",
+			severity: "string"
+		}, null, 2)
+	}
+};
+function modelKey(m) {
+	return `${m.provider}:${m.modelId}`;
+}
+function EvalSetupWizard({ basePath = "" }) {
+	const { t } = useTranslation(EVAL_SVC_I18N_NS);
+	const navigate = useNavigate();
+	const settings = useEvalSettings();
+	const catalog = useCatalogModels();
+	const updateSettings = useUpdateEvalSettings();
+	const testProvider = useTestProviderKey();
+	const createTestCase = useCreateTestCase();
+	const runTestCase = useRerunRun();
+	const [step, setStep] = useState(1);
+	const [stepError, setStepError] = useState(null);
+	const [applyError, setApplyError] = useState(null);
+	const [isApplying, setIsApplying] = useState(false);
+	const [synced, setSynced] = useState(false);
+	const [judgeProvider, setJudgeProvider] = useState(EvalProviderENUM.ANTHROPIC);
+	const [judgeModelId, setJudgeModelId] = useState("");
+	const [anthropicKey, setAnthropicKey] = useState("");
+	const [openaiKey, setOpenaiKey] = useState("");
+	const [geminiKey, setGeminiKey] = useState("");
+	const [ollamaBaseUrl, setOllamaBaseUrl] = useState("");
+	const [testMessages, setTestMessages] = useState({});
+	const [testingProvider, setTestingProvider] = useState(null);
+	const [template, setTemplate] = useState("rubric");
+	const [suiteTag, setSuiteTag] = useState("smoke");
+	const [evalName, setEvalName] = useState(TEMPLATES.rubric.name);
+	const [systemPrompt, setSystemPrompt] = useState(TEMPLATES.rubric.systemPrompt);
+	const [userPrompt, setUserPrompt] = useState(TEMPLATES.rubric.userPrompt);
+	const [evalPrompt, setEvalPrompt] = useState(TEMPLATES.rubric.evalPrompt);
+	const [expectedJson, setExpectedJson] = useState(TEMPLATES.rubric.expectedJson);
+	const [selectedModels, setSelectedModels] = useState([]);
+	if (settings.data && !synced) {
+		setSynced(true);
+		setJudgeProvider(settings.data.judgeModelProvider);
+		setJudgeModelId(settings.data.judgeModelId);
+		setOllamaBaseUrl(settings.data.ollamaBaseUrl ?? "");
+	}
+	const allModels = useMemo(() => {
+		const out = [];
+		for (const group of catalog.data?.providers ?? []) for (const m of group.models) out.push({
+			provider: group.provider,
+			modelId: m.modelId
+		});
+		return out;
+	}, [catalog.data]);
+	const judgeProviderModels = useMemo(() => catalog.data?.providers.find((p) => p.provider === judgeProvider)?.models ?? [], [catalog.data, judgeProvider]);
+	const providers = useMemo(() => {
+		const d = settings.data;
+		return [
+			{
+				provider: EvalProviderENUM.ANTHROPIC,
+				labelKey: "settings.providers.anthropic",
+				hasKey: Boolean(d?.hasAnthropicKey || anthropicKey.trim())
+			},
+			{
+				provider: EvalProviderENUM.OPENAI,
+				labelKey: "settings.providers.openai",
+				hasKey: Boolean(d?.hasOpenaiKey || openaiKey.trim())
+			},
+			{
+				provider: EvalProviderENUM.GEMINI,
+				labelKey: "settings.providers.gemini",
+				hasKey: Boolean(d?.hasGeminiKey || geminiKey.trim())
+			},
+			{
+				provider: EvalProviderENUM.OLLAMA,
+				labelKey: "settings.providers.ollamaLocal",
+				hasKey: Boolean(d?.ollamaBaseUrl || ollamaBaseUrl.trim())
+			}
+		];
+	}, [
+		settings.data,
+		anthropicKey,
+		openaiKey,
+		geminiKey,
+		ollamaBaseUrl
+	]);
+	function buildSettingsPatch() {
+		const base = settings.data;
+		const patch = {};
+		if (!base) return patch;
+		if (judgeProvider !== base.judgeModelProvider) patch.judgeModelProvider = judgeProvider;
+		const trimmedJudge = judgeModelId.trim();
+		if (trimmedJudge && trimmedJudge !== base.judgeModelId) patch.judgeModelId = trimmedJudge;
+		if (anthropicKey.trim()) patch.anthropicApiKey = anthropicKey.trim();
+		if (openaiKey.trim()) patch.openaiApiKey = openaiKey.trim();
+		if (geminiKey.trim()) patch.geminiApiKey = geminiKey.trim();
+		if (ollamaBaseUrl.trim() !== (base.ollamaBaseUrl ?? "")) patch.ollamaBaseUrl = ollamaBaseUrl.trim() || null;
+		return patch;
+	}
+	const settingsPatch = buildSettingsPatch();
+	const hasSettingsChanges = Object.keys(settingsPatch).length > 0;
+	const activeTemplate = TEMPLATES[template];
+	function applyTemplate(next) {
+		setTemplate(next);
+		const tpl = TEMPLATES[next];
+		setEvalName(tpl.name);
+		setSystemPrompt(tpl.systemPrompt);
+		setUserPrompt(tpl.userPrompt);
+		setEvalPrompt(tpl.evalPrompt);
+		setExpectedJson(tpl.expectedJson);
+		setStepError(null);
+	}
+	function toggleModel(m) {
+		const k = modelKey(m);
+		setSelectedModels((prev) => prev.some((x) => modelKey(x) === k) ? prev.filter((x) => modelKey(x) !== k) : [...prev, m]);
+	}
+	async function handleTestConnection(provider) {
+		setTestingProvider(provider);
+		try {
+			const key = provider === EvalProviderENUM.ANTHROPIC ? anthropicKey.trim() || void 0 : provider === EvalProviderENUM.OPENAI ? openaiKey.trim() || void 0 : provider === EvalProviderENUM.GEMINI ? geminiKey.trim() || void 0 : void 0;
+			const url = provider === EvalProviderENUM.OLLAMA ? ollamaBaseUrl.trim() || void 0 : void 0;
+			const res = await testProvider.mutateAsync({
+				provider,
+				...key ? { apiKey: key } : {},
+				...url ? { ollamaBaseUrl: url } : {}
+			});
+			setTestMessages((prev) => ({
+				...prev,
+				[provider]: {
+					ok: res.ok,
+					text: res.message
+				}
+			}));
+		} catch (err) {
+			setTestMessages((prev) => ({
+				...prev,
+				[provider]: {
+					ok: false,
+					text: parseEvalSvcError(err).message || t("settings.testFailed")
+				}
+			}));
+		} finally {
+			setTestingProvider(null);
+		}
+	}
+	function handleNextFromStep1() {
+		setStepError(null);
+		if (!judgeModelId.trim()) {
+			setStepError(t("wizard.errors.judgeModelRequired"));
+			return;
+		}
+		setStep(2);
+	}
+	function handleNextFromStep2() {
+		setStepError(null);
+		if (!evalName.trim()) {
+			setStepError(t("wizard.errors.nameRequired"));
+			return;
+		}
+		if (!systemPrompt.trim() || !userPrompt.trim()) {
+			setStepError(t("wizard.errors.promptsRequired"));
+			return;
+		}
+		if (selectedModels.length === 0) {
+			setStepError(t("wizard.errors.modelsRequired"));
+			return;
+		}
+		if (activeTemplate.evalType !== EvalTypeENUM.RUBRIC) try {
+			JSON.parse(expectedJson || "{}");
+		} catch {
+			setStepError(t("wizard.errors.expectedJsonInvalid"));
+			return;
+		}
+		setStep(3);
+	}
+	async function handleApplyAndRun() {
+		setApplyError(null);
+		setIsApplying(true);
+		try {
+			if (hasSettingsChanges) await updateSettings.mutateAsync(settingsPatch);
+			const trimmedTag = suiteTag.trim();
+			const dto = {
+				name: evalName.trim(),
+				systemPrompt: systemPrompt.trim(),
+				userPrompt: userPrompt.trim(),
+				inputData: "",
+				evalType: activeTemplate.evalType,
+				...activeTemplate.evalType === EvalTypeENUM.RUBRIC ? { evalPrompt: evalPrompt.trim() || void 0 } : { expectedJson: JSON.parse(expectedJson || "{}") },
+				models: selectedModels,
+				tags: trimmedTag ? [trimmedTag] : [],
+				enabled: true
+			};
+			const created = await createTestCase.mutateAsync(dto);
+			await runTestCase.mutateAsync({ testCaseId: created.id });
+			const cleanBase = basePath.replace(/\/$/, "");
+			navigate(`${cleanBase}/${encodeURIComponent(created.id)}`);
+		} catch (err) {
+			setApplyError(parseEvalSvcError(err).message || t("wizard.errors.applyFailed"));
+		} finally {
+			setIsApplying(false);
+		}
+	}
+	if (settings.isLoading) return /* @__PURE__ */ jsx("div", {
+		className: "p-6 text-sm text-gray-500",
+		children: t("settings.loading")
+	});
+	if (settings.isError || !settings.data) return /* @__PURE__ */ jsxs("div", {
+		className: "m-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700",
+		role: "alert",
+		children: [t("settings.loadError"), /* @__PURE__ */ jsx("button", {
+			type: "button",
+			className: "ml-3 underline cursor-pointer",
+			onClick: () => void settings.refetch(),
+			children: t("settings.retry")
+		})]
+	});
+	const steps = [
+		{
+			id: 1,
+			label: t("wizard.steps.providers")
+		},
+		{
+			id: 2,
+			label: t("wizard.steps.firstEval")
+		},
+		{
+			id: 3,
+			label: t("wizard.steps.review")
+		}
+	];
+	return /* @__PURE__ */ jsxs("div", {
+		className: "mx-auto max-w-4xl px-6 py-8 space-y-6",
+		"data-testid": "eval-setup-wizard",
+		children: [
+			/* @__PURE__ */ jsxs("header", { children: [/* @__PURE__ */ jsx("h1", {
+				className: "text-2xl font-semibold text-gray-900",
+				children: t("wizard.title")
+			}), /* @__PURE__ */ jsx("p", {
+				className: "mt-1 text-sm text-gray-600",
+				children: t("wizard.subtitle")
+			})] }),
+			/* @__PURE__ */ jsx("nav", {
+				"aria-label": t("wizard.stepsNavAria"),
+				className: "flex flex-wrap gap-2",
+				children: steps.map((s) => /* @__PURE__ */ jsxs("button", {
+					type: "button",
+					"aria-current": step === s.id ? "step" : void 0,
+					onClick: () => {
+						if (s.id < step) {
+							setStepError(null);
+							setStep(s.id);
+						}
+					},
+					className: ["rounded-full px-3 py-1.5 text-xs font-medium cursor-pointer border", step === s.id ? "border-blue-600 bg-blue-600 text-white" : s.id < step ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-gray-200 bg-gray-50 text-gray-500"].join(" "),
+					children: [
+						s.id,
+						". ",
+						s.label
+					]
+				}, s.id))
+			}),
+			step === 1 && /* @__PURE__ */ jsxs("section", {
+				className: "space-y-5 rounded-lg border border-gray-200 bg-white p-5",
+				children: [
+					/* @__PURE__ */ jsx("div", {
+						className: "space-y-3",
+						children: providers.map(({ provider, labelKey, hasKey }) => {
+							const value = provider === EvalProviderENUM.ANTHROPIC ? anthropicKey : provider === EvalProviderENUM.OPENAI ? openaiKey : provider === EvalProviderENUM.GEMINI ? geminiKey : ollamaBaseUrl;
+							const onValueChange = provider === EvalProviderENUM.ANTHROPIC ? setAnthropicKey : provider === EvalProviderENUM.OPENAI ? setOpenaiKey : provider === EvalProviderENUM.GEMINI ? setGeminiKey : setOllamaBaseUrl;
+							const testMsg = testMessages[provider];
+							return /* @__PURE__ */ jsxs("div", {
+								className: "rounded-md border border-gray-200 p-3 space-y-2",
+								children: [
+									/* @__PURE__ */ jsxs("div", {
+										className: "flex items-center justify-between gap-2",
+										children: [/* @__PURE__ */ jsx("span", {
+											className: "text-sm font-medium text-gray-900",
+											children: t(labelKey)
+										}), /* @__PURE__ */ jsx("span", {
+											className: `rounded-full px-2 py-0.5 text-xs font-medium ${hasKey ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`,
+											children: hasKey ? t("wizard.readyBadge") : t("wizard.needsKeyBadge")
+										})]
+									}),
+									/* @__PURE__ */ jsxs("div", {
+										className: "flex flex-wrap items-center gap-2",
+										children: [/* @__PURE__ */ jsx("input", {
+											"aria-label": t(labelKey),
+											type: provider === EvalProviderENUM.OLLAMA ? "url" : "password",
+											autoComplete: "off",
+											placeholder: provider === EvalProviderENUM.OLLAMA ? t("settings.ollamaUrlPlaceholder") : t("wizard.providerKeyPlaceholder"),
+											className: "h-9 min-w-[220px] flex-1 rounded-md border border-gray-300 px-3 text-sm",
+											value,
+											onChange: (e) => onValueChange(e.target.value)
+										}), /* @__PURE__ */ jsx("button", {
+											type: "button",
+											disabled: testingProvider === provider,
+											onClick: () => void handleTestConnection(provider),
+											className: "h-9 cursor-pointer rounded-md border border-gray-300 bg-white px-3 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50",
+											children: testingProvider === provider ? t("wizard.testing") : t("wizard.testConnection")
+										})]
+									}),
+									testMsg && /* @__PURE__ */ jsx("p", {
+										role: "status",
+										className: `text-xs ${testMsg.ok ? "text-emerald-700" : "text-red-700"}`,
+										children: testMsg.text
+									})
+								]
+							}, provider);
+						})
+					}),
+					/* @__PURE__ */ jsxs("div", {
+						className: "border-t border-gray-200 pt-4 space-y-3",
+						children: [/* @__PURE__ */ jsx("h2", {
+							className: "text-sm font-semibold text-gray-800",
+							children: t("wizard.judgeSectionTitle")
+						}), /* @__PURE__ */ jsxs("div", {
+							className: "grid grid-cols-1 gap-3 sm:grid-cols-2",
+							children: [/* @__PURE__ */ jsxs("label", {
+								className: "block text-xs font-medium text-gray-700",
+								children: [t("wizard.judgeProviderLabel"), /* @__PURE__ */ jsx("select", {
+									className: "mt-1 h-9 w-full rounded-md border border-gray-300 bg-white px-2 text-sm",
+									value: judgeProvider,
+									onChange: (e) => {
+										const next = e.target.value;
+										setJudgeProvider(next);
+										const firstModel = catalog.data?.providers.find((p) => p.provider === next)?.models[0]?.modelId ?? "";
+										if (firstModel) setJudgeModelId(firstModel);
+									},
+									children: providers.map((p) => /* @__PURE__ */ jsx("option", {
+										value: p.provider,
+										children: t(p.labelKey)
+									}, p.provider))
+								})]
+							}), /* @__PURE__ */ jsxs("label", {
+								className: "block text-xs font-medium text-gray-700",
+								children: [t("wizard.judgeModelLabel"), judgeProviderModels.length > 0 ? /* @__PURE__ */ jsxs("select", {
+									className: "mt-1 h-9 w-full rounded-md border border-gray-300 bg-white px-2 text-sm",
+									value: judgeProviderModels.some((m) => m.modelId === judgeModelId) ? judgeModelId : "",
+									onChange: (e) => setJudgeModelId(e.target.value),
+									children: [/* @__PURE__ */ jsx("option", {
+										value: "",
+										children: "—"
+									}), judgeProviderModels.map((m) => /* @__PURE__ */ jsx("option", {
+										value: m.modelId,
+										children: m.modelId
+									}, m.modelId))]
+								}) : /* @__PURE__ */ jsx("input", {
+									className: "mt-1 h-9 w-full rounded-md border border-gray-300 px-3 text-sm",
+									value: judgeModelId,
+									onChange: (e) => setJudgeModelId(e.target.value)
+								})]
+							})]
+						})]
+					}),
+					stepError && /* @__PURE__ */ jsx("p", {
+						role: "alert",
+						className: "text-sm text-red-700",
+						children: stepError
+					}),
+					/* @__PURE__ */ jsx("div", {
+						className: "flex justify-end",
+						children: /* @__PURE__ */ jsx("button", {
+							type: "button",
+							onClick: handleNextFromStep1,
+							className: "h-9 cursor-pointer rounded-md bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700",
+							children: t("wizard.next")
+						})
+					})
+				]
+			}),
+			step === 2 && /* @__PURE__ */ jsxs("section", {
+				className: "space-y-4 rounded-lg border border-gray-200 bg-white p-5",
+				children: [
+					/* @__PURE__ */ jsxs("div", {
+						className: "grid grid-cols-1 gap-3 sm:grid-cols-2",
+						children: [/* @__PURE__ */ jsxs("label", {
+							className: "block text-xs font-medium text-gray-700",
+							children: [t("wizard.templateLabel"), /* @__PURE__ */ jsxs("select", {
+								className: "mt-1 h-9 w-full rounded-md border border-gray-300 bg-white px-2 text-sm",
+								value: template,
+								onChange: (e) => applyTemplate(e.target.value),
+								children: [
+									/* @__PURE__ */ jsx("option", {
+										value: "rubric",
+										children: t("wizard.templates.rubric")
+									}),
+									/* @__PURE__ */ jsx("option", {
+										value: "exact",
+										children: t("wizard.templates.exact")
+									}),
+									/* @__PURE__ */ jsx("option", {
+										value: "schema",
+										children: t("wizard.templates.schema")
+									})
+								]
+							})]
+						}), /* @__PURE__ */ jsxs("label", {
+							className: "block text-xs font-medium text-gray-700",
+							children: [t("wizard.optionalTagLabel"), /* @__PURE__ */ jsx("input", {
+								placeholder: t("wizard.optionalTagPlaceholder"),
+								className: "mt-1 h-9 w-full rounded-md border border-gray-300 px-3 text-sm",
+								value: suiteTag,
+								onChange: (e) => setSuiteTag(e.target.value)
+							})]
+						})]
+					}),
+					/* @__PURE__ */ jsxs("label", {
+						className: "block text-xs font-medium text-gray-700",
+						children: [t("wizard.evalNameLabel"), /* @__PURE__ */ jsx("input", {
+							className: "mt-1 h-9 w-full rounded-md border border-gray-300 px-3 text-sm",
+							value: evalName,
+							onChange: (e) => setEvalName(e.target.value)
+						})]
+					}),
+					/* @__PURE__ */ jsxs("div", {
+						className: "grid grid-cols-1 gap-3 sm:grid-cols-2",
+						children: [/* @__PURE__ */ jsxs("label", {
+							className: "block text-xs font-medium text-gray-700",
+							children: [t("wizard.evalSystemPromptLabel"), /* @__PURE__ */ jsx("textarea", {
+								rows: 3,
+								className: "mt-1 w-full rounded-md border border-gray-300 p-2 text-sm",
+								value: systemPrompt,
+								onChange: (e) => setSystemPrompt(e.target.value)
+							})]
+						}), /* @__PURE__ */ jsxs("label", {
+							className: "block text-xs font-medium text-gray-700",
+							children: [t("wizard.evalUserPromptLabel"), /* @__PURE__ */ jsx("textarea", {
+								rows: 3,
+								className: "mt-1 w-full rounded-md border border-gray-300 p-2 text-sm",
+								value: userPrompt,
+								onChange: (e) => setUserPrompt(e.target.value)
+							})]
+						})]
+					}),
+					activeTemplate.evalType === EvalTypeENUM.RUBRIC ? /* @__PURE__ */ jsxs("label", {
+						className: "block text-xs font-medium text-gray-700",
+						children: [t("wizard.evalPromptLabel"), /* @__PURE__ */ jsx("textarea", {
+							rows: 2,
+							className: "mt-1 w-full rounded-md border border-gray-300 p-2 text-sm",
+							value: evalPrompt,
+							onChange: (e) => setEvalPrompt(e.target.value)
+						})]
+					}) : /* @__PURE__ */ jsxs("label", {
+						className: "block text-xs font-medium text-gray-700",
+						children: [t("wizard.evalExpectedJsonLabel"), /* @__PURE__ */ jsx("textarea", {
+							rows: 4,
+							className: "mt-1 w-full rounded-md border border-gray-300 p-2 font-mono text-xs",
+							value: expectedJson,
+							onChange: (e) => setExpectedJson(e.target.value)
+						})]
+					}),
+					/* @__PURE__ */ jsxs("fieldset", {
+						className: "space-y-2",
+						children: [/* @__PURE__ */ jsx("legend", {
+							className: "text-xs font-medium text-gray-700",
+							children: t("wizard.modelsLabel")
+						}), allModels.length === 0 ? /* @__PURE__ */ jsx("p", {
+							className: "text-xs text-gray-500",
+							children: t("modelsPicker.noModels")
+						}) : /* @__PURE__ */ jsx("div", {
+							className: "grid grid-cols-1 gap-1.5 sm:grid-cols-2",
+							children: allModels.map((m) => {
+								const k = modelKey(m);
+								const checked = selectedModels.some((x) => modelKey(x) === k);
+								return /* @__PURE__ */ jsxs("label", {
+									className: "inline-flex items-center gap-2 rounded border border-gray-200 px-2.5 py-1.5 text-xs cursor-pointer",
+									children: [/* @__PURE__ */ jsx("input", {
+										type: "checkbox",
+										checked,
+										onChange: () => toggleModel(m)
+									}), /* @__PURE__ */ jsxs("span", {
+										className: "font-mono",
+										children: [
+											m.provider,
+											"/",
+											m.modelId
+										]
+									})]
+								}, k);
+							})
+						})]
+					}),
+					stepError && /* @__PURE__ */ jsx("p", {
+						role: "alert",
+						className: "text-sm text-red-700",
+						children: stepError
+					}),
+					/* @__PURE__ */ jsxs("div", {
+						className: "flex justify-between",
+						children: [/* @__PURE__ */ jsx("button", {
+							type: "button",
+							onClick: () => {
+								setStepError(null);
+								setStep(1);
+							},
+							className: "h-9 cursor-pointer rounded-md border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50",
+							children: t("wizard.back")
+						}), /* @__PURE__ */ jsx("button", {
+							type: "button",
+							onClick: handleNextFromStep2,
+							className: "h-9 cursor-pointer rounded-md bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700",
+							children: t("wizard.next")
+						})]
+					})
+				]
+			}),
+			step === 3 && /* @__PURE__ */ jsxs("section", {
+				className: "space-y-4 rounded-lg border border-gray-200 bg-white p-5",
+				children: [
+					/* @__PURE__ */ jsxs("div", {
+						className: "space-y-2 text-sm text-gray-800",
+						children: [
+							/* @__PURE__ */ jsxs("div", {
+								className: "flex items-center justify-between border-b border-gray-100 pb-2",
+								children: [/* @__PURE__ */ jsx("span", { children: hasSettingsChanges ? t("wizard.reviewSettingsSaving") : t("wizard.reviewSettingsReusing") }), /* @__PURE__ */ jsxs("span", {
+									className: "font-mono text-xs text-gray-600",
+									children: [
+										judgeProvider,
+										"/",
+										judgeModelId
+									]
+								})]
+							}),
+							/* @__PURE__ */ jsxs("div", {
+								className: "flex items-center justify-between border-b border-gray-100 pb-2",
+								children: [/* @__PURE__ */ jsxs("span", { children: [
+									t("wizard.reviewTestCaseTitle"),
+									": ",
+									/* @__PURE__ */ jsx("strong", { children: evalName }),
+									" (",
+									activeTemplate.evalType,
+									")"
+								] }), /* @__PURE__ */ jsx("span", {
+									className: "text-xs text-gray-600",
+									children: suiteTag.trim() ? t("wizard.reviewSuiteTag", { tag: suiteTag.trim() }) : t("wizard.reviewNoSuiteTag")
+								})]
+							}),
+							/* @__PURE__ */ jsxs("p", {
+								className: "text-xs text-gray-600",
+								children: [
+									t("wizard.reviewModelsCount", { count: selectedModels.length }),
+									":",
+									" ",
+									/* @__PURE__ */ jsx("span", {
+										className: "font-mono",
+										children: selectedModels.map((m) => `${m.provider}/${m.modelId}`).join(", ")
+									})
+								]
+							})
+						]
+					}),
+					applyError && /* @__PURE__ */ jsx("p", {
+						role: "alert",
+						className: "text-sm text-red-700",
+						children: applyError
+					}),
+					/* @__PURE__ */ jsxs("div", {
+						className: "flex justify-between",
+						children: [/* @__PURE__ */ jsx("button", {
+							type: "button",
+							disabled: isApplying,
+							onClick: () => setStep(2),
+							className: "h-9 cursor-pointer rounded-md border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50",
+							children: t("wizard.back")
+						}), /* @__PURE__ */ jsx("button", {
+							type: "button",
+							disabled: isApplying,
+							onClick: () => void handleApplyAndRun(),
+							className: "h-9 cursor-pointer rounded-md bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50",
+							children: isApplying ? t("wizard.applying") : t("wizard.applyAndRun")
+						})]
+					})
+				]
+			})
+		]
+	});
+}
+// src/components/admin/Suites/SuitesPage.tsx
+function SuitesPage() {
+	const { t } = useTranslation(EVAL_SVC_I18N_NS);
+	const testCases = useTestCases({ limit: 100 });
+	const [tagInput, setTagInput] = useState("");
+	const [activeTag, setActiveTag] = useState("");
+	const discoveredTags = useMemo(() => {
+		const set = /* @__PURE__ */ new Set();
+		for (const tc of testCases.data?.items ?? []) for (const tag of tc.tags ?? []) if (tag.trim()) set.add(tag.trim());
+		return Array.from(set).sort();
+	}, [testCases.data]);
+	const effectiveTag = activeTag || discoveredTags[0] || "";
+	const summary = useSuiteSummary(effectiveTag);
+	function handleLoad(e) {
+		e.preventDefault();
+		const trimmed = tagInput.trim();
+		if (trimmed) setActiveTag(trimmed);
+	}
+	return /* @__PURE__ */ jsxs("div", {
+		className: "mx-auto max-w-5xl px-6 py-8 space-y-6",
+		"data-testid": "suites-page",
+		children: [
+			/* @__PURE__ */ jsxs("header", { children: [/* @__PURE__ */ jsx("h1", {
+				className: "text-2xl font-semibold text-gray-900",
+				children: t("suites.title")
+			}), /* @__PURE__ */ jsx("p", {
+				className: "mt-1 text-sm text-gray-600",
+				children: t("suites.subtitle")
+			})] }),
+			/* @__PURE__ */ jsxs("section", {
+				className: "rounded-lg border border-gray-200 bg-white p-5 space-y-4",
+				children: [/* @__PURE__ */ jsxs("form", {
+					onSubmit: handleLoad,
+					className: "flex flex-wrap items-end gap-2",
+					children: [/* @__PURE__ */ jsxs("label", {
+						className: "block text-xs font-medium text-gray-700",
+						children: [t("suites.tagInputLabel"), /* @__PURE__ */ jsx("input", {
+							placeholder: t("suites.tagInputPlaceholder"),
+							className: "mt-1 block h-9 w-64 rounded-md border border-gray-300 px-3 text-sm",
+							value: tagInput,
+							onChange: (e) => setTagInput(e.target.value)
+						})]
+					}), /* @__PURE__ */ jsx("button", {
+						type: "submit",
+						disabled: !tagInput.trim(),
+						className: "h-9 cursor-pointer rounded-md bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50",
+						children: t("suites.loadSummary")
+					})]
+				}), /* @__PURE__ */ jsxs("div", {
+					className: "space-y-1.5",
+					children: [/* @__PURE__ */ jsx("p", {
+						className: "text-xs font-medium text-gray-600",
+						children: t("suites.discoveredTags")
+					}), discoveredTags.length === 0 ? /* @__PURE__ */ jsx("p", {
+						className: "text-xs text-gray-500",
+						children: t("suites.noTags")
+					}) : /* @__PURE__ */ jsx("div", {
+						className: "flex flex-wrap gap-1.5",
+						children: discoveredTags.map((tag) => /* @__PURE__ */ jsx("button", {
+							type: "button",
+							onClick: () => {
+								setActiveTag(tag);
+								setTagInput(tag);
+							},
+							className: `cursor-pointer rounded-full px-3 py-1 text-xs font-medium border ${effectiveTag === tag ? "border-blue-600 bg-blue-600 text-white" : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"}`,
+							children: tag
+						}, tag))
+					})]
+				})]
+			}),
+			effectiveTag && /* @__PURE__ */ jsxs("section", {
+				className: "rounded-lg border border-gray-200 bg-white p-5 space-y-4",
+				children: [
+					/* @__PURE__ */ jsxs("div", {
+						className: "flex flex-wrap items-center justify-between gap-2",
+						children: [/* @__PURE__ */ jsx("h2", {
+							className: "text-lg font-semibold text-gray-900",
+							children: effectiveTag
+						}), summary.data && /* @__PURE__ */ jsxs("div", {
+							className: "flex gap-4 text-xs text-gray-600",
+							children: [/* @__PURE__ */ jsxs("span", { children: [
+								t("suites.stats.testCases"),
+								": ",
+								/* @__PURE__ */ jsx("strong", { children: summary.data.testCaseCount })
+							] }), /* @__PURE__ */ jsxs("span", { children: [
+								t("suites.stats.latestRuns"),
+								": ",
+								/* @__PURE__ */ jsx("strong", { children: summary.data.latestRunCount })
+							] })]
+						})]
+					}),
+					summary.isLoading && /* @__PURE__ */ jsx("p", {
+						className: "text-sm text-gray-500",
+						children: t("suites.loading")
+					}),
+					summary.isError && /* @__PURE__ */ jsx("p", {
+						role: "alert",
+						className: "text-sm text-red-700",
+						children: t("suites.error")
+					}),
+					summary.data && summary.data.models.length === 0 && /* @__PURE__ */ jsx("p", {
+						className: "text-sm text-gray-500",
+						children: t("suites.emptySummary", { tag: effectiveTag })
+					}),
+					summary.data && summary.data.models.length > 0 && /* @__PURE__ */ jsx("div", {
+						className: "overflow-x-auto",
+						children: /* @__PURE__ */ jsxs("table", {
+							className: "w-full text-sm",
+							children: [/* @__PURE__ */ jsx("thead", {
+								className: "text-left text-xs uppercase text-gray-500",
+								children: /* @__PURE__ */ jsxs("tr", { children: [
+									/* @__PURE__ */ jsx("th", {
+										className: "py-2 pr-3",
+										children: t("suites.columns.model")
+									}),
+									/* @__PURE__ */ jsx("th", {
+										className: "py-2 pr-3 text-right",
+										children: t("suites.columns.cells")
+									}),
+									/* @__PURE__ */ jsx("th", {
+										className: "py-2 pr-3 text-right",
+										children: t("suites.columns.passRate")
+									}),
+									/* @__PURE__ */ jsx("th", {
+										className: "py-2 pr-3 text-right",
+										children: t("suites.columns.errorRate")
+									}),
+									/* @__PURE__ */ jsx("th", {
+										className: "py-2 pr-3 text-right",
+										children: t("suites.columns.avgLatency")
+									}),
+									/* @__PURE__ */ jsx("th", {
+										className: "py-2 text-right",
+										children: t("suites.columns.totalCost")
+									})
+								] })
+							}), /* @__PURE__ */ jsx("tbody", { children: summary.data.models.map((m) => /* @__PURE__ */ jsxs("tr", {
+								className: "border-t border-gray-200",
+								children: [
+									/* @__PURE__ */ jsxs("td", {
+										className: "py-2 pr-3 font-mono text-xs",
+										children: [
+											m.provider,
+											"/",
+											m.modelId
+										]
+									}),
+									/* @__PURE__ */ jsxs("td", {
+										className: "py-2 pr-3 text-right",
+										children: [
+											m.passedCells,
+											" / ",
+											m.failedCells,
+											" / ",
+											m.erroredCells
+										]
+									}),
+									/* @__PURE__ */ jsxs("td", {
+										className: "py-2 pr-3 text-right",
+										children: [(m.passRate * 100).toFixed(1), "%"]
+									}),
+									/* @__PURE__ */ jsxs("td", {
+										className: "py-2 pr-3 text-right",
+										children: [(m.errorRate * 100).toFixed(1), "%"]
+									}),
+									/* @__PURE__ */ jsxs("td", {
+										className: "py-2 pr-3 text-right",
+										children: [Math.round(m.avgLatencyMs), "ms"]
+									}),
+									/* @__PURE__ */ jsxs("td", {
+										className: "py-2 text-right",
+										children: ["$", m.totalCostUsd.toFixed(4)]
+									})
+								]
+							}, `${m.provider}:${m.modelId}`)) })]
+						})
+					})
+				]
+			})
+		]
+	});
+}
+// src/components/admin/ApiKeys/ApiKeysPage.tsx
+var ROLES = [
+	"viewer",
+	"operator",
+	"admin"
+];
+var ROLE_LABEL_KEYS = {
+	viewer: "apiKeys.roles.viewer",
+	operator: "apiKeys.roles.operator",
+	admin: "apiKeys.roles.admin"
+};
+var SCOPES = [
+	"eval:read",
+	"eval:write",
+	"eval:admin"
+];
+function ApiKeysPage() {
+	const { t } = useTranslation(EVAL_SVC_I18N_NS);
+	const keys = useEvalApiKeys();
+	const createKey = useCreateEvalApiKey();
+	const revokeKey = useRevokeEvalApiKey();
+	const [name, setName] = useState("");
+	const [role, setRole] = useState("operator");
+	const [selectedScopes, setSelectedScopes] = useState([]);
+	const [issued, setIssued] = useState(null);
+	const [copied, setCopied] = useState(false);
+	const [copyError, setCopyError] = useState(null);
+	const [error, setError] = useState(null);
+	const timerRef = useRef(null);
+	useEffect(() => {
+		if (!copied) return;
+		timerRef.current = setTimeout(() => setCopied(false), 1500);
+		return () => {
+			if (timerRef.current) clearTimeout(timerRef.current);
+		};
+	}, [copied]);
+	function toggleScope(scope) {
+		setSelectedScopes((prev) => prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope]);
+	}
+	async function handleIssue(e) {
+		e.preventDefault();
+		if (!name.trim()) return;
+		setError(null);
+		try {
+			const created = await createKey.mutateAsync({
+				name: name.trim(),
+				role,
+				...selectedScopes.length > 0 ? { scopes: selectedScopes } : {}
+			});
+			setIssued(created);
+			setCopied(false);
+			setCopyError(null);
+			setName("");
+			setSelectedScopes([]);
+		} catch (err) {
+			setError(parseEvalSvcError(err).message || t("apiKeys.loadError"));
+		}
+	}
+	async function handleCopy() {
+		if (!issued) return;
+		setCopyError(null);
+		try {
+			await navigator.clipboard.writeText(issued.plaintext);
+			setCopied(true);
+		} catch {
+			setCopyError(t("apiKeys.copyFailed"));
+		}
+	}
+	function handleRevoke(id) {
+		setError(null);
+		revokeKey.mutate(id, {
+			onSuccess: () => {
+				if (issued?.id === id) setIssued(null);
+			},
+			onError: (err) => {
+				setError(parseEvalSvcError(err).message || t("apiKeys.loadError"));
+			}
+		});
+	}
+	return /* @__PURE__ */ jsxs("div", {
+		className: "mx-auto max-w-5xl px-6 py-8 space-y-6",
+		"data-testid": "api-keys-page",
+		children: [
+			/* @__PURE__ */ jsxs("header", { children: [/* @__PURE__ */ jsx("h1", {
+				className: "text-2xl font-semibold text-gray-900",
+				children: t("apiKeys.title")
+			}), /* @__PURE__ */ jsx("p", {
+				className: "mt-1 text-sm text-gray-600",
+				children: t("apiKeys.subtitle")
+			})] }),
+			issued && /* @__PURE__ */ jsxs("div", {
+				role: "status",
+				className: "rounded-md border border-amber-300 bg-amber-50 p-4 text-sm space-y-2",
+				children: [
+					/* @__PURE__ */ jsx("p", {
+						className: "font-semibold text-amber-900",
+						children: t("apiKeys.oneTimeTitle")
+					}),
+					/* @__PURE__ */ jsx("code", {
+						className: "block break-all rounded bg-white px-2 py-1 text-xs border border-amber-200",
+						children: issued.plaintext
+					}),
+					/* @__PURE__ */ jsxs("div", {
+						className: "flex gap-2",
+						children: [/* @__PURE__ */ jsx("button", {
+							type: "button",
+							onClick: () => void handleCopy(),
+							className: "h-8 cursor-pointer rounded-md border border-gray-300 bg-white px-3 text-xs font-medium text-gray-800 hover:bg-gray-50",
+							children: copied ? t("apiKeys.copied") : t("apiKeys.copy")
+						}), /* @__PURE__ */ jsx("button", {
+							type: "button",
+							onClick: () => setIssued(null),
+							className: "h-8 cursor-pointer rounded-md border border-gray-300 bg-white px-3 text-xs font-medium text-gray-800 hover:bg-gray-50",
+							children: t("apiKeys.done")
+						})]
+					}),
+					copyError && /* @__PURE__ */ jsx("p", {
+						role: "alert",
+						className: "text-xs text-red-700",
+						children: copyError
+					})
+				]
+			}),
+			/* @__PURE__ */ jsxs("section", {
+				className: "rounded-lg border border-gray-200 bg-white p-5 space-y-4",
+				children: [/* @__PURE__ */ jsxs("form", {
+					onSubmit: (e) => void handleIssue(e),
+					className: "space-y-3",
+					children: [
+						/* @__PURE__ */ jsxs("div", {
+							className: "grid grid-cols-1 gap-3 sm:grid-cols-3",
+							children: [/* @__PURE__ */ jsxs("label", {
+								className: "block text-xs font-medium text-gray-700 sm:col-span-2",
+								children: [t("apiKeys.nameLabel"), /* @__PURE__ */ jsx("input", {
+									required: true,
+									placeholder: t("apiKeys.namePlaceholder"),
+									className: "mt-1 block h-9 w-full rounded-md border border-gray-300 px-3 text-sm",
+									value: name,
+									onChange: (e) => setName(e.target.value)
+								})]
+							}), /* @__PURE__ */ jsxs("label", {
+								className: "block text-xs font-medium text-gray-700",
+								children: [t("apiKeys.roleLabel"), /* @__PURE__ */ jsx("select", {
+									className: "mt-1 block h-9 w-full rounded-md border border-gray-300 bg-white px-2 text-sm",
+									value: role,
+									onChange: (e) => setRole(e.target.value),
+									children: ROLES.map((r) => /* @__PURE__ */ jsx("option", {
+										value: r,
+										children: t(ROLE_LABEL_KEYS[r])
+									}, r))
+								})]
+							})]
+						}),
+						/* @__PURE__ */ jsxs("fieldset", {
+							className: "flex flex-wrap items-center gap-3 text-xs",
+							children: [/* @__PURE__ */ jsx("legend", {
+								className: "mb-1 text-xs font-medium text-gray-700",
+								children: t("apiKeys.scopesLabel")
+							}), SCOPES.map((s) => /* @__PURE__ */ jsxs("label", {
+								className: "inline-flex items-center gap-1.5 cursor-pointer",
+								children: [/* @__PURE__ */ jsx("input", {
+									type: "checkbox",
+									checked: selectedScopes.includes(s),
+									onChange: () => toggleScope(s)
+								}), /* @__PURE__ */ jsx("span", {
+									className: "font-mono",
+									children: s
+								})]
+							}, s))]
+						}),
+						/* @__PURE__ */ jsx("div", { children: /* @__PURE__ */ jsx("button", {
+							type: "submit",
+							disabled: !name.trim() || createKey.isPending,
+							className: "h-9 cursor-pointer rounded-md bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50",
+							children: createKey.isPending ? t("apiKeys.issuing") : t("apiKeys.issueButton")
+						}) })
+					]
+				}), error && /* @__PURE__ */ jsx("p", {
+					role: "alert",
+					className: "text-sm text-red-700",
+					children: error
+				})]
+			}),
+			/* @__PURE__ */ jsxs("section", {
+				className: "rounded-lg border border-gray-200 bg-white p-5",
+				children: [
+					keys.isLoading && /* @__PURE__ */ jsx("p", {
+						className: "text-sm text-gray-500",
+						children: t("apiKeys.loading")
+					}),
+					keys.isError && /* @__PURE__ */ jsx("p", {
+						role: "alert",
+						className: "text-sm text-red-700",
+						children: t("apiKeys.loadError")
+					}),
+					keys.data && keys.data.length === 0 && /* @__PURE__ */ jsx("p", {
+						className: "text-sm text-gray-500",
+						children: t("apiKeys.empty")
+					}),
+					keys.data && keys.data.length > 0 && /* @__PURE__ */ jsx("div", {
+						className: "overflow-x-auto",
+						children: /* @__PURE__ */ jsxs("table", {
+							className: "w-full text-sm",
+							children: [/* @__PURE__ */ jsx("thead", {
+								className: "text-left text-xs uppercase text-gray-500",
+								children: /* @__PURE__ */ jsxs("tr", { children: [
+									/* @__PURE__ */ jsx("th", {
+										className: "py-2 pr-3",
+										children: t("apiKeys.columns.prefix")
+									}),
+									/* @__PURE__ */ jsx("th", {
+										className: "py-2 pr-3",
+										children: t("apiKeys.columns.name")
+									}),
+									/* @__PURE__ */ jsx("th", {
+										className: "py-2 pr-3",
+										children: t("apiKeys.columns.role")
+									}),
+									/* @__PURE__ */ jsx("th", {
+										className: "py-2 pr-3",
+										children: t("apiKeys.columns.scopes")
+									}),
+									/* @__PURE__ */ jsx("th", {
+										className: "py-2 pr-3",
+										children: t("apiKeys.columns.lastUsed")
+									}),
+									/* @__PURE__ */ jsx("th", {
+										className: "py-2 pr-3",
+										children: t("apiKeys.columns.status")
+									}),
+									/* @__PURE__ */ jsx("th", {
+										className: "py-2 text-right",
+										children: t("apiKeys.columns.actions")
+									})
+								] })
+							}), /* @__PURE__ */ jsx("tbody", { children: keys.data.map((k) => /* @__PURE__ */ jsxs("tr", {
+								className: "border-t border-gray-200",
+								children: [
+									/* @__PURE__ */ jsx("td", {
+										className: "py-2 pr-3 font-mono text-xs",
+										children: k.keyPrefix
+									}),
+									/* @__PURE__ */ jsx("td", {
+										className: "py-2 pr-3 font-medium",
+										children: k.name
+									}),
+									/* @__PURE__ */ jsx("td", {
+										className: "py-2 pr-3",
+										children: k.role
+									}),
+									/* @__PURE__ */ jsx("td", {
+										className: "py-2 pr-3 font-mono text-xs",
+										children: k.scopes.join(", ")
+									}),
+									/* @__PURE__ */ jsx("td", {
+										className: "py-2 pr-3 text-xs text-gray-600",
+										children: k.lastUsedAt ?? t("apiKeys.neverUsed")
+									}),
+									/* @__PURE__ */ jsx("td", {
+										className: "py-2 pr-3",
+										children: /* @__PURE__ */ jsx("span", {
+											className: `rounded-full px-2 py-0.5 text-xs font-medium ${k.revokedAt ? "bg-gray-200 text-gray-700" : "bg-emerald-100 text-emerald-800"}`,
+											children: k.revokedAt ? t("apiKeys.revoked") : t("apiKeys.active")
+										})
+									}),
+									/* @__PURE__ */ jsx("td", {
+										className: "py-2 text-right",
+										children: !k.revokedAt && /* @__PURE__ */ jsx("button", {
+											type: "button",
+											disabled: revokeKey.isPending,
+											onClick: () => handleRevoke(k.id),
+											className: "h-8 cursor-pointer rounded-md border border-red-200 bg-white px-3 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50",
+											children: t("apiKeys.revoke")
+										})
+									})
+								]
+							}, k.id)) })]
+						})
+					})
+				]
+			})
+		]
+	});
+}
 // src/components/admin/EvalAdminConsole/index.tsx
 function DetailPageWrapper({ onDirtyChange }) {
 	const { id } = useParams();
@@ -5852,13 +6921,25 @@ function EvalAdminConsoleInner({ requirePermission }) {
 	const [editorDirty, setEditorDirty] = React.useState(false);
 	if (requirePermission === false) return /* @__PURE__ */ jsx(NotAuthorized, { missingPermission: "PLATFORM_ADMIN" });
 	return /* @__PURE__ */ jsxs("div", {
-		className: "flex flex-col h-full min-h-0",
+		className: "evalui-console flex flex-col h-full min-h-0",
 		children: [/* @__PURE__ */ jsx(TopNav, { confirmBeforeLeaving: editorDirty }), /* @__PURE__ */ jsx("div", {
 			className: "flex-1 overflow-auto",
 			children: /* @__PURE__ */ jsxs(Routes, { children: [
 				/* @__PURE__ */ jsx(Route, {
 					index: true,
 					element: /* @__PURE__ */ jsx(TestCasesListPage, {})
+				}),
+				/* @__PURE__ */ jsx(Route, {
+					path: "wizard",
+					element: /* @__PURE__ */ jsx(WizardWrapper, {})
+				}),
+				/* @__PURE__ */ jsx(Route, {
+					path: "suites",
+					element: /* @__PURE__ */ jsx(SuitesPage, {})
+				}),
+				/* @__PURE__ */ jsx(Route, {
+					path: "api-keys",
+					element: /* @__PURE__ */ jsx(ApiKeysPage, {})
 				}),
 				/* @__PURE__ */ jsx(Route, {
 					path: "new",
@@ -5875,21 +6956,46 @@ function EvalAdminConsoleInner({ requirePermission }) {
 				/* @__PURE__ */ jsx(Route, {
 					path: ":id",
 					element: /* @__PURE__ */ jsx(DetailPageWrapper, { onDirtyChange: setEditorDirty })
+				}),
+				/* @__PURE__ */ jsx(Route, {
+					path: "*",
+					element: /* @__PURE__ */ jsx(Navigate, {
+						to: ".",
+						replace: true
+					})
 				})
 			] })
 		})]
 	});
 }
+function useMountBase() {
+	const params = useParams();
+	const location = useLocation();
+	const splat = params["*"] ?? "";
+	const fullPath = location.pathname;
+	return {
+		base: splat && fullPath.endsWith(splat) ? fullPath.slice(0, fullPath.length - splat.length).replace(/\/$/, "") : fullPath.replace(/\/$/, ""),
+		splat
+	};
+}
+function WizardWrapper() {
+	const { base } = useMountBase();
+	return /* @__PURE__ */ jsx(EvalSetupWizard, { basePath: base });
+}
 function TopNav({ confirmBeforeLeaving }) {
 	const navigate = useNavigate();
-	const location = useLocation();
 	const { t } = useTranslation(EVAL_SVC_I18N_NS);
-	const splat = useParams()["*"] ?? "";
-	const fullPath = location.pathname;
-	const base = splat && fullPath.endsWith(splat) ? fullPath.slice(0, fullPath.length - splat.length).replace(/\/$/, "") : fullPath.replace(/\/$/, "");
+	const { base, splat } = useMountBase();
 	const indexPath = base || "/";
+	const wizardPath = `${base}/wizard`;
+	const suitesPath = `${base}/suites`;
+	const apiKeysPath = `${base}/api-keys`;
 	const settingsPath = `${base}/settings`;
+	const isWizard = splat === "wizard" || splat.startsWith("wizard/");
+	const isSuites = splat === "suites" || splat.startsWith("suites/");
+	const isApiKeys = splat === "api-keys" || splat.startsWith("api-keys/");
 	const isSettings = splat === "settings" || splat.startsWith("settings/");
+	const isTestCases = !isWizard && !isSuites && !isApiKeys && !isSettings;
 	const [pendingPath, setPendingPath] = React.useState(null);
 	function go(path) {
 		if (confirmBeforeLeaving) {
@@ -5900,12 +7006,27 @@ function TopNav({ confirmBeforeLeaving }) {
 	}
 	return /* @__PURE__ */ jsxs("nav", {
 		"aria-label": t("console.navAriaLabel"),
-		className: "flex items-center border-b border-gray-200 px-4 bg-white",
+		className: "flex flex-wrap items-center border-b border-gray-200 px-4 bg-white",
 		children: [
 			/* @__PURE__ */ jsx(TopNavLink, {
-				active: !isSettings,
+				active: isWizard,
+				onClick: () => go(wizardPath),
+				children: t("console.tabs.wizard")
+			}),
+			/* @__PURE__ */ jsx(TopNavLink, {
+				active: isTestCases,
 				onClick: () => go(indexPath),
 				children: t("console.tabs.testCases")
+			}),
+			/* @__PURE__ */ jsx(TopNavLink, {
+				active: isSuites,
+				onClick: () => go(suitesPath),
+				children: t("console.tabs.suites")
+			}),
+			/* @__PURE__ */ jsx(TopNavLink, {
+				active: isApiKeys,
+				onClick: () => go(apiKeysPath),
+				children: t("console.tabs.apiKeys")
 			}),
 			/* @__PURE__ */ jsx(TopNavLink, {
 				active: isSettings,
@@ -5944,6 +7065,6 @@ function EvalAdminConsole(props) {
 }
 // src/index.ts
 var evalSvcUiVersion = "0.1.93";
-export { EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateTestCase, useDeleteTestCase, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRefreshOllamaModels, useRerunCell, useRerunRun, useRevokeWebhookToken, useRotateWebhookToken, useRun, useRunCells, useRunEventsSse, useRunHistory, useTestCase, useTestCases, useTestProviderKey, useUpdateEvalSettings, useUpdateTestCase, useUploadAttachment };
+export { ApiKeysPage, EVAL_SVC_I18N_NS, TestCaseEditor as EditorTab, EvalAdminConsole, EvalSetupWizard, EvalSvcErrorBoundary, EvalSvcProvider, RunHistoryTable as HistoryTab, JsonEditor, NotAuthorized, RunResultsView as ResultsTab, SettingsPage, SuitesPage, TestCaseDetailPage, TestCasesListPage, cacheKeys, evalSvcEnResources, evalSvcUiVersion, evalTypeIsProgrammaticOnly, evalTypeRequiresExpectedJson, evalTypeRequiresJudge, parseEvalSvcError, registerEvalSvcI18n, testCaseEditSchema, useAddCellAndRun, useCatalogModels, useCloneTestCase, useCreateEvalApiKey, useCreateTestCase, useDeleteTestCase, useEvalApiKeys, useEvalSettings, useEvalSvc, useLatestRunForTestCase, useLatestRunsForTestCases, useRefreshOllamaModels, useRerunCell, useRerunRun, useRevokeEvalApiKey, useRevokeWebhookToken, useRotateWebhookToken, useRun, useRunCells, useRunEventsSse, useRunHistory, useSuiteSummary, useTestCase, useTestCases, useTestProviderKey, useUpdateEvalSettings, useUpdateTestCase, useUploadAttachment };
 
 //# sourceMappingURL=index.js.map
