@@ -119,7 +119,7 @@ export function TestCaseDetailPage({
   function handleSaveAndRun(runId: string, savedTestCaseId: string) {
     if (resolvedMode === 'create') {
       // Navigate to the newly-created test case's detail URL with results tab
-      navigate(`../${savedTestCaseId}?tab=results`, { replace: true });
+      navigate(`../${encodeURIComponent(savedTestCaseId)}?tab=results`, { replace: true, relative: 'path' });
     } else {
       setActiveRunId(runId);
       setActiveTab('results');

@@ -36,7 +36,7 @@ function createHttpClient(getConfig) {
 		return req;
 	});
 	client.interceptors.response.use((res) => res, (err) => {
-		const status = err?.response?.status;
+		const status = axios.isAxiosError(err) ? err.response?.status : void 0;
 		if (status === void 0 || status >= 500) getConfig().onError?.(scrubError(err));
 		return Promise.reject(err);
 	});
@@ -571,4 +571,4 @@ function EvalSvcProvider({ config, queryClient, children }) {
 }
 export { registerEvalSvcI18n as i, EVAL_SVC_I18N_NS as n, evalSvcEnResources as r, EvalSvcProvider as t };
 
-//# sourceMappingURL=provider-xVnk9c8R.js.map
+//# sourceMappingURL=provider-ByloVZxH.js.map
