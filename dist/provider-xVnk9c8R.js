@@ -1,7 +1,7 @@
 import { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { QueryClient, QueryClientContext, QueryClientProvider } from "@tanstack/react-query";
 import axios from "axios";
-import { t as EvalSvcContext } from "./evalSvcContext-DXna1gjv.js";
+import { r as scrubError, t as EvalSvcContext } from "./evalSvcContext-CuQXlDHQ.js";
 import i18next from "i18next";
 import { jsx } from "react/jsx-runtime";
 // src/provider/config.ts
@@ -18,62 +18,6 @@ function validateEvalSvcConfig(config) {
 	const { baseURL } = config;
 	if (!(typeof baseURL === "string" && /^\/(?![/\\])/.test(baseURL)) && !isAbsoluteHttpUrl(baseURL)) throw new Error(`EvalSvcConfig.baseURL must be an absolute http(s) URL or a path that starts with "/", got: ${String(baseURL)}`);
 	if (config.auth?.mode === "header" && typeof config.auth.getHeaders !== "function") throw new Error("EvalSvcConfig.auth.mode 'header' requires a getHeaders function");
-}
-// src/errors/scrubError.ts
-var REDACTED = "[redacted]";
-/**
-* Header names whose values may carry the caller's credentials. In `header` auth
-* mode the request interceptor (provider/http.ts) injects the host-supplied auth
-* header onto every request, and cookies / API keys can ride along too. Matched
-* case-insensitively.
-*/
-var SENSITIVE_HEADERS = /* @__PURE__ */ new Set([
-	"authorization",
-	"proxy-authorization",
-	"cookie",
-	"set-cookie",
-	"x-access-token",
-	"x-api-key",
-	"x-auth-token"
-]);
-function redactHeaders(headers) {
-	if (!headers || typeof headers !== "object") return headers;
-	const source = headers;
-	const out = {};
-	for (const key of Object.keys(source)) out[key] = SENSITIVE_HEADERS.has(key.toLowerCase()) ? REDACTED : source[key];
-	return out;
-}
-function redactConfig(config) {
-	if (!config || typeof config !== "object") return config;
-	const c = config;
-	return {
-		...c,
-		headers: redactHeaders(c.headers),
-		data: c.data === void 0 ? void 0 : REDACTED,
-		auth: c.auth === void 0 ? void 0 : REDACTED
-	};
-}
-/**
-* Return a structural clone of an error whose credential-bearing fields
-* (injected request headers, request body, HTTP basic-auth) are redacted, so it
-* is safe to hand to a host `onError` sink that may serialize it to logs or
-* telemetry (Sentry, Datadog, console). Non-axios rejections are returned
-* unchanged — they never carry credentials this library injected.
-*
-* The original error is NOT mutated: call sites still reject and read the raw
-* error via parseEvalSvcError; only the copy handed to `onError` is scrubbed.
-*/
-function scrubError(err) {
-	if (!axios.isAxiosError(err)) return err;
-	const scrubbed = Object.assign(Object.create(Object.getPrototypeOf(err)), err);
-	scrubbed.config = redactConfig(err.config);
-	if (err.response) scrubbed.response = {
-		...err.response,
-		config: redactConfig(err.response.config),
-		request: void 0
-	};
-	scrubbed.request = void 0;
-	return scrubbed;
 }
 // src/provider/http.ts
 function createHttpClient(getConfig) {
@@ -627,4 +571,4 @@ function EvalSvcProvider({ config, queryClient, children }) {
 }
 export { registerEvalSvcI18n as i, EVAL_SVC_I18N_NS as n, evalSvcEnResources as r, EvalSvcProvider as t };
 
-//# sourceMappingURL=provider-esoCt6nR.js.map
+//# sourceMappingURL=provider-xVnk9c8R.js.map

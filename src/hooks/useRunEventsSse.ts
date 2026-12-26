@@ -7,6 +7,7 @@ import {
 import type { RunDTO } from '@redbricksoftware/eval-svc-sdk/types';
 import type { RunCellDTO } from '@redbricksoftware/eval-svc-sdk/types';
 import { useEvalSvc } from '../provider/evalSvcContext';
+import { scrubError } from '../errors/scrubError';
 import { cacheKeys } from './cacheKeys';
 
 /**
@@ -328,14 +329,14 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
           // content-type) must stop the retry loop — rethrow so
           // fetchEventSource gives up.
           if (err instanceof SseFatalError) {
-            console.warn(`[SSE] fatal, not retrying runId=${runId}`, err);
+            console.warn(`[SSE] fatal, not retrying runId=${runId}`, scrubError(err));
             throw err;
           }
           // Everything else (a transient network blip, the server briefly
           // unavailable) is recoverable, so a single dropped packet does not
           // kill live updates for the rest of the run. Throwing ends the loop
           // of the library, and we connect again ourselves.
-          console.warn(`[SSE] transient error, retrying runId=${runId}`, err);
+          console.warn(`[SSE] transient error, retrying runId=${runId}`, scrubError(err));
           reconnectLater();
           throw err;
         },
@@ -347,7 +348,7 @@ export function useRunEventsSse(runId: string | null | undefined, enabled = true
 
     const start = () => {
       connect().catch((err) => {
-        console.warn(`[SSE] connect() rejected runId=${runId}`, err);
+        console.warn(`[SSE] connect() rejected runId=${runId}`, scrubError(err));
         reconnectLater();
       });
     };
