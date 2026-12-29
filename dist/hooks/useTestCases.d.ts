@@ -13,5 +13,5 @@ export interface TestCasesListResponse {
 }
 export declare function useTestCases(args?: TestCasesListArgs): import('@tanstack/react-query').UseQueryResult<TestCasesListResponse, Error>;
 /** The list page by page. A refetch replaces every page, so a changed or deleted test case shows as such. */
-export declare function useTestCasePages(args: Omit<TestCasesListArgs, 'cursor'>): import('@tanstack/react-query').UseInfiniteQueryResult<import('@tanstack/query-core').InfiniteData<TestCasesListResponse, unknown>, Error>;
+export declare function useTestCasePages(args: Omit<TestCasesListArgs, 'cursor'>): import('@tanstack/react-query').UseInfiniteQueryResult<import('@tanstack/query-core').InfiniteData<TestCasesListResponse, string | undefined>, Error>;
 //# sourceMappingURL=useTestCases.d.ts.map

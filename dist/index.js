@@ -4538,32 +4538,6 @@ var ordinalNumber = (dirtyNumber, _options) => {
 	}
 	return number + "th";
 };
-var localize = {
-	ordinalNumber,
-	era: buildLocalizeFn({
-		values: eraValues,
-		defaultWidth: "wide"
-	}),
-	quarter: buildLocalizeFn({
-		values: quarterValues,
-		defaultWidth: "wide",
-		argumentCallback: (quarter) => quarter - 1
-	}),
-	month: buildLocalizeFn({
-		values: monthValues,
-		defaultWidth: "wide"
-	}),
-	day: buildLocalizeFn({
-		values: dayValues,
-		defaultWidth: "wide"
-	}),
-	dayPeriod: buildLocalizeFn({
-		values: dayPeriodValues,
-		defaultWidth: "wide",
-		formattingValues: formattingDayPeriodValues,
-		defaultFormattingWidth: "wide"
-	})
-};
 // node_modules/date-fns/locale/_lib/buildMatchFn.js
 function buildMatchFn(args) {
 	return (string, options = {}) => {
@@ -4621,7 +4595,32 @@ var enUS = {
 	formatDistance: formatDistance$1,
 	formatLong,
 	formatRelative,
-	localize,
+	localize: {
+		ordinalNumber,
+		era: buildLocalizeFn({
+			values: eraValues,
+			defaultWidth: "wide"
+		}),
+		quarter: buildLocalizeFn({
+			values: quarterValues,
+			defaultWidth: "wide",
+			argumentCallback: (quarter) => quarter - 1
+		}),
+		month: buildLocalizeFn({
+			values: monthValues,
+			defaultWidth: "wide"
+		}),
+		day: buildLocalizeFn({
+			values: dayValues,
+			defaultWidth: "wide"
+		}),
+		dayPeriod: buildLocalizeFn({
+			values: dayPeriodValues,
+			defaultWidth: "wide",
+			formattingValues: formattingDayPeriodValues,
+			defaultFormattingWidth: "wide"
+		})
+	},
 	match: {
 		ordinalNumber: buildMatchPatternFn({
 			matchPattern: /^(\d+)(th|st|nd|rd)?/i,
