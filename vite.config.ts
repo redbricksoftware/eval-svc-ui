@@ -26,9 +26,9 @@ export default defineConfig({
   build: {
     lib: {
       entry: {
-        index: resolve(__dirname, 'src/index.ts'),
-        hooks: resolve(__dirname, 'src/hooks.ts'),
-        provider: resolve(__dirname, 'src/provider/index.ts'),
+        index: resolve(import.meta.dirname, 'src/index.ts'),
+        hooks: resolve(import.meta.dirname, 'src/hooks.ts'),
+        provider: resolve(import.meta.dirname, 'src/provider/index.ts'),
       },
       formats: ['es'],
       fileName: (_format, entryName) => `${entryName}.js`,
