@@ -240,6 +240,10 @@ npm test            # vitest run
 npm run build       # vite build (emits dist/)
 ```
 
+## Contributing
+
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems privately, as described in [SECURITY.md](SECURITY.md).
+
 ## License
 
 [MIT](./LICENSE)
